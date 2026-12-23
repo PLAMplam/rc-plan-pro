@@ -1,0 +1,32 @@
+{
+  "name": "RC Plan Pro",
+  "short_name": "RC Plan Pro",
+  "description": "RC Plan Pro v10.65 — Reinforced Concrete Structural CAD, Seismic/Wind Load Combinations, D/C Check, SVG Sheet Layout Studio, Rebar BBS & ปร.4/ปร.5",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0f172a",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
