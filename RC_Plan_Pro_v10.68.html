@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <title>RC Plan Pro v10.67 — Parametric RC Joint Details &amp; Interactive Rebar Bar Bending Studio (BS 8666 / ACI Shape Codes 00-51, 2D/3D CAD &amp; PWA)</title>
+  <title>RC Plan Pro v10.68 — Parametric RC Joint Details (Phase 2: Slab–Beam &amp; Secondary Beam Hanger Bars) &amp; 2D/3D CAD PWA</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @media print {
@@ -241,10 +241,13 @@
     body.theme-light #jd-params-bar > div > div { background-color: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
     body.theme-light #jd-summary-bar .bg-slate-800 { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
     body.theme-light #jd-checks-body .jd-chk-ok { background-color: #f0fdf4 !important; border-color: #86efac !important; color: #0f172a !important; }
-    body.theme-light #jd-checks-body .jd-chk-warn { background-color: #fffbeb !important; border-color: #fcd34d !important; color: #0f172a !important; }
+    body.theme-light #jd-checks-body .jd-chk-warn,
+    body.theme-light #jd-context-card .jd-chk-warn { background-color: #fffbeb !important; border-color: #fcd34d !important; color: #0f172a !important; }
     body.theme-light #jd-checks-body .jd-chk-fail { background-color: #fff1f2 !important; border-color: #fda4af !important; color: #0f172a !important; }
-    body.theme-light #jd-checks-body .jd-chk-cell { background-color: rgba(255,255,255,0.75) !important; color: #0f172a !important; }
+    body.theme-light #jd-checks-body .jd-chk-cell,
+    body.theme-light #jd-context-card .jd-chk-cell { background-color: rgba(255,255,255,0.8) !important; color: #0f172a !important; }
     body.theme-light #jd-checks-body .jd-chk-advice { color: #b45309 !important; }
+    body.theme-light #jd-filter-bar button.jd-filter-active { background-color: #0284c7 !important; border-color: #0369a1 !important; color: #ffffff !important; }
     body.theme-light #jd-zoom-out,
     body.theme-light #jd-zoom-in,
     body.theme-light #jd-zoom-fit { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
@@ -257,7 +260,7 @@
   <header class="bg-slate-900 text-white px-3 py-1.5 flex items-center justify-between shadow-md shrink-0 gap-2 flex-wrap border-b border-slate-800 relative z-40">
     <div class="flex items-center gap-1.5 shrink-0">
       <button id="btn-toggle-left-sb" type="button" onclick="toggleSidebar('left')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผงควบคุมซ้าย (เครื่องมือ/โครงสร้าง)">◧ ซ้าย</button>
-      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.67</div>
+      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.68</div>
       <span id="stage-badge" class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-semibold px-2 py-0.5 rounded-full">ฐานราก/ตอม่อ</span>
       <button id="btn-toggle-right-sb" type="button" onclick="toggleSidebar('right')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผง BOQ ขวา">ขวา ◨</button>
     </div>
@@ -1958,16 +1961,16 @@
     </div>
   </div>
 
-  <!-- Parametric RC Joint Details Modal (Phase 1 - v10.67) -->
+  <!-- Parametric RC Joint Details Modal (Phase 1 + Phase 2 - v10.68) -->
   <div id="jd-modal" class="hidden fixed inset-0 z-[10003] bg-slate-950 text-slate-100 flex flex-col overflow-hidden" style="max-width:100vw;overflow-x:hidden;">
     <!-- Top Bar -->
     <div id="jd-topbar" class="bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0">
       <div class="min-w-0">
         <h2 id="jd-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 truncate">
           <span>🔗 ดีเทลจุดต่อโครงสร้าง คสล. (Parametric Joint Details)</span>
-          <span class="hidden sm:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40">Pure SVG • v10.67</span>
+          <span class="hidden sm:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40">Pure SVG • v10.68</span>
         </h2>
-        <p id="jd-subtitle" class="text-[10.5px] text-slate-400 truncate">ACI 318 / วสท. / มยผ. 1302 — ระยะล้วง ldh, งอฉาก 12db, ระยะทาบ, เขตปลอกถี่ lo/so</p>
+        <p id="jd-subtitle" class="text-[10.5px] text-slate-400 truncate">ACI 318 / วสท. / มยผ. 1302 — ฐานราก, คาน–เสา, คานซอย–คานหลัก (Hanger Bar) &amp; พื้น–คาน</p>
       </div>
       <div class="flex items-center gap-1.5 flex-wrap shrink-0">
         <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg p-0.5">
@@ -1990,9 +1993,12 @@
     <div class="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden overflow-x-hidden">
       <!-- Left Pane: Detected Joints List (desktop/tablet) -->
       <aside id="jd-left-pane" class="hidden md:flex md:w-72 lg:w-80 bg-slate-900 border-r border-slate-800 flex-col shrink-0 overflow-hidden">
-        <div class="px-3 py-2 border-b border-slate-800 flex items-center justify-between text-xs">
-          <span class="font-bold text-slate-200">รายการจุดต่อที่ตรวจพบ</span>
-          <span class="text-[10px] text-slate-400">จัดกลุ่มอัตโนมัติ</span>
+        <div class="px-3 py-2 border-b border-slate-800 space-y-1.5 shrink-0">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-200">รายการจุดต่อที่ตรวจพบ</span>
+            <span id="jd-count-badge" class="text-[10px] font-mono text-slate-400">จัดกลุ่มอัตโนมัติ</span>
+          </div>
+          <div id="jd-filter-bar" class="flex flex-wrap gap-1"></div>
         </div>
         <div id="jd-list" class="flex-1 overflow-y-auto p-2.5"></div>
       </aside>
@@ -2009,7 +2015,7 @@
           </div>
         </div>
         <div id="jd-viewport" class="flex-1 min-h-[280px] md:min-h-0 overflow-hidden flex items-center justify-center p-2 sm:p-4 cursor-grab active:cursor-grabbing select-none" style="touch-action: none; max-width: 100%; overflow: hidden;">
-          <div id="jd-svg-wrap" class="bg-white rounded-xl shadow-2xl border border-slate-700 overflow-hidden w-full max-w-[760px] transition-transform duration-75" style="transform-origin: center center; width: 100%; max-width: 760px; box-sizing: border-box;"></div>
+          <div id="jd-svg-wrap" class="bg-white rounded-xl shadow-2xl border border-slate-700 overflow-hidden w-full max-w-[820px] transition-transform duration-75" style="transform-origin: center center; width: 100%; max-width: 820px; box-sizing: border-box;"></div>
         </div>
         <div id="jd-summary-bar" class="px-3 py-2 bg-slate-900 border-t border-slate-800 text-slate-200 shrink-0"></div>
       </section>
@@ -2020,6 +2026,7 @@
           <div class="text-xs font-bold text-slate-200 mb-1.5">📋 พารามิเตอร์ &amp; ผลการตรวจสอบวิศวกรรม</div>
           <div id="jd-params-bar"></div>
         </div>
+        <div id="jd-context-card" class="hidden px-2.5 pt-2.5 shrink-0"></div>
         <div id="jd-checks-body" class="flex-1 md:overflow-y-auto p-2.5 space-y-2 text-xs"></div>
       </aside>
     </div>
@@ -2550,8 +2557,8 @@
     function getSerializableProjectData() {
       return {
         app: 'RC_PLAN_PRO',
-        version: '10.67',
-        schemaVersion: 167,
+        version: '10.68',
+        schemaVersion: 168,
         savedAt: new Date().toISOString(),
         designMethod, concreteGradeDPT, projectName, sheetNo, projectOwner, projectLocation, projectEngineer, projectLicense, gridX, gridY, LEVEL_Z, FLOOR_NAMES,
         footings, columns, beams, secondaryBeams, slabs, stairs,
@@ -6192,7 +6199,7 @@
         `รายละเอียดการสั่งซื้อเหล็กเสริม (เผื่อตัด 5%):`,
         rebarSummaryLines,
         ``,
-        `จัดทำโดย RC PLAN v10.67`
+        `จัดทำโดย RC PLAN v10.68`
       ].join('\n');
 
       const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(mailBody)}`;
@@ -6393,7 +6400,7 @@
 
         <div class="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
           <div class="bg-blue-950 text-white p-6">
-            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.67 (${designMethod})</div>
+            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.68 (${designMethod})</div>
             <h2 class="text-2xl font-black mt-1">รายการคำนวณโครงสร้างคอนกรีตเสริมเหล็ก (${designMethod === 'SDM' ? 'วิธีกำลัง SDM' : 'วิธีหน่วยแรงใช้งาน WSD'})</h2>
             <p class="text-blue-200 text-sm mt-1">โครงการ: <b>${projectName}</b> | แผ่นแบบอ้างอิง: <b>${sheetNo}</b> | วันที่จัดทำ: ${todayStr}</p>
           </div>
@@ -7721,7 +7728,7 @@
             </div>
 
             <div class="border-t border-slate-300 pt-3 flex justify-between text-[11px] text-slate-500">
-              <span>จัดทำด้วย RC PLAN v10.67 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
+              <span>จัดทำด้วย RC PLAN v10.68 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
               <span>โครงการ: ${projectName}</span>
             </div>
           </div>
@@ -11695,7 +11702,7 @@
 
       ctx.fillStyle = '#0f172a';
       ctx.font = '9.5px sans-serif';
-      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.67)', rx + 10, tbY + 99);
+      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.68)', rx + 10, tbY + 99);
       ctx.fillText(`วันที่พิมพ์: ${new Date().toLocaleDateString('th-TH')}`, rx + 10, tbY + 115);
 
       ctx.textAlign = 'center';
@@ -17468,6 +17475,14 @@
         checks.push({ rule, item, req, actual, status, advice });
       };
 
+      // Phase 2 (v10.68): Slab–Beam & Secondary–Primary Beam Rule Engines
+      if (String(type).startsWith('SL-') && typeof _jdCalcSlabBeamSpec === 'function') {
+        return _jdCalcSlabBeamSpec(input, { type, fcKsc, fyKsc, spliceCls, swayMode, calcLdhCm, calcHook90Cm, checks, addChk });
+      }
+      if (String(type).startsWith('SB-PB-') && typeof _jdCalcSecBeamPrimarySpec === 'function') {
+        return _jdCalcSecBeamPrimarySpec(input, { type, fcKsc, fyKsc, spliceCls, swayMode, calcLdhCm, calcHook90Cm, checks, addChk });
+      }
+
       const eqInfo = (() => {
         try { return typeof calculateSeismic2564 === 'function' ? calculateSeismic2564() : null; }
         catch (_) { return null; }
@@ -17971,7 +17986,7 @@
 
     // --- LAYER 2: AUTO-DETECTOR — scanModelJoints() ---
     function scanModelJoints() {
-      const hasAnyModel = (footings.length > 0 || columns.length > 0 || beams.length > 0);
+      const hasAnyModel = (footings.length > 0 || columns.length > 0 || beams.length > 0 || slabs.length > 0 || secondaryBeams.length > 0);
       if (!hasAnyModel) {
         const sample1Spec = calculateJointSpec({
           type: 'FTG-PED',
@@ -17984,9 +17999,24 @@
           colAbove: { floor: 2, tag: 'C2', size: '0.25x0.25', h: 3.20, mainBar: '4-DB16', tieBar: 'RB6@0.15' },
           beams: [{ floor: 2, tag: 'B1', size: '0.20x0.40', length: 4.0, topBar: '2-DB16', botBar: '3-DB16', stirrup: 'RB6@0.15' }]
         });
+        const sample3Spec = calculateJointSpec({
+          type: 'SB-PB-FLUSH',
+          primaryBeam: { floor: 2, tag: 'B1', size: '0.20x0.45', length: 4.0, topBar: '2-DB16', botBar: '3-DB16', stirrup: 'RB6@0.15', elevOffset: 0 },
+          secBeam: { floor: 2, tag: 'SB1', size: '0.15x0.35', w: 0.15, d: 0.35, length: 3.5, topBar: '2-DB12', botBar: '2-DB16', stirrup: 'RB6@0.15', elevOffset: 0 },
+          pointLoad: { dlKg: 1450, llKg: 650 },
+          oneSided: true
+        });
+        const sample4Spec = calculateJointSpec({
+          type: 'SL-STEP',
+          beam: { floor: 2, tag: 'B1', size: '0.20x0.40', length: 4.0, topBar: '2-DB16', botBar: '3-DB16', stirrup: 'RB6@0.15', elevOffset: 0 },
+          slabLeft: { floor: 2, tag: 'S1', w: 4.0, h: 4.0, thick: 0.10, mode: 'auto', elevOffset: 0, mainBar: 'DB10@0.20', tempBar: 'RB9@0.20' },
+          slabRight: { floor: 2, tag: 'S2', w: 3.0, h: 4.0, thick: 0.12, mode: 'auto', elevOffset: -0.05, mainBar: 'DB10@0.15', tempBar: 'RB9@0.20' }
+        });
         return [
-          { id: 'J1', code: 'FTG-PED', group: 'ฐานราก – ตอม่อ', title: `${sample1Spec.title} (ตัวอย่าง)`, count: 1, sampleLocations: 'ตัวอย่าง (ผังยังว่าง)', status: sample1Spec.status, isSample: true, spec: sample1Spec },
-          { id: 'J2', code: 'BC-EXT', group: 'จุดต่อคาน – เสา', title: `${sample2Spec.title} (ตัวอย่าง)`, count: 1, sampleLocations: 'ตัวอย่าง (ผังยังว่าง)', status: sample2Spec.status, isSample: true, spec: sample2Spec }
+          { id: 'J1', code: 'FTG-PED', group: _jdGroupLabelOf('FTG-PED'), title: `${sample1Spec.title} (ตัวอย่าง)`, count: 1, sampleLocations: 'ตัวอย่าง (ผังยังว่าง)', status: sample1Spec.status, isSample: true, spec: sample1Spec },
+          { id: 'J2', code: 'BC-EXT', group: _jdGroupLabelOf('BC-EXT'), title: `${sample2Spec.title} (ตัวอย่าง)`, count: 1, sampleLocations: 'ตัวอย่าง (ผังยังว่าง)', status: sample2Spec.status, isSample: true, spec: sample2Spec },
+          { id: 'J3', code: 'SB-PB-FLUSH', group: _jdGroupLabelOf('SB-PB-FLUSH'), title: `${sample3Spec.title} (ตัวอย่าง)`, count: 1, sampleLocations: 'ตัวอย่าง (ผังยังว่าง)', status: sample3Spec.status, isSample: true, spec: sample3Spec },
+          { id: 'J4', code: 'SL-STEP', group: _jdGroupLabelOf('SL-STEP'), title: `${sample4Spec.title} (ตัวอย่าง)`, count: 1, sampleLocations: 'ตัวอย่าง (ผังยังว่าง)', status: sample4Spec.status, isSample: true, spec: sample4Spec }
         ];
       }
 
@@ -18024,10 +18054,10 @@
       });
 
       const buckets = new Map();
-      const addInstance = (sig, code, group, locLabel, jointInput) => {
+      const addInstance = (sig, code, group, locLabel, jointInput, isSample = false) => {
         if (!buckets.has(sig)) {
           const spec = calculateJointSpec(jointInput);
-          buckets.set(sig, { code, group, spec, locs: [] });
+          buckets.set(sig, { code, group: group || _jdGroupLabelOf(code), spec, locs: [], isSample: !!isSample });
         }
         buckets.get(sig).locs.push(locLabel);
       };
@@ -18037,7 +18067,7 @@
         const ped = colMap.get(`0_${f.i}_${f.j}`) || { floor: 0, tag: 'C0', size: '0.25x0.25', h: DEFAULT_COL_H[0] || 1.2, mainBar: '4-DB16', tieBar: 'RB6@0.15' };
         const loc = `${getGridLabelY(f.j)}-${getGridLabelX(f.i)}`;
         const sig = `FTG-PED|${f.tag}|${f.w}|${f.l}|${f.d}|${f.pileCount||0}|${f.botBar}|${ped.size}|${ped.mainBar}|${ped.tieBar}`;
-        addInstance(sig, 'FTG-PED', 'ฐานราก – ตอม่อ', loc, { type: 'FTG-PED', footing: f, pedestal: ped });
+        addInstance(sig, 'FTG-PED', _jdGroupLabelOf('FTG-PED'), loc, { type: 'FTG-PED', footing: f, pedestal: ped });
       });
 
       // 2) PED-GB-C1
@@ -18050,7 +18080,7 @@
         const repGb = gbs[0];
         const loc = `${getGridLabelY(ped.j)}-${getGridLabelX(ped.i)}`;
         const sig = `PED-GB-C1|${ped.size}|${ped.mainBar}|${cAbove.size}|${cAbove.mainBar}|${cAbove.tieBar}|${repGb ? repGb.size + '|' + repGb.topBar : 'none'}`;
-        addInstance(sig, 'PED-GB-C1', 'ตอม่อ – คานคอดิน – เสาชั้น 1', loc, { type: 'PED-GB-C1', pedestal: ped, colAbove: cAbove, beams: gbs });
+        addInstance(sig, 'PED-GB-C1', _jdGroupLabelOf('PED-GB-C1'), loc, { type: 'PED-GB-C1', pedestal: ped, colAbove: cAbove, beams: gbs });
       });
 
       // 3) BC-INT, BC-EXT, BC-CORNER, BC-ROOF across floors 1..roofFl
@@ -18103,7 +18133,7 @@
         const flLbl = fl === roofFl ? 'RF' : `F${fl}`;
         const loc = `${flLbl}:${getGridLabelY(j)}-${getGridLabelX(i)}`;
         const sig = `${code}|${cRef.size}|${cRef.mainBar}|${cRef.tieBar}|${colAbove ? colAbove.size : 'none'}|${maxBm.size}|${maxTopDia}|${maxBotDia}`;
-        addInstance(sig, code, 'จุดต่อคาน – เสา', loc, {
+        addInstance(sig, code, _jdGroupLabelOf(code), loc, {
           type: code,
           colBelow: colBelow || colAbove,
           colAbove: code === 'BC-ROOF' ? null : colAbove,
@@ -18111,20 +18141,31 @@
         });
       });
 
-      const order = { 'FTG-PED': 1, 'PED-GB-C1': 2, 'BC-INT': 3, 'BC-EXT': 4, 'BC-CORNER': 5, 'BC-ROOF': 6 };
-      const list = Array.from(buckets.values()).sort((a, b) => (order[a.code] || 9) - (order[b.code] || 9));
+      // 4) Phase 2: Secondary Beam – Primary Beam & Slab – Beam joints
+      if (typeof _jdScanPhase2Joints === 'function') {
+        _jdScanPhase2Joints(addInstance);
+      }
+
+      const order = {
+        'FTG-PED': 1, 'PED-GB-C1': 2,
+        'BC-INT': 3, 'BC-EXT': 4, 'BC-CORNER': 5, 'BC-ROOF': 6,
+        'SB-PB-FLUSH': 7, 'SB-PB-STEP': 8,
+        'SL-STEP': 9, 'SL-EXT': 10, 'SL-INT': 11, 'SL-CANT': 12, 'SL-PRECAST': 13
+      };
+      const list = Array.from(buckets.values()).sort((a, b) => (order[a.code] || 99) - (order[b.code] || 99));
 
       return list.map((it, idx) => {
         const shownLocs = it.locs.slice(0, 6).join(', ') + (it.locs.length > 6 ? ` (+${it.locs.length - 6})` : '');
+        const titleTxt = it.isSample ? `${it.spec.title} (ตัวอย่าง)` : it.spec.title;
         return {
           id: `J${idx + 1}`,
           code: it.code,
           group: it.group,
-          title: it.spec.title,
+          title: titleTxt,
           count: it.locs.length,
           sampleLocations: shownLocs,
           status: it.spec.status,
-          isSample: false,
+          isSample: !!it.isSample,
           spec: it.spec
         };
       });
@@ -18759,6 +18800,12 @@
       if (item.code === 'FTG-PED' || item.code === 'PED-GB-C1') {
         return renderFootingPedestalSVG(item.spec, jdState.styleMode);
       }
+      if (String(item.code || '').startsWith('SL-')) {
+        return renderSlabBeamSVG(item.spec, jdState.styleMode);
+      }
+      if (String(item.code || '').startsWith('SB-PB-')) {
+        return renderSecBeamPrimarySVG(item.spec, jdState.styleMode);
+      }
       return renderBeamColumnSVG(item.spec, jdState.styleMode);
     }
 
@@ -18801,6 +18848,31 @@
           : 'px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white';
       }
 
+      // Count badge & 4-category filter pills
+      const cntBadge = document.getElementById('jd-count-badge');
+      if (cntBadge) {
+        cntBadge.innerText = `${joints.length} รูปแบบ`;
+      }
+      const filterBar = document.getElementById('jd-filter-bar');
+      if (filterBar) {
+        const counts = { ALL: joints.length, FTG: 0, BC: 0, SBPB: 0, SL: 0 };
+        joints.forEach(j => {
+          const k = _jdCategoryKeyOf(j.code);
+          if (counts[k] !== undefined) counts[k]++;
+        });
+        const pills = [
+          { key: 'ALL', label: `ทั้งหมด (${counts.ALL})` },
+          { key: 'FTG', label: `🧱 ฐานราก (${counts.FTG})` },
+          { key: 'BC', label: `🏛️ คาน–เสา (${counts.BC})` },
+          { key: 'SBPB', label: `📐 คานซอย (${counts.SBPB})` },
+          { key: 'SL', label: `⬜ พื้น–คาน (${counts.SL})` }
+        ];
+        filterBar.innerHTML = pills.map(p => {
+          const isAct = (jdState.categoryFilter || 'ALL') === p.key;
+          return `<button type="button" onclick="jdSetCategoryFilter('${p.key}')" class="px-1.5 py-0.5 rounded text-[10px] font-bold border transition ${isAct ? 'jd-filter-active bg-sky-500 text-slate-950 border-sky-400' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">${p.label}</button>`;
+        }).join('');
+      }
+
       // Mobile selector
       const mobSel = document.getElementById('jd-mobile-select');
       if (mobSel) {
@@ -18811,15 +18883,21 @@
       const mobSt = document.getElementById('jd-mobile-status');
       if (mobSt && cur) mobSt.innerHTML = _jdBadgeHtml(cur.status);
 
-      // Left pane grouped list
+      // Left pane grouped list (respects active category filter)
       const listEl = document.getElementById('jd-list');
       if (listEl) {
+        const activeCat = jdState.categoryFilter || 'ALL';
         const groups = {};
         joints.forEach((j, idx) => {
-          if (!groups[j.group]) groups[j.group] = [];
-          groups[j.group].push({ j, idx });
+          if (activeCat !== 'ALL' && _jdCategoryKeyOf(j.code) !== activeCat) return;
+          const gLbl = j.group || _jdGroupLabelOf(j.code);
+          if (!groups[gLbl]) groups[gLbl] = [];
+          groups[gLbl].push({ j, idx });
         });
-        listEl.innerHTML = Object.entries(groups).map(([gName, arr]) => `
+        const groupEntries = Object.entries(groups);
+        listEl.innerHTML = groupEntries.length === 0
+          ? `<div class="text-center text-xs text-slate-400 py-6">ไม่พบจุดต่อในหมวดนี้</div>`
+          : groupEntries.map(([gName, arr]) => `
           <div class="mb-3">
             <div class="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1.5 mb-1">${gName} (${arr.length})</div>
             <div class="space-y-1">
@@ -18829,6 +18907,7 @@
                   <div class="flex items-center justify-between gap-1.5">
                     <span class="font-mono text-[11px] font-black text-sky-300">${j.id} • ${j.code}</span>
                     <div class="flex items-center gap-1 shrink-0">
+                      ${j.isSample ? '<span class="font-mono text-[9.5px] px-1 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold">ตัวอย่าง</span>' : ''}
                       <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-200 font-bold">×${j.count}</span>
                       ${_jdBadgeHtml(j.status)}
                     </div>
@@ -18856,22 +18935,42 @@
       if (sumBar) {
         const sp = cur.spec;
         const r = sp.rebar || {};
-        const devPill = (cur.code === 'FTG-PED')
-          ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">ldc=${r.ldcCm ?? '-'} ซม.</span>`
-          : `<span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">ldh=${r.ldhCm ?? '-'} ซม.</span>`;
+        let pillsHtml = '';
+        if (String(cur.code || '').startsWith('SB-PB-') && sp.hanger) {
+          const hg = sp.hanger;
+          pillsHtml = `
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-rose-300 border border-slate-700">Vu=${hg.vuTon.toFixed(2)}t</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-fuchsia-300 border border-slate-700">Hanger:${hg.nTotal}-${hg.barDia} (ข้างละ ${hg.nEach}@${hg.spacingCm}ซม.)</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">ldh=${r.ldhCm ?? '-'} ซม.</span>`;
+        } else if (String(cur.code || '').startsWith('SL-')) {
+          const d = sp.dims || {};
+          const extraPill = cur.code === 'SL-STEP'
+            ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-rose-300 border border-slate-700">ลดระดับ=${d.absStepCm} ซม.</span>`
+            : (cur.code === 'SL-PRECAST'
+              ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 border border-slate-700">บ่าฝาก≥${d.seatCm} ซม.</span>`
+              : `<span class="px-2 py-0.5 rounded bg-slate-800 text-purple-300 border border-slate-700">Cov=${d.covSlabCm ?? 2.0} ซม.</span>`);
+          pillsHtml = `
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">ldh=${r.ldhCm ?? '-'} ซม.</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700">12db=${r.hook90Cm ?? '-'} ซม.</span>
+            ${extraPill}`;
+        } else {
+          const devPill = (cur.code === 'FTG-PED')
+            ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">ldc=${r.ldcCm ?? '-'} ซม.</span>`
+            : `<span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">ldh=${r.ldhCm ?? '-'} ซม.</span>`;
+          pillsHtml = `
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700">ld=${r.ldCm ?? '-'} ซม.</span>
+            ${devPill}
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 border border-slate-700">12db=${r.hook90Cm ?? '-'} ซม.</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-purple-300 border border-slate-700">lo=${r.loCm ?? '-'} / so=${r.soCm ?? '-'} ซม.</span>`;
+        }
         sumBar.innerHTML = `
           <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <div class="font-bold">${cur.id} (${cur.code}) • พบ ${cur.count} ตำแหน่ง <span class="font-mono opacity-75">[${cur.sampleLocations}]</span></div>
-            <div class="flex flex-wrap gap-2 font-mono text-[10.5px]">
-              <span class="px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700">ld=${r.ldCm ?? '-'} ซม.</span>
-              ${devPill}
-              <span class="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 border border-slate-700">12db=${r.hook90Cm ?? '-'} ซม.</span>
-              <span class="px-2 py-0.5 rounded bg-slate-800 text-purple-300 border border-slate-700">lo=${r.loCm ?? '-'} / so=${r.soCm ?? '-'} ซม.</span>
-            </div>
+            <div class="flex flex-wrap gap-2 font-mono text-[10.5px]">${pillsHtml}</div>
           </div>`;
       }
 
-      // Right pane: parameter summary + check table
+      // Right pane: parameter summary + contextual card + check table
       const paramsEl = document.getElementById('jd-params-bar');
       if (paramsEl) {
         const sp = cur.spec;
@@ -18882,6 +18981,18 @@
             <div class="px-2 py-1 rounded border border-slate-700/70 bg-slate-800/50">Splice: <b>${sp.rebar?.spliceClassLabel || sp.spliceClass}</b></div>
             <div class="px-2 py-1 rounded border border-slate-700/70 bg-slate-800/50">Frame: <b>${sp.swayMode === 'sway' ? 'Sway' : 'Non-Sway'}</b></div>
           </div>`;
+      }
+
+      const ctxEl = document.getElementById('jd-context-card');
+      if (ctxEl) {
+        const ctxHtml = _jdBuildContextCardHtml(cur);
+        if (ctxHtml) {
+          ctxEl.innerHTML = ctxHtml;
+          ctxEl.classList.remove('hidden');
+        } else {
+          ctxEl.innerHTML = '';
+          ctxEl.classList.add('hidden');
+        }
       }
 
       const chkBody = document.getElementById('jd-checks-body');
@@ -18947,6 +19058,944 @@
         }
       }, true);
     })();
+
+
+    // =========================================================================
+    // === PARAMETRIC JOINT DETAILS (PHASE 2 - v10.68) ===
+    // =========================================================================
+    // Extends Phase 1 with:
+    //   A. Slab – Beam Joints: SL-EXT, SL-INT, SL-STEP (-0.05m etc.), SL-CANT, SL-PRECAST
+    //   B. Secondary Beam – Primary Beam Joints: SB-PB-FLUSH, SB-PB-STEP + Hanger Bar Calc
+    //   C. Pure SVG Renderers: renderSlabBeamSVG, renderSecBeamPrimarySVG
+    //   D. 4-Category Filter Pills + Hanger Summary Card + SL-STEP Site Warning Box
+    // =========================================================================
+    jdState.categoryFilter = 'ALL'; // 'ALL' | 'FTG' | 'BC' | 'SBPB' | 'SL'
+
+    function _jdCategoryKeyOf(code) {
+      if (code === 'FTG-PED' || code === 'PED-GB-C1') return 'FTG';
+      if (String(code || '').startsWith('BC-')) return 'BC';
+      if (String(code || '').startsWith('SB-PB-')) return 'SBPB';
+      if (String(code || '').startsWith('SL-')) return 'SL';
+      return 'BC';
+    }
+
+    function _jdGroupLabelOf(code) {
+      const k = _jdCategoryKeyOf(code);
+      if (k === 'FTG') return '🧱 ฐานราก–เสา';
+      if (k === 'BC') return '🏛️ คาน–เสา';
+      if (k === 'SBPB') return '📐 คานซอย–คานหลัก';
+      if (k === 'SL') return '⬜ พื้น–คาน';
+      return '🏛️ คาน–เสา';
+    }
+
+    function jdSetCategoryFilter(catKey) {
+      jdState.categoryFilter = catKey || 'ALL';
+      const filtered = jdState.joints
+        .map((j, idx) => ({ j, idx }))
+        .filter(({ j }) => jdState.categoryFilter === 'ALL' || _jdCategoryKeyOf(j.code) === jdState.categoryFilter);
+      if (filtered.length > 0 && !filtered.some(x => x.idx === jdState.selectedIdx)) {
+        jdState.selectedIdx = filtered[0].idx;
+        jdState.zoom = 1.0; jdState.panX = 0; jdState.panY = 0;
+      }
+      jdRenderAll();
+    }
+
+    // --- PHASE 2 LAYER 1A: SLAB – BEAM RULE ENGINE ---
+    function _jdCalcSlabBeamSpec(input, ctxInfo) {
+      const { type, fcKsc, fyKsc, spliceCls, swayMode, calcLdhCm, calcHook90Cm, checks, addChk } = ctxInfo;
+      const beam = input.beam || { floor: 2, tag: 'B1', size: '0.20x0.40', length: 4.0, topBar: '2-DB16', botBar: '3-DB16', stirrup: 'RB6@0.15', elevOffset: 0 };
+      const slabL = input.slabLeft || null;
+      const slabR = input.slabRight || null;
+      const refSlab = slabR || slabL || { floor: 2, tag: 'S1', w: 4.0, h: 4.0, thick: 0.10, mode: 'auto', elevOffset: 0, mainBar: 'DB10@0.20', tempBar: 'RB9@0.20' };
+
+      const [bwM, bdM] = (beam.size || '0.20x0.40').split('x').map(Number);
+      const bwCm = Math.round((bwM || 0.20) * 100);
+      const bdCm = Math.round((bdM || 0.40) * 100);
+      const bStir = _jdParseTieToken(beam.stirrup || 'RB6@0.15', 'RB6', 15);
+      const bDet = computeBeamRebarDetail(beam);
+
+      const detL = slabL ? computeSlabRebarDetail(slabL) : null;
+      const detR = slabR ? computeSlabRebarDetail(slabR) : null;
+      const behL = slabL ? analyzeSlabBehavior(slabL) : null;
+      const behR = slabR ? analyzeSlabBehavior(slabR) : null;
+
+      const tLcm = slabL ? Math.round((slabL.thick || 0.10) * 100) : 0;
+      const tRcm = slabR ? Math.round((slabR.thick || 0.10) * 100) : 0;
+      const elevLcm = slabL ? Math.round((slabL.elevOffset || 0) * 100) : 0;
+      const elevRcm = slabR ? Math.round((slabR.elevOffset || 0) * 100) : 0;
+      const elevDiffCm = (slabL && slabR) ? Math.round(((slabR.elevOffset || 0) - (slabL.elevOffset || 0)) * 100) : 0;
+      const absStepCm = Math.abs(elevDiffCm);
+
+      const mainDiaL = detL ? (BAR_DIA_MM[detL.main.dia] || 10) : 0;
+      const mainDiaR = detR ? (BAR_DIA_MM[detR.main.dia] || 10) : 0;
+      const topDiaMm = Math.max(mainDiaL, mainDiaR, 10);
+      const topBarDiaLabel = topDiaMm >= 12 ? `DB${topDiaMm}` : (topDiaMm === 10 ? 'DB10' : `RB${topDiaMm}`);
+      const spanLm = slabL ? Math.min(slabL.w || 4, slabL.h || 4) : 0;
+      const spanRm = slabR ? Math.min(slabR.w || 4, slabR.h || 4) : 0;
+      const refSpanM = Math.max(spanLm, spanRm, 3.0);
+
+      const ldhTopCm = calcLdhCm(topDiaMm);
+      const hook90Cm = calcHook90Cm(topDiaMm, 12);
+      const lapRes = calcTensionDevAndLapM(topDiaMm, fcKsc, fyKsc, spliceCls);
+      const availLdhBeamCm = Math.max(5, bwCm - 3.0 - (bStir.mm / 10));
+      const covSlabCm = 2.0;
+
+      // Cutoff lengths
+      const cutL4Cm = Math.round((refSpanM / 4) * 100);
+      const cutL3Cm = Math.round((refSpanM / 3) * 100);
+
+      if (type === 'SL-STEP') {
+        const minThickCm = Math.min(tLcm || 10, tRcm || 10);
+        const soffitDiffCm = Math.abs((elevRcm - tRcm) - (elevLcm - tLcm));
+
+        // 1) Critical Re-entrant Corner Crossed Top Bars Rule
+        addChk(
+          'ACI 318 / วสท. จุดต่อพื้นลดระดับ',
+          `ห้ามดัดเหล็กบนหักเข้ามุมเว้า — ต้องไขว้และล้วงยึดแยกกัน (${topBarDiaLabel})`,
+          `แยกเหล็กบนสูง/ต่ำ ไขว้ล้วงเข้าคาน ≥ ldh (${ldhTopCm.toFixed(1)} ซม.)`,
+          `ต่างระดับ ${absStepCm} ซม. | ระยะล้วงในคาน ${bwCm} ซม. = ${availLdhBeamCm.toFixed(1)} ซม.`,
+          availLdhBeamCm >= ldhTopCm ? 'OK' : (availLdhBeamCm >= ldhTopCm * 0.80 ? 'WARN' : 'FAIL'),
+          availLdhBeamCm < ldhTopCm
+            ? `คานกว้าง ${bwCm} ซม. มีระยะล้วง ${availLdhBeamCm.toFixed(1)} ซม. < ldh (${ldhTopCm.toFixed(1)} ซม.) → แนะนำขยายความกว้างคาน ≥ ${Math.ceil(ldhTopCm + 4)} ซม. หรือลดขนาดเหล็กพื้นเป็น DB10/RB9 และงอฉาก 90° ลงคานให้สุด`
+            : 'จัดเหล็กบนพื้นระดับสูงและพื้นลดระดับให้ไขว้แยกกัน (Crossed Top Bars) เพื่อป้องกันแรงดึงฉีกคอนกรีตมุมเว้า (Concrete Spalling)'
+        );
+
+        // 2) Step depth vs slab thickness (Full-depth step & torsion check)
+        addChk(
+          'วสท. / พฤติกรรมบิดในคาน (Step ≥ t)',
+          'เปรียบเทียบระยะลดระดับเทียบความหนาพื้น (|Δz| vs t_min)',
+          `|Δz| < t_min (${minThickCm} ซม.) เพื่อลดแรงบิดเยื้องศูนย์`,
+          `|Δz| = ${absStepCm} ซม. เทียบ t_min = ${minThickCm} ซม.`,
+          absStepCm < minThickCm ? 'OK' : 'WARN',
+          absStepCm >= minThickCm ? `ระยะลดระดับ (${absStepCm} ซม.) ≥ ความหนาพื้น (${minThickCm} ซม.) ควรเพิ่มรายละเอียดคานเต็มความลึกและตรวจแรงบิด (Torsion) ในคาน ${beam.tag}` : ''
+        );
+
+        // 3) Soffit alignment & bottom bar anchorage
+        addChk(
+          'รายละเอียดเหล็กล่างพื้นลดระดับ',
+          'ความต่อเนื่องของท้องพื้นและระยะยึดเหนี่ยวเหล็กล่าง',
+          soffitDiffCm <= 1.5 ? 'ท้องพื้นเสมอกัน — ลากเหล็กล่างต่อเนื่องผ่านคานได้' : 'ท้องพื้นไม่เสมอกัน — ยึดเหล็กล่างเข้าคานแยกฝั่ง ≥ 15 ซม.',
+          `ต่างระดับท้องพื้น = ${soffitDiffCm.toFixed(0)} ซม. (ซ้าย t=${tLcm} ซม., ขวา t=${tRcm} ซม.)`,
+          'OK',
+          soffitDiffCm > 1.5 ? 'ท้องพื้นซ้าย-ขวาอยู่คนละระดับ ให้ยึดปลายเหล็กล่างแต่ละฝั่งเข้าแกนคานอย่างน้อย 15 ซม. (ห้ามดัดหักมุมเว้า)' : ''
+        );
+
+        // 4) Slab covering
+        addChk(
+          'มยผ. 1101-64 ตารางที่ 13',
+          'ระยะหุ้มคอนกรีตพื้น (Slab Covering)',
+          '≥ 2.0 ซม. (พื้นห้องน้ำ/เปียก แนะนำ 2.5 ซม.)',
+          `กำหนด Cov = ${covSlabCm.toFixed(1)} ซม. | หนา ${tLcm}/${tRcm} ซม.`,
+          minThickCm >= 10 ? 'OK' : 'WARN',
+          minThickCm < 10 ? 'พื้นลดระดับ/ห้องน้ำควรหนา ≥ 10–12 ซม. เพื่อกันรั่วซึมและมีแขนแรง d เพียงพอ' : ''
+        );
+      } else if (type === 'SL-PRECAST') {
+        const seatCm = Math.min(7.5, Math.max(5.0, Math.floor((bwCm - 4) / 2)));
+        const topThickCm = Math.max(5, Math.min(tLcm || 5, tRcm || 5));
+        const crackBar = detR ? detR.tempSpec : (detL ? detL.tempSpec : 'RB9@0.20');
+        addChk(
+          'วสท. แผ่นพื้นสำเร็จรูป (Precast)',
+          'ระยะบ่าวางแผ่นพื้นสำเร็จรูปบนคาน (Bearing Seat)',
+          '≥ 5.0 ซม. ต่อฝั่ง (แนะนำ 5.0–7.5 ซม.)',
+          `คานกว้าง ${bwCm} ซม. → บ่าวางได้ฝั่งละ ${seatCm.toFixed(1)} ซม.`,
+          seatCm >= 5.0 && bwCm >= 15 ? 'OK' : 'FAIL',
+          (seatCm < 5.0 || bwCm < 15) ? 'คานแคบเกินไปสำหรับวางแผ่นพื้นสำเร็จรูป 2 ฝั่ง (ต้องมีบ่าวาง ≥ 5 ซม./ฝั่ง และช่องเทปูนเชื่อม ≥ 4 ซม.)' : ''
+        );
+        addChk(
+          'คอนกรีตทับหน้า (Topping) & เหล็กกันร้าว',
+          'ความหนา Topping และเหล็กเสริมบนกันร้าวเหนือคาน',
+          `Topping ≥ 5.0 ซม. | เหล็กบน DB10/RB9 ยาว ≥ L/4 (${cutL4Cm} ซม.)`,
+          `Topping ${topThickCm} ซม. | เหล็กกันร้าว ${crackBar}`,
+          topThickCm >= 5 ? 'OK' : 'WARN',
+          topThickCm < 5 ? 'คอนกรีตทับหน้าควรหนาอย่างน้อย 5 ซม. และใส่เหล็กกันร้าวบนเหนือคานทุกแนว' : ''
+        );
+        addChk(
+          'มยผ. 1101-64 ตารางที่ 13',
+          'ระยะหุ้มเหล็กในชั้น Topping',
+          '≥ 2.0 ซม. จากผิวบน',
+          `Cov = ${covSlabCm.toFixed(1)} ซม. (หนุนลูกปูน/ขาหยั่ง)`,
+          'OK', ''
+        );
+      } else if (type === 'SL-CANT') {
+        const lCantM = Math.max(0.6, Math.min(refSlab.w || 1.5, refSlab.h || 1.5));
+        const tCantCm = Math.max(tLcm, tRcm, 12);
+        const minThickCantCm = Math.ceil((lCantM * 100) / 10);
+        const backAnchorCm = Math.max(Math.round(1.5 * lCantM * 100), Math.round(lapRes.ldCm));
+        const sDet = detR || detL;
+        const barSpM = sDet ? (sDet.main.sp || 0.20) : 0.20;
+        const asProvCm2M = (BAR_AREA_CM2[sDet ? sDet.main.dia : 'DB10'] || 0.785) * (1.0 / Math.max(0.05, barSpM));
+        const wuKgM2 = 1.4 * ((tCantCm / 100) * 2400 + (typeof loadSDL !== 'undefined' ? loadSDL : 100)) + 1.7 * (typeof loadLL !== 'undefined' ? loadLL : 200);
+        const muKgM = 0.5 * wuKgM2 * lCantM * lCantM;
+        const dEffCm = Math.max(6, tCantCm - 2.5);
+        const asReqCm2M = (muKgM * 100) / (0.90 * fyKsc * 0.90 * dEffCm);
+
+        addChk(
+          'ACI 318 ตารางความหนาพื้นยื่น',
+          `ความหนาพื้นยื่น L_cant = ${lCantM.toFixed(2)} ม. (t ≥ L/10)`,
+          `t ≥ ${minThickCantCm} ซม. (L/10)`,
+          `t = ${tCantCm} ซม.`,
+          tCantCm >= minThickCantCm ? 'OK' : 'FAIL',
+          tCantCm < minThickCantCm ? `พื้นยื่นบางเกินเกณฑ์ L/10 เสี่ยงแอ่นตัวมาก แนะนำเพิ่มความหนาเป็น ≥ ${minThickCantCm} ซม.` : ''
+        );
+        addChk(
+          'กำลังรับโมเมนต์ลบพื้นยื่น (As บน)',
+          'ปริมาณเหล็กเสริมบนรับแรงดึงพื้นยื่น (ต่อเมตร)',
+          `As,req ≈ ${asReqCm2M.toFixed(2)} ตร.ซม./ม.`,
+          `As,prov = ${asProvCm2M.toFixed(2)} ตร.ซม./ม. (${sDet ? sDet.mainSpec : 'DB10@0.20'})`,
+          asProvCm2M >= asReqCm2M ? 'OK' : 'FAIL',
+          asProvCm2M < asReqCm2M ? 'เหล็กบนพื้นยื่นไม่พอรับโมเมนต์ลบ แนะนำถี่ระยะเหล็กหรือเพิ่มขนาดเป็น DB12' : ''
+        );
+        addChk(
+          'ระยะล้วงยึดฝั่งหลัง (Back-Span Anchorage)',
+          'ความยาวล้วงเหล็กบนเข้าไปในพื้นด้านหลัง (≥ 1.5·L_cant หรือ ld)',
+          `≥ ${backAnchorCm} ซม. (max 1.5·Lc, ld)`,
+          `จัดล้วงหลังคาน ${backAnchorCm} ซม.`,
+          'OK', ''
+        );
+      } else if (type === 'SL-EXT') {
+        const tUse = Math.max(tLcm, tRcm, 10);
+        addChk(
+          'ACI 318 / วสท. พื้นริมอาคาร',
+          `เหล็กบนรับโมเมนต์ลบริมคาน (ยื่นเข้าพื้น L/4 + งอฉาก 90° ldh)`,
+          `ยื่นเข้าพื้น ≥ ${cutL4Cm} ซม. (L/4) | ldh ≥ ${ldhTopCm.toFixed(1)} ซม. (งอปลาย ${hook90Cm.toFixed(0)} ซม.)`,
+          `คานกว้าง ${bwCm} ซม. → ระยะล้วงได้ ${availLdhBeamCm.toFixed(1)} ซม.`,
+          availLdhBeamCm >= ldhTopCm ? 'OK' : 'WARN',
+          availLdhBeamCm < ldhTopCm ? `ระยะล้วงตรงในคานริม (${availLdhBeamCm.toFixed(1)} ซม.) น้อยกว่า ldh (${ldhTopCm.toFixed(1)} ซม.) ให้ดัดปลายงอฉาก 90° ลงในคานริมให้สุด` : ''
+        );
+        addChk(
+          'ระยะฝังเหล็กล่างเข้าแกนคานริม',
+          'ปลายเหล็กล่างพื้นล้วงเข้าแกนคานรองรับ',
+          '≥ 15 ซม. เลยขอบในคานเข้าแกนคาน',
+          `คานกว้าง ${bwCm} ซม. → ล้วงได้ ${Math.max(10, bwCm - 4)} ซม.`,
+          (bwCm - 4) >= 15 ? 'OK' : 'WARN',
+          (bwCm - 4) < 15 ? 'คานกว้าง < 20 ซม. แนะนำงอปลายเหล็กล่าง 90° ขึ้นภายในคานริมเพื่อเพิ่มแรงยึด' : ''
+        );
+        addChk(
+          'มยผ. 1101-64 ตารางที่ 13',
+          'ระยะหุ้มคอนกรีตพื้น (Slab Covering)',
+          '≥ 2.0 ซม.',
+          `Cov = ${covSlabCm.toFixed(1)} ซม. | พื้นหนา ${tUse} ซม.`,
+          'OK', ''
+        );
+      } else {
+        // SL-INT (Interior Continuous)
+        const minT = Math.min(tLcm || 10, tRcm || 10);
+        addChk(
+          'ACI 318 / วสท. พื้นต่อเนื่องภายใน',
+          `เหล็กบนรับโมเมนต์ลบต่อเนื่อง 2 ฝั่ง (ระยะตัดเหล็ก L/3–L/4)`,
+          `ยื่นเข้าพื้นฝั่งละ L/3 = ${cutL3Cm} ซม. (ขั้นต่ำ L/4 = ${cutL4Cm} ซม.)`,
+          `เหล็กหลัก ${detL ? detL.mainSpec : 'DB10@0.20'} ต่อเนื่องผ่านคาน ${beam.tag}`,
+          'OK', ''
+        );
+        addChk(
+          'มยผ. 1101-64 ตารางที่ 13',
+          'ระยะหุ้มคอนกรีตและความหนาพื้นต่อเนื่อง',
+          'Cov ≥ 2.0 ซม. | หนา ≥ 10 ซม.',
+          `Cov = ${covSlabCm.toFixed(1)} ซม. | ซ้าย ${tLcm} ซม. / ขวา ${tRcm} ซม.`,
+          minT >= 10 ? 'OK' : 'WARN',
+          minT < 10 ? 'พื้นหล่อในที่บางกว่า 10 ซม. อาจแอ่นตัวและวางเหล็ก 2 ชั้นได้ยาก' : ''
+        );
+      }
+
+      const typeNames = {
+        'SL-EXT': 'จุดต่อพื้น–คานริม (Exterior Edge)',
+        'SL-INT': 'จุดต่อพื้น–คานกลาง (Interior Continuous)',
+        'SL-STEP': `จุดต่อพื้นลดระดับ (${elevDiffCm > 0 ? '+' : ''}${elevDiffCm} ซม. Step Slab)`,
+        'SL-CANT': 'จุดต่อพื้นยื่น–คาน (Cantilever Slab)',
+        'SL-PRECAST': 'จุดต่อแผ่นพื้นสำเร็จรูป + Topping'
+      };
+      const slTags = [slabL ? `${slabL.tag}(${tLcm}ซม.${elevLcm ? `,${elevLcm}` : ''})` : '', slabR ? `${slabR.tag}(${tRcm}ซม.${elevRcm ? `,${elevRcm}` : ''})` : ''].filter(Boolean).join(' ↔ ');
+
+      return {
+        type,
+        title: `${typeNames[type] || type} — คาน ${beam.tag || 'B1'}`,
+        subtitle: `คาน ${beam.size} | พื้น ${slTags}`,
+        fcKsc, fyKsc, spliceClass: spliceCls, swayMode,
+        dims: {
+          bwCm, bdCm, tLcm, tRcm, elevLcm, elevRcm, elevDiffCm, absStepCm,
+          covSlabCm, availLdhBeamCm: Number(availLdhBeamCm.toFixed(1)),
+          cutL4Cm, cutL3Cm, refSpanM: Number(refSpanM.toFixed(2)),
+          beamTag: beam.tag || 'B1',
+          beamTopSpec: beam.topBar || '2-DB16',
+          beamBotSpec: beam.botBar || '3-DB16',
+          beamStirSpec: beam.stirrup || 'RB6@0.15',
+          slabLTag: slabL ? slabL.tag : '',
+          slabRTag: slabR ? slabR.tag : '',
+          slabLBar: detL ? detL.mainSpec : '',
+          slabRBar: detR ? detR.mainSpec : '',
+          slabLTemp: detL ? detL.tempSpec : '',
+          slabRTemp: detR ? detR.tempSpec : '',
+          isPrecastL: !!(slabL && (slabL.mode === 'precast' || slabL.tag === 'SP')),
+          isPrecastR: !!(slabR && (slabR.mode === 'precast' || slabR.tag === 'SP')),
+          seatCm: Math.min(7.5, Math.max(5.0, Math.floor((bwCm - 4) / 2)))
+        },
+        rebar: {
+          diaMm: topDiaMm,
+          topBarDiaLabel,
+          ldCm: Number(lapRes.ldCm.toFixed(1)),
+          ldhCm: Number(ldhTopCm.toFixed(1)),
+          hook90Cm: Number(hook90Cm.toFixed(1)),
+          lapLenCm: Number(lapRes.lapCm.toFixed(1)),
+          spliceClassLabel: lapRes.classLabel,
+          loCm: cutL4Cm,
+          soCm: covSlabCm
+        },
+        checks,
+        status: _jdWorstStatus(checks)
+      };
+    }
+
+    // --- PHASE 2 LAYER 1B: SECONDARY BEAM – PRIMARY BEAM RULE ENGINE (+ HANGER BAR CALC) ---
+    function _jdCalcSecBeamPrimarySpec(input, ctxInfo) {
+      const { type, fcKsc, fyKsc, spliceCls, swayMode, calcLdhCm, calcHook90Cm, checks, addChk } = ctxInfo;
+      const pb = input.primaryBeam || { floor: 2, tag: 'B1', size: '0.20x0.45', length: 4.0, topBar: '2-DB16', botBar: '3-DB16', stirrup: 'RB6@0.15', elevOffset: 0 };
+      const sb = input.secBeam || { floor: 2, tag: 'SB1', size: '0.15x0.35', w: 0.15, d: 0.35, length: 3.5, topBar: '2-DB12', botBar: '2-DB16', stirrup: 'RB6@0.15', elevOffset: 0 };
+      const pl = input.pointLoad || { dlKg: 1200, llKg: 600 };
+      const oneSided = input.oneSided !== false; // default true unless symmetric framing detected
+
+      const [bpM, hpM] = (pb.size || '0.20x0.45').split('x').map(Number);
+      const [bsMraw, hsMraw] = (sb.size || `${sb.w || 0.15}x${sb.d || 0.35}`).split('x').map(Number);
+      const bpCm = Math.round((bpM || 0.20) * 100);
+      const hpCm = Math.round((hpM || 0.45) * 100);
+      const bsCm = Math.round((sb.w || bsMraw || 0.15) * 100);
+      const hsCm = Math.round((sb.d || hsMraw || 0.35) * 100);
+
+      const elevDiffCm = Math.round(((sb.elevOffset || 0) - (pb.elevOffset || 0)) * 100);
+      // hb = distance from bottom of primary beam up to bottom of secondary beam
+      const hbCm = (hpCm - hsCm) + elevDiffCm;
+
+      const pbStir = _jdParseTieToken(pb.stirrup || 'RB6@0.15', 'RB6', 15);
+      const sbTop = _jdParseBarToken(sb.topBar || '2-DB12', 2, 'DB12');
+      const sbBot = _jdParseBarToken(sb.botBar || '2-DB16', 2, 'DB16');
+      const pbBot = _jdParseBarToken(pb.botBar || '3-DB16', 3, 'DB16');
+
+      const dlKg = Math.max(0, Number(pl.dlKg) || 0);
+      const llKg = Math.max(0, Number(pl.llKg) || 0);
+      const vsKg = dlKg + llKg;
+      const vuKg = Math.max(100, 1.4 * dlKg + 1.7 * llKg); // ACI 318 factored reaction for strength hanger check
+      const vuTon = vuKg / 1000;
+      const vsTon = vsKg / 1000;
+      const vuKn = vuTon * 9.80665;
+      const vsKn = vsTon * 9.80665;
+
+      // 1) Bar Layering Check
+      const soffitsFlush = Math.abs(hbCm) <= 1;
+      addChk(
+        'ลำดับการวางเหล็กคานซอย–คานหลัก',
+        'เหล็กล่างคานซอยต้องวาง "ทับบน" เหล็กล่างคานหลัก',
+        'เหล็กล่าง SB วางบนเหล็กล่าง PB (ลดความลึกประสิทธิผล d ของ SB)',
+        soffitsFlush
+          ? `ท้องคานเสมอกัน (h_s=${hsCm} = h_p=${hpCm} ซม.) → แขนแรง d ของ ${sb.tag} ลดลง ~${((pbBot.mm / 10) + 1.5).toFixed(1)} ซม.`
+          : (hbCm > 0 ? `ท้อง SB สูงกว่า PB อยู่ ${hbCm} ซม. — วางเหล็กพาดผ่าน/ยึดเข้าแกนได้สะดวก` : `ท้อง SB ต่ำกว่า PB (${hbCm} ซม.) — ต้องออกแบบเหล็กรับแขวนพิเศษ`),
+        soffitsFlush ? 'WARN' : (hbCm >= 0 ? 'OK' : 'FAIL'),
+        soffitsFlush ? `เมื่อ h_s = h_p เหล็กล่างคานซอยต้องวางบนเหล็กล่างคานหลัก ทำให้แขนแรง d ลดลง ~3 ซม. ควรตรวจกำลังดัดคานซอยเผื่อไว้` : ''
+      );
+
+      // 2) Depth Check (hs vs hp)
+      addChk(
+        'สัดส่วนความลึกคาน (Depth Check)',
+        'ความลึกคานซอยต้องไม่ลึกกว่าคานหลัก (h_s ≤ h_p)',
+        `h_s ≤ h_p (${hpCm} ซม.) และท้องคานซอยไม่ต่ำกว่าท้องคานหลัก`,
+        `h_s = ${hsCm} ซม. vs h_p = ${hpCm} ซม. (h_b = ${hbCm} ซม.)`,
+        (hsCm <= hpCm && hbCm >= 0) ? 'OK' : 'FAIL',
+        (hsCm > hpCm || hbCm < 0) ? `คานซอยลึกกว่าหรือท้องต่ำกว่าคานหลัก (${hsCm} vs ${hpCm} ซม.) โดยไม่มีจุดรองรับพิเศษ แนะนำเพิ่มความลึกคานหลักเป็น ≥ ${hsCm + Math.max(0, -elevDiffCm) + 5} ซม.` : ''
+      );
+
+      // 3) Automated Hanger Reinforcement Calculation (ACI 318)
+      const ratioHb = Math.max(0, Math.min(1, hbCm / Math.max(1, hpCm)));
+      const distZoneCm = Math.max(15, Math.round(Math.min(hsCm, hpCm) / 2)); // within hs/2 (or hp/2) from each face
+      const hangerOptions = [
+        { dia: 'RB9', fyv: 2400, av: 2 * (BAR_AREA_CM2.RB9 || 0.636) },
+        { dia: 'DB10', fyv: 4000, av: 2 * (BAR_AREA_CM2.DB10 || 0.785) },
+        { dia: 'DB12', fyv: 4000, av: 2 * (BAR_AREA_CM2.DB12 || 1.131) }
+      ];
+      let chosen = null;
+      for (const opt of hangerOptions) {
+        const ashReq = (vuKg * (1 - ratioHb)) / (0.75 * opt.fyv);
+        const nTotal = Math.max(2, Math.ceil(ashReq / opt.av));
+        const nEach = Math.ceil(nTotal / 2);
+        const fitsSpacing = (nEach * 5) <= distZoneCm;
+        chosen = {
+          barDia: opt.dia, fyvKsc: opt.fyv, avCm2: opt.av,
+          ashReqCm2: ashReq, nTotal, nEach, fitsZone: fitsSpacing
+        };
+        if (nTotal <= 6 && fitsSpacing) break;
+      }
+      const spacingCm = Math.min(10, Math.max(5, Math.floor(distZoneCm / Math.max(1, chosen.nEach))));
+      const ashProvCm2 = chosen.nEach * 2 * chosen.avCm2; // total provided both sides
+      const conservativeNote = hbCm <= 0 ? ' (h_b ≤ 0 ใช้ 100% Vu แบบอนุรักษ์นิยม)' : '';
+
+      addChk(
+        'ACI 318 เหล็กปลอกแขวน (Hanger Bars)',
+        `เสริมปลอกแขวนรับแรงจุด Vu = ${vuTon.toFixed(2)} ตัน (${vuKn.toFixed(1)} kN)`,
+        `Ash,req = ${chosen.ashReqCm2.toFixed(2)} ตร.ซม. (1 - hb/hp = ${(1 - ratioHb).toFixed(2)})${conservativeNote}`,
+        `ใส่ ${chosen.nEach * 2}-${chosen.barDia} (ข้างละ ${chosen.nEach} วง @${spacingCm} ซม. ในระยะ ${distZoneCm} ซม.) = ${ashProvCm2.toFixed(2)} ตร.ซม.`,
+        chosen.fitsZone ? 'OK' : 'WARN',
+        !chosen.fitsZone ? `จำนวนปลอกแขวนแน่นเกินระยะกระจาย ${distZoneCm} ซม. ที่ @5 ซม. แนะนำเพิ่มเหล็กปลอกแขวนเป็น DB12 (4 ขา) หรือเพิ่มความลึกคานหลัก` : ''
+      );
+
+      // 4) Anchorage ldh of secondary beam bars into primary beam
+      const maxSbDiaMm = Math.max(sbTop.mm, sbBot.mm);
+      const maxSbDiaLbl = sbBot.mm >= sbTop.mm ? sbBot.dia : sbTop.dia;
+      const ldhSbCm = calcLdhCm(maxSbDiaMm);
+      const hook90Cm = calcHook90Cm(maxSbDiaMm, 15);
+      const availLdhPbCm = Math.max(5, bpCm - 3.0 - (pbStir.mm / 10));
+      const lapRes = calcTensionDevAndLapM(maxSbDiaMm, fcKsc, fyKsc, spliceCls);
+      addChk(
+        'ACI 318 Sec. 25.4.3',
+        `ระยะล้วงงอฉากเหล็กคานซอยเข้าคานหลัก ldh (${maxSbDiaLbl})`,
+        `avail ≥ ldh = ${ldhSbCm.toFixed(1)} ซม. (งอปลาย ${hook90Cm.toFixed(0)} ซม.)`,
+        `คานหลักกว้าง ${bpCm} ซม. → ล้วงได้ ${availLdhPbCm.toFixed(1)} ซม.`,
+        availLdhPbCm >= ldhSbCm ? 'OK' : (availLdhPbCm >= ldhSbCm * 0.70 ? 'WARN' : 'FAIL'),
+        availLdhPbCm < ldhSbCm ? `คานหลักกว้าง ${bpCm} ซม. แคบกว่าระยะล้วง ${ldhSbCm.toFixed(1)} ซม. สำหรับ ${maxSbDiaLbl} → แนะนำลดขนาดเหล็กคานซอยเป็น DB12 (เพิ่มจำนวนเส้น) หรือขยายความกว้างคานหลัก` : ''
+      );
+
+      // 5) Torsion warning if one-sided framing
+      if (oneSided) {
+        addChk(
+          'บทที่ 9 แรงบิดในคาน (Torsion)',
+          `คานซอยฝากเข้าด้านเดียวของคานหลัก ${pb.tag}`,
+          'ตรวจแรงบิด (Compatibility / Equilibrium Torsion) และใช้ปลอกปิด 135°',
+          `ฝากด้านเดียว (One-Sided) — Vu = ${vuTon.toFixed(2)} ตัน (Vs = ${vsTon.toFixed(2)} ตัน)`,
+          'WARN',
+          'คานซอยฝากเข้าคานหลักเพียงด้านเดียวจะเกิดแรงบิดในคานหลัก แนะนำตรวจสอบในแท็บ "บทที่ 9 แรงบิด (Torsion)" และใช้เหล็กปลอกปิดงอขอ 135° ตลอดช่วง'
+        );
+      }
+
+      const typeLabel = type === 'SB-PB-STEP'
+        ? `คานซอยลดระดับ (${elevDiffCm} ซม.) – คานหลัก`
+        : 'คานซอยเสมอกับคานหลัก (Flush)';
+
+      return {
+        type,
+        title: `${typeLabel} — ${sb.tag || 'SB1'} → ${pb.tag || 'B1'}`,
+        subtitle: `คานซอย ${sb.size || `${(bsCm/100).toFixed(2)}x${(hsCm/100).toFixed(2)}`} ฝากบน คานหลัก ${pb.size} | Vu = ${vuTon.toFixed(2)} ตัน (${vuKn.toFixed(1)} kN)`,
+        fcKsc, fyKsc, spliceClass: spliceCls, swayMode,
+        dims: {
+          bpCm, hpCm, bsCm, hsCm, elevDiffCm, hbCm,
+          availLdhPbCm: Number(availLdhPbCm.toFixed(1)),
+          oneSided,
+          pbTag: pb.tag || 'B1',
+          sbTag: sb.tag || 'SB1',
+          pbTopSpec: pb.topBar || '2-DB16',
+          pbBotSpec: pb.botBar || '3-DB16',
+          pbStirSpec: pb.stirrup || 'RB6@0.15',
+          sbTopSpec: sb.topBar || '2-DB12',
+          sbBotSpec: sb.botBar || '2-DB16',
+          sbStirSpec: sb.stirrup || 'RB6@0.15'
+        },
+        hanger: {
+          dlKg: Math.round(dlKg),
+          llKg: Math.round(llKg),
+          vsKg: Math.round(vsKg),
+          vuKg: Math.round(vuKg),
+          vsTon: Number(vsTon.toFixed(2)),
+          vuTon: Number(vuTon.toFixed(2)),
+          vsKn: Number(vsKn.toFixed(1)),
+          vuKn: Number(vuKn.toFixed(1)),
+          hbCm,
+          ratioHb: Number(ratioHb.toFixed(2)),
+          ashReqCm2: Number(chosen.ashReqCm2.toFixed(2)),
+          ashProvCm2: Number(ashProvCm2.toFixed(2)),
+          barDia: chosen.barDia,
+          fyvKsc: chosen.fyvKsc,
+          nTotal: chosen.nEach * 2,
+          nEach: chosen.nEach,
+          distZoneCm,
+          spacingCm,
+          fitsZone: chosen.fitsZone,
+          conservativeFullVu: hbCm <= 0
+        },
+        rebar: {
+          diaMm: maxSbDiaMm,
+          ldCm: Number(lapRes.ldCm.toFixed(1)),
+          ldhCm: Number(ldhSbCm.toFixed(1)),
+          hook90Cm: Number(hook90Cm.toFixed(1)),
+          lapLenCm: Number(lapRes.lapCm.toFixed(1)),
+          spliceClassLabel: lapRes.classLabel,
+          loCm: distZoneCm,
+          soCm: spacingCm
+        },
+        checks,
+        status: _jdWorstStatus(checks)
+      };
+    }
+
+    // --- PHASE 2 LAYER 2: SCAN SLAB–BEAM & SECONDARY–PRIMARY JOINTS ---
+    function _jdScanPhase2Joints(addInstance) {
+      const roofFl = getRoofFloor();
+
+      // 1) Scan Secondary Beam – Primary Beam intersections via calculateLoadTakedown()
+      let foundSecJoints = 0;
+      try {
+        const takedown = calculateLoadTakedown();
+        const ptMap = takedown && takedown.primaryBeamPointLoads;
+        if (ptMap && ptMap.size > 0) {
+          const sbBuckets = new Map();
+          ptMap.forEach((ptList, pb) => {
+            if (!pb || !Array.isArray(ptList)) return;
+            ptList.forEach(pl => {
+              // Match secondaryBeam on same floor by tag & closest intersection point
+              const candidates = secondaryBeams.filter(s => s.floor === pb.floor && s.tag === pl.fromTag);
+              let sb = candidates[0] || null;
+              if (candidates.length > 1 && typeof pl.x === 'number' && typeof pl.y === 'number') {
+                let bestD = Infinity;
+                candidates.forEach(cand => {
+                  const d1 = Math.hypot((cand.x1 || 0) - pl.x, (cand.y1 || 0) - pl.y);
+                  const d2 = Math.hypot((cand.x2 || 0) - pl.x, (cand.y2 || 0) - pl.y);
+                  const dm = Math.min(d1, d2);
+                  if (dm < bestD) { bestD = dm; sb = cand; }
+                });
+              }
+              if (!sb) return;
+              const elevDiff = (sb.elevOffset || 0) - (pb.elevOffset || 0);
+              const code = Math.abs(elevDiff) >= 0.019 ? 'SB-PB-STEP' : 'SB-PB-FLUSH';
+              const vuKg = 1.4 * (pl.dlKg || 0) + 1.7 * (pl.llKg || 0);
+              const dEnd1 = Math.hypot((sb.x1 || 0) - (pl.x || 0), (sb.y1 || 0) - (pl.y || 0));
+              const dEnd2 = Math.hypot((sb.x2 || 0) - (pl.x || 0), (sb.y2 || 0) - (pl.y || 0));
+              const atEndpoint = Math.min(dEnd1, dEnd2) < 0.12;
+              const samePtCount = ptList.filter(other => Math.hypot((other.x || 0) - (pl.x || 0), (other.y || 0) - (pl.y || 0)) < 0.12).length;
+              const oneSided = atEndpoint && samePtCount <= 1;
+
+              const sig = `${code}|${pb.tag}|${pb.size}|${sb.tag}|${sb.size}|${Math.round(elevDiff * 100)}`;
+              const flLbl = pb.floor === roofFl ? 'RF' : `F${pb.floor}`;
+              const loc = `${flLbl}:${sb.tag}→${pb.tag}`;
+              if (!sbBuckets.has(sig)) {
+                sbBuckets.set(sig, { code, pb, sb, pl, vuKg, oneSided, locs: [loc] });
+              } else {
+                const entry = sbBuckets.get(sig);
+                entry.locs.push(loc);
+                if (vuKg > entry.vuKg) {
+                  entry.vuKg = vuKg;
+                  entry.pl = pl;
+                  entry.oneSided = oneSided;
+                }
+              }
+            });
+          });
+
+          sbBuckets.forEach((entry, sig) => {
+            foundSecJoints++;
+            entry.locs.forEach(loc => {
+              addInstance(sig, entry.code, _jdGroupLabelOf(entry.code), loc, {
+                type: entry.code,
+                primaryBeam: entry.pb,
+                secBeam: entry.sb,
+                pointLoad: entry.pl,
+                oneSided: entry.oneSided
+              });
+            });
+          });
+        }
+      } catch (e) {
+        console.warn('Phase 2 SB-PB scan skipped:', e);
+      }
+
+      // Sample fallback for SB-PB-FLUSH when no secondary beams exist in the model
+      if (foundSecJoints === 0) {
+        const samplePb = beams.find(b => b.floor >= 1) || { floor: 2, tag: 'B1', size: '0.20x0.45', length: 4.0, topBar: '2-DB16', botBar: '3-DB16', stirrup: 'RB6@0.15', elevOffset: 0 };
+        const sampleSb = { floor: samplePb.floor, tag: 'SB1', size: '0.15x0.35', w: 0.15, d: 0.35, length: 3.5, topBar: '2-DB12', botBar: '2-DB16', stirrup: 'RB6@0.15', elevOffset: 0 };
+        addInstance('SB-PB-SAMPLE', 'SB-PB-FLUSH', _jdGroupLabelOf('SB-PB-FLUSH'), 'ตัวอย่าง — ยังไม่มีคานซอยในผัง', {
+          type: 'SB-PB-FLUSH',
+          primaryBeam: samplePb,
+          secBeam: sampleSb,
+          pointLoad: { dlKg: 1450, llKg: 650 },
+          oneSided: true
+        }, true);
+      }
+
+      // 2) Scan Slab – Beam edges across floors >= 1 (excluding roof slabs)
+      const slabMap = new Map();
+      slabs.forEach(s => {
+        if (!s || s.mode === 'roof' || s.tag === 'RF') return;
+        slabMap.set(`${s.floor}_${s.i}_${s.j}`, s);
+      });
+
+      beams.forEach(b => {
+        if (!b || b.floor < 1 || !b.start || !b.end) return;
+        const isHoriz = (b.start.j === b.end.j);
+        const isVert = (b.start.i === b.end.i);
+        if (!isHoriz && !isVert) return;
+
+        const fl = b.floor;
+        const flLbl = fl === roofFl ? 'RF' : `F${fl}`;
+        if (isHoriz) {
+          const j = b.start.j;
+          const iMin = Math.min(b.start.i, b.end.i);
+          const iMax = Math.max(b.start.i, b.end.i);
+          for (let i = iMin; i < iMax; i++) {
+            const sA = slabMap.get(`${fl}_${i}_${j - 1}`) || null;
+            const sB = slabMap.get(`${fl}_${i}_${j}`) || null;
+            if (!sA && !sB) continue;
+            _jdRegisterSlabBeamEdge(addInstance, b, sA, sB, `${flLbl}:${b.tag}@${getGridLabelY(j)}(${getGridLabelX(i)}-${getGridLabelX(i + 1)})`);
+          }
+        } else {
+          const i = b.start.i;
+          const jMin = Math.min(b.start.j, b.end.j);
+          const jMax = Math.max(b.start.j, b.end.j);
+          for (let j = jMin; j < jMax; j++) {
+            const sA = slabMap.get(`${fl}_${i - 1}_${j}`) || null;
+            const sB = slabMap.get(`${fl}_${i}_${j}`) || null;
+            if (!sA && !sB) continue;
+            _jdRegisterSlabBeamEdge(addInstance, b, sA, sB, `${flLbl}:${b.tag}@${getGridLabelX(i)}(${getGridLabelY(j)}-${getGridLabelY(j + 1)})`);
+          }
+        }
+      });
+    }
+
+    function _jdRegisterSlabBeamEdge(addInstance, beam, sA, sB, locLabel) {
+      let sL = sA, sR = sB;
+      let code = 'SL-INT';
+      if (sA && sB) {
+        const diff = (sB.elevOffset || 0) - (sA.elevOffset || 0);
+        if (Math.abs(diff) >= 0.019) {
+          code = 'SL-STEP';
+          // Put higher slab on Left and depressed slab on Right for consistent blueprint reading
+          if ((sA.elevOffset || 0) < (sB.elevOffset || 0)) { sL = sB; sR = sA; }
+        } else if (sA.mode === 'precast' || sB.mode === 'precast' || sA.tag === 'SP' || sB.tag === 'SP') {
+          code = 'SL-PRECAST';
+        } else {
+          code = 'SL-INT';
+        }
+      } else {
+        // Single-sided edge: place slab on Right side of exterior beam
+        sL = null;
+        sR = sA || sB;
+        if (sR && (sR.mode === 'precast' || sR.tag === 'SP')) code = 'SL-PRECAST';
+        else code = 'SL-EXT';
+      }
+
+      const keyOf = (s) => s ? `${s.tag}|${s.mode}|${Math.round((s.thick || 0.1) * 100)}|${Math.round((s.elevOffset || 0) * 100)}|${s.mainBar || ''}` : 'none';
+      const sig = `${code}|${beam.tag}|${beam.size}|${keyOf(sL)}|${keyOf(sR)}`;
+      addInstance(sig, code, _jdGroupLabelOf(code), locLabel, {
+        type: code,
+        beam,
+        slabLeft: sL,
+        slabRight: sR
+      });
+    }
+
+    // --- PHASE 2 LAYER 3A: PURE SVG RENDERER — SLAB–BEAM ---
+    function renderSlabBeamSVG(spec, styleMode = 'color') {
+      const pal = _jdPalette(styleMode);
+      const W = 760, H = 520;
+      const d = spec.dims;
+      const r = spec.rebar;
+      const frame = _jdSvgWrapHeader(W, H, pal, spec.title, `${spec.subtitle} | f'c=${spec.fcKsc} ksc, fy=${spec.fyKsc} ksc`, spec.status);
+      const body = [];
+
+      const hasL = d.tLcm > 0;
+      const hasR = d.tRcm > 0;
+      const cx = hasL && hasR ? W * 0.50 : (hasR ? W * 0.28 : W * 0.72);
+      const scalePxPerCm = 3.2;
+      const bwPx = Math.max(66, Math.min(110, d.bwCm * scalePxPerCm));
+      const bdPx = Math.max(118, Math.min(176, d.bdCm * scalePxPerCm));
+      const beamX = cx - bwPx / 2;
+      const beamTopY = 175;
+      const beamBotY = beamTopY + bdPx;
+
+      const tLPx = hasL ? Math.max(34, Math.min(64, d.tLcm * scalePxPerCm)) : 0;
+      const tRPx = hasR ? Math.max(34, Math.min(64, d.tRcm * scalePxPerCm)) : 0;
+      const stepPx = spec.type === 'SL-STEP' ? Math.max(18, Math.min(44, d.absStepCm * scalePxPerCm)) : 0;
+
+      const slabLTopY = beamTopY;
+      const slabRTopY = spec.type === 'SL-STEP' ? (beamTopY + stepPx) : beamTopY;
+      const slabLenPx = 225;
+
+      // 1) Supporting Beam Concrete
+      body.push(svgConcrete(beamX, beamTopY, bwPx, bdPx, { fill: pal.concFill, stroke: pal.concStroke }));
+
+      // 2) Left & Right Slabs Concrete
+      if (hasL) {
+        if (d.isPrecastL) {
+          const plankH = Math.max(15, tLPx * 0.45);
+          const topH = Math.max(16, tLPx - plankH);
+          const seatPx = Math.max(16, d.seatCm * scalePxPerCm);
+          // Precast plank resting on beam seat
+          body.push(svgConcrete(beamX - slabLenPx, slabLTopY + topH, slabLenPx + seatPx, plankH, { fill: pal.pileFill, stroke: pal.concStroke, cutLeft: true, hatchOpacity: 0.35 }));
+          // Concrete topping above plank
+          body.push(svgConcrete(beamX - slabLenPx, slabLTopY, slabLenPx + bwPx * 0.5, topH, { fill: pal.leanFill, stroke: pal.concStroke, cutLeft: true, noRight: true, hatchOpacity: 0.45 }));
+        } else {
+          body.push(svgConcrete(beamX - slabLenPx, slabLTopY, slabLenPx, tLPx, { fill: pal.concFill, stroke: pal.concStroke, cutLeft: true, noRight: true }));
+        }
+      }
+      if (hasR) {
+        if (d.isPrecastR) {
+          const plankH = Math.max(15, tRPx * 0.45);
+          const topH = Math.max(16, tRPx - plankH);
+          const seatPx = Math.max(16, d.seatCm * scalePxPerCm);
+          body.push(svgConcrete(beamX + bwPx - seatPx, slabRTopY + topH, slabLenPx + seatPx, plankH, { fill: pal.pileFill, stroke: pal.concStroke, cutRight: true, hatchOpacity: 0.35 }));
+          body.push(svgConcrete(beamX + bwPx * 0.5, slabRTopY, slabLenPx + bwPx * 0.5, topH, { fill: pal.leanFill, stroke: pal.concStroke, cutRight: true, noLeft: true, hatchOpacity: 0.45 }));
+        } else {
+          body.push(svgConcrete(beamX + bwPx, slabRTopY, slabLenPx, tRPx, { fill: pal.concFill, stroke: pal.concStroke, cutRight: true, noLeft: true }));
+        }
+      }
+
+      // 3) Beam Closed Stirrup + Main Bars (cross-section)
+      const stInset = 11;
+      body.push(svgStirrup(beamX + stInset, beamTopY + stInset, bwPx - 2 * stInset, bdPx - 2 * stInset, { mode: 'closed', color: pal.stirrup, strokeWidth: 1.6 }));
+      [beamX + stInset + 6, beamX + bwPx - stInset - 6].forEach(bx => {
+        body.push(`<circle cx="${bx.toFixed(1)}" cy="${(beamTopY + stInset + 7).toFixed(1)}" r="4.2" fill="${pal.rebarCol}" stroke="#ffffff" stroke-width="0.9"/>`);
+      });
+      [beamX + stInset + 6, cx, beamX + bwPx - stInset - 6].forEach(bx => {
+        body.push(`<circle cx="${bx.toFixed(1)}" cy="${(beamBotY - stInset - 7).toFixed(1)}" r="4.5" fill="${pal.rebarCol}" stroke="#ffffff" stroke-width="0.9"/>`);
+      });
+
+      // 4) Slab Reinforcement by Type
+      const covPx = 9;
+      if (spec.type === 'SL-STEP') {
+        // CRITICAL: TWO SEPARATE CROSSED TOP BARS anchored into beam with 90-deg hooks!
+        const lTopY = slabLTopY + covPx;
+        const rTopY = slabRTopY + covPx;
+        const lBotY = slabLTopY + tLPx - covPx;
+        const rBotY = slabRTopY + tRPx - covPx;
+
+        // High slab (Left) top bar crosses into beam right core and hooks DOWN (ldh)
+        const hookLeftX = beamX + bwPx - 14;
+        body.push(svgRebar([[beamX - slabLenPx + 12, lTopY], [hookLeftX, lTopY], [hookLeftX, lTopY + 58]], r.diaMm, pal.rebarMain, { halo: true }));
+        // Low slab (Right) top bar crosses into beam left core and hooks DOWN (ldh) — SEPARATE bar!
+        const hookRightX = beamX + 14;
+        body.push(svgRebar([[beamX + bwPx + slabLenPx - 12, rTopY], [hookRightX, rTopY], [hookRightX, rTopY + 54]], r.diaMm, pal.rebarLap, { halo: true }));
+
+        // Bottom bars anchored separately into beam core
+        body.push(svgRebar([[beamX - slabLenPx + 12, lBotY], [beamX + bwPx * 0.65, lBotY]], r.diaMm, pal.rebarBot, { halo: true }));
+        body.push(svgRebar([[beamX + bwPx + slabLenPx - 12, rBotY], [beamX + bwPx * 0.35, rBotY]], r.diaMm, pal.rebarBot, { halo: true }));
+
+        // Highlight step & re-entrant corner rule directly on drawing
+        body.push(svgDimLine(beamX + bwPx + 18, slabLTopY, beamX + bwPx + 18, slabRTopY, `ลดระดับ ${d.absStepCm} ซม.`, { color: pal.failCol, offsetX: 16, fontSize: 9.5 }));
+        body.push(svgDimLine(beamX, beamTopY - 24, hookLeftX, beamTopY - 24, `ldh: มี ${d.availLdhBeamCm} / ต้อง ${r.ldhCm} ซม.`, { color: d.availLdhBeamCm >= r.ldhCm ? pal.dim : pal.dimFail, offsetY: -10, fontSize: 9.5 }));
+        body.push(`<rect x="${(cx - 148).toFixed(1)}" y="${(beamTopY - 62).toFixed(1)}" width="296" height="22" rx="5" fill="${pal.bw ? '#ffffff' : '#fef3c7'}" stroke="${pal.warnCol}" stroke-width="1.3"/>`);
+        body.push(`<text x="${cx.toFixed(1)}" y="${(beamTopY - 47.5).toFixed(1)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="800" fill="${pal.warnCol}">⚠ ไขว้เหล็กบนแยกฝั่งเข้าคาน — ห้ามดัดหักเข้ามุมเว้า!</text>`);
+
+        body.push(_jdSvgCallout(beamX - 85, lTopY, beamX - 110, slabLTopY - 26, `เหล็กบนฝั่งสูง (${d.slabLTag}) ล้วงงอฉาก`, pal.rebarMain, 'end'));
+        body.push(_jdSvgCallout(beamX + bwPx + 90, rTopY, beamX + bwPx + 110, slabRTopY - 24, `เหล็กบนฝั่งต่ำ (${d.slabRTag}) ไขว้แยกเข้าคาน`, pal.rebarLap));
+      } else if (spec.type === 'SL-PRECAST') {
+        // Precast Plank + Topping: Negative crack-control steel across beam top + temp mesh
+        const topBarY = beamTopY + covPx;
+        const leftEnd = hasL ? (beamX - slabLenPx + 24) : (beamX + 14);
+        const rightEnd = hasR ? (beamX + bwPx + slabLenPx - 24) : (beamX + bwPx - 14);
+        const pts = [];
+        if (!hasL) pts.push([leftEnd, topBarY + 38]);
+        pts.push([leftEnd, topBarY], [rightEnd, topBarY]);
+        if (!hasR) pts.push([rightEnd, topBarY + 38]);
+        body.push(svgRebar(pts, 10, pal.rebarMain, { halo: true }));
+
+        // Temp mesh dots inside topping
+        for (let dx = leftEnd + 24; dx < rightEnd - 18; dx += 32) {
+          body.push(`<circle cx="${dx.toFixed(1)}" cy="${(topBarY + 5).toFixed(1)}" r="2.6" fill="${pal.rebarBot}"/>`);
+        }
+        body.push(svgDimLine(beamX, beamTopY - 26, rightEnd, beamTopY - 26, `เหล็กกันร้าวบน ≥ L/4 (${d.cutL4Cm} ซม.)`, { color: pal.rebarMain, offsetY: -10, fontSize: 9.5 }));
+        const seatPx = Math.max(16, d.seatCm * scalePxPerCm);
+        if (hasR) {
+          body.push(svgDimLine(beamX + bwPx - seatPx, beamTopY + tRPx + 18, beamX + bwPx, beamTopY + tRPx + 18, `บ่าวาง ${d.seatCm} ซม.`, { color: pal.dim, offsetY: 12, fontSize: 9.5 }));
+        }
+        body.push(_jdSvgCallout(beamX + bwPx + 75, beamTopY + tRPx * 0.75, beamX + bwPx + 95, beamTopY + tRPx + 42, `แผ่นพื้นสำเร็จรูป (Precast Plank)`, pal.text));
+        body.push(_jdSvgCallout(beamX + bwPx + 55, topBarY, beamX + bwPx + 95, beamTopY - 50, `Topping + เหล็กบนกันร้าว (${d.slabRTemp || d.slabLTemp || 'RB9@0.20'})`, pal.rebarMain));
+      } else if (spec.type === 'SL-EXT') {
+        const rTopY = slabRTopY + covPx;
+        const rBotY = slabRTopY + tRPx - covPx;
+        const hookX = beamX + 14;
+        body.push(svgRebar([[beamX + bwPx + slabLenPx - 14, rTopY], [hookX, rTopY], [hookX, rTopY + 56]], r.diaMm, pal.rebarMain, { halo: true }));
+        body.push(svgRebar([[beamX + bwPx + slabLenPx - 14, rBotY], [beamX + 18, rBotY]], r.diaMm, pal.rebarBot, { halo: true }));
+
+        body.push(svgDimLine(beamX + bwPx, beamTopY - 24, beamX + bwPx + slabLenPx - 14, beamTopY - 24, `เหล็กบนยื่น L/4 = ${d.cutL4Cm} ซม.`, { color: pal.rebarMain, offsetY: -10, fontSize: 9.5 }));
+        body.push(svgDimLine(hookX, beamTopY - 52, beamX + bwPx, beamTopY - 52, `ldh: มี ${d.availLdhBeamCm} / ต้อง ${r.ldhCm} ซม.`, { color: d.availLdhBeamCm >= r.ldhCm ? pal.dim : pal.dimFail, offsetY: -10, fontSize: 9.5 }));
+        body.push(_jdSvgCallout(beamX + bwPx + 110, rTopY, beamX + bwPx + 125, beamTopY + tRPx + 40, `เหล็กล่างล้วงเข้าแกนคาน ≥ 15 ซม. (${d.slabRBar})`, pal.rebarBot));
+      } else {
+        // SL-INT or SL-CANT
+        const topY = beamTopY + covPx;
+        const botY = beamTopY + Math.max(tLPx, tRPx) - covPx;
+        const xLeft = hasL ? (beamX - slabLenPx + 16) : (beamX + 14);
+        const xRight = hasR ? (beamX + bwPx + slabLenPx - 16) : (beamX + bwPx - 14);
+        body.push(svgRebar([[xLeft, topY], [xRight, topY]], r.diaMm, pal.rebarMain, { halo: true }));
+        body.push(svgRebar([[xLeft, botY], [xRight, botY]], r.diaMm, pal.rebarBot, { halo: true }));
+        const cutLbl = spec.type === 'SL-CANT' ? `ล้วงฝั่งหลัง ≥ 1.5·Lc (${Math.round(1.5 * d.refSpanM * 100)} ซม.)` : `เหล็กบนต่อเนื่อง L/3 = ${d.cutL3Cm} ซม./ฝั่ง`;
+        body.push(svgDimLine(beamX - (hasL ? 170 : 0), beamTopY - 26, beamX + bwPx + (hasR ? 170 : 0), beamTopY - 26, cutLbl, { color: pal.rebarMain, offsetY: -10, fontSize: 9.5 }));
+      }
+
+      // Common Dimensions: Beam width, Beam depth, Slab thickness, Covering
+      body.push(svgDimLine(beamX, beamBotY + 18, beamX + bwPx, beamBotY + 18, `bw=${d.bwCm} ซม.`, { color: pal.dim, offsetY: 12 }));
+      body.push(svgDimLine(beamX - 24, beamTopY, beamX - 24, beamBotY, `bd=${d.bdCm} ซม.`, { color: pal.dim, offsetX: -14 }));
+      if (hasL) body.push(svgDimLine(beamX - slabLenPx - 18, slabLTopY, beamX - slabLenPx - 18, slabLTopY + tLPx, `t=${d.tLcm} ซม.`, { color: pal.dim, offsetX: -14, fontSize: 9.5 }));
+      if (hasR) body.push(svgDimLine(beamX + bwPx + slabLenPx + 18, slabRTopY, beamX + bwPx + slabLenPx + 18, slabRTopY + tRPx, `t=${d.tRcm} ซม.`, { color: pal.dim, offsetX: 14, fontSize: 9.5 }));
+      body.push(`<text x="${cx.toFixed(1)}" y="${(beamBotY + 46).toFixed(1)}" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700" fill="${pal.subText}">คาน ${d.beamTag} (${d.bwCm}×${d.bdCm} ซม.) | ปลอก ${d.beamStirSpec} | ระยะหุ้มพื้น Cov = ${d.covSlabCm.toFixed(1)} ซม.</text>`);
+
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;display:block;" class="block w-full h-auto">${frame.defs}${body.join('\n')}${frame.footer}</svg>`;
+    }
+
+    // --- PHASE 2 LAYER 3B: PURE SVG RENDERER — SECONDARY BEAM–PRIMARY BEAM (2-VIEW + HANGER BARS) ---
+    function renderSecBeamPrimarySVG(spec, styleMode = 'color') {
+      const pal = _jdPalette(styleMode);
+      const W = 820, H = 560;
+      const d = spec.dims;
+      const r = spec.rebar;
+      const hg = spec.hanger;
+      const frame = _jdSvgWrapHeader(W, H, pal, spec.title, `${spec.subtitle} | เหล็กปลอกแขวน ${hg.nTotal}-${hg.barDia} (ข้างละ ${hg.nEach} วง @${hg.spacingCm} ซม.)`, spec.status);
+      const body = [];
+
+      const hangerCol = pal.bw ? '#0f172a' : '#d946ef'; // distinct magenta/violet for Hanger Stirrups in color mode
+      const sc = 3.0;
+      const bpPx = Math.max(66, Math.min(108, d.bpCm * sc));
+      const hpPx = Math.max(120, Math.min(190, d.hpCm * sc));
+      const bsPx = Math.max(50, Math.min(92, d.bsCm * sc));
+      const hsPx = Math.max(96, Math.min(182, d.hsCm * sc));
+      const stepPx = d.elevDiffCm !== 0 ? Math.max(-28, Math.min(36, -d.elevDiffCm * sc)) : 0;
+
+      // Vertical divider between Left View (Section) & Right View (Hanger Elevation)
+      const midX = 378;
+      body.push(`<line x1="${midX}" y1="22" x2="${midX}" y2="${H - 76}" stroke="${pal.concHatch}" stroke-width="1.2" stroke-dasharray="6,4"/>`);
+
+      // =====================================================================
+      // LEFT VIEW: SECTION THROUGH PRIMARY BEAM (SB framing into side of PB)
+      // =====================================================================
+      body.push(`<text x="194" y="34" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="${pal.text}">1) รูปตัดผ่านคานหลัก (SECTION)</text>`);
+      const pbX = 94;
+      const pbTopY = 148;
+      const pbBotY = pbTopY + hpPx;
+      const sbTopY = pbTopY + stepPx;
+      const sbBotY = sbTopY + hsPx;
+      const sbLenPx = 158;
+
+      // Primary beam cross-section & Secondary beam elevation entering right
+      body.push(svgConcrete(pbX, pbTopY, bpPx, hpPx, { fill: pal.concFill, stroke: pal.concStroke }));
+      body.push(svgConcrete(pbX + bpPx, sbTopY, sbLenPx, hsPx, { fill: pal.concFill, stroke: pal.concStroke, cutRight: true, noLeft: true }));
+
+      // Primary beam stirrup & main bar dots
+      const pCov = 11;
+      body.push(svgStirrup(pbX + pCov, pbTopY + pCov, bpPx - 2 * pCov, hpPx - 2 * pCov, { mode: 'closed', color: pal.stirrup, strokeWidth: 1.6 }));
+      const pbTopBarY = pbTopY + pCov + 7;
+      const pbBotBarY = pbBotY - pCov - 7;
+      [pbX + pCov + 6, pbX + bpPx - pCov - 6].forEach(x => {
+        body.push(`<circle cx="${x.toFixed(1)}" cy="${pbTopBarY.toFixed(1)}" r="4.3" fill="${pal.rebarCol}" stroke="#ffffff" stroke-width="0.9"/>`);
+      });
+      [pbX + pCov + 6, pbX + bpPx / 2, pbX + bpPx - pCov - 6].forEach(x => {
+        body.push(`<circle cx="${x.toFixed(1)}" cy="${pbBotBarY.toFixed(1)}" r="4.6" fill="${pal.rebarCol}" stroke="#ffffff" stroke-width="0.9"/>`);
+      });
+
+      // Secondary beam longitudinal bars: BOTTOM BAR MUST REST ON TOP OF PRIMARY BEAM BOTTOM BAR!
+      const sbTopBarY = Math.max(sbTopY + 13, pbTopBarY + 6);
+      const sbBotBarY = Math.min(sbBotY - 13, pbBotBarY - 9); // guaranteed visibly above PB bottom bar!
+      const hookX = pbX + 14;
+      const sbRightX = pbX + bpPx + sbLenPx - 10;
+      body.push(svgRebar([[sbRightX, sbTopBarY], [hookX, sbTopBarY], [hookX, sbTopBarY + 46]], r.diaMm, pal.rebarMain, { halo: true }));
+      body.push(svgRebar([[sbRightX, sbBotBarY], [hookX + 6, sbBotBarY], [hookX + 6, sbBotBarY - 38]], r.diaMm, pal.rebarBot, { halo: true }));
+
+      // Secondary beam stirrups
+      for (let sx = pbX + bpPx + 16; sx < sbRightX - 10; sx += 24) {
+        body.push(svgStirrup(sx, sbTopBarY - 2, 0, sbBotBarY - sbTopBarY + 4, { color: pal.stirrup, orientation: 'vertical' }));
+      }
+
+      // Left View Dimensions & Callouts
+      body.push(svgDimLine(pbX - 22, pbTopY, pbX - 22, pbBotY, `hp=${d.hpCm}`, { color: pal.dim, offsetX: -13, fontSize: 9.5 }));
+      body.push(svgDimLine(pbX, pbBotY + 18, pbX + bpPx, pbBotY + 18, `bp=${d.bpCm} ซม.`, { color: pal.dim, offsetY: 12, fontSize: 9.5 }));
+      body.push(svgDimLine(pbX + bpPx + sbLenPx + 16, sbTopY, pbX + bpPx + sbLenPx + 16, sbBotY, `hs=${d.hsCm}`, { color: pal.dim, offsetX: 13, fontSize: 9.5 }));
+      const ldhOk = d.availLdhPbCm >= r.ldhCm;
+      body.push(svgDimLine(hookX, pbTopY - 22, pbX + bpPx, pbTopY - 22, `ldh:${d.availLdhPbCm}/${r.ldhCm}`, { color: ldhOk ? pal.dim : pal.dimFail, offsetY: -10, fontSize: 9.5 }));
+      if (d.hbCm > 2) {
+        body.push(svgDimLine(pbX + bpPx + 14, sbBotY, pbX + bpPx + 14, pbBotY, `hb=${d.hbCm}`, { color: pal.zoneStroke, offsetX: 14, fontSize: 9 }));
+      }
+      body.push(_jdSvgCallout(pbX + bpPx * 0.55, sbBotBarY, pbX + bpPx + 30, pbBotY + 46, `เหล็กล่าง SB วางทับบนเหล็กล่าง PB`, pal.rebarBot));
+      body.push(_jdSvgCallout(pbX + bpPx + 50, sbTopBarY, pbX + bpPx + 22, pbTopY - 50, `คานซอย ${d.sbTag} (${d.sbTopSpec}/${d.sbBotSpec})`, pal.rebarMain));
+
+      // =====================================================================
+      // RIGHT VIEW: ELEVATION ALONG PRIMARY BEAM (HANGER STIRRUPS IN h/2 ZONE)
+      // =====================================================================
+      const rCx = 598;
+      body.push(`<text x="${rCx}" y="34" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="${pal.text}">2) รูปด้านคานหลัก &amp; เหล็กปลอกแขวน (HANGER BARS)</text>`);
+
+      const pbElevW = 360;
+      const pbElevX = rCx - pbElevW / 2;
+      const sbCrossX = rCx - bsPx / 2;
+      const zonePx = Math.max(54, Math.min(95, hg.distZoneCm * sc));
+
+      // Primary beam elevation
+      body.push(svgConcrete(pbElevX, pbTopY, pbElevW, hpPx, { fill: pal.concFill, stroke: pal.concStroke, cutLeft: true, cutRight: true }));
+
+      // Highlight Hanger Distribution Zones (left & right of SB, width = distZoneCm)
+      body.push(`<rect x="${(sbCrossX - zonePx).toFixed(1)}" y="${pbTopY.toFixed(1)}" width="${zonePx.toFixed(1)}" height="${hpPx.toFixed(1)}" fill="${pal.bw ? 'rgba(15,23,42,0.06)' : 'rgba(217,70,239,0.11)'}" stroke="${hangerCol}" stroke-width="1" stroke-dasharray="4,3"/>`);
+      body.push(`<rect x="${(sbCrossX + bsPx).toFixed(1)}" y="${pbTopY.toFixed(1)}" width="${zonePx.toFixed(1)}" height="${hpPx.toFixed(1)}" fill="${pal.bw ? 'rgba(15,23,42,0.06)' : 'rgba(217,70,239,0.11)'}" stroke="${hangerCol}" stroke-width="1" stroke-dasharray="4,3"/>`);
+
+      // Intersecting Secondary Beam cross-section outline in center of Primary Beam
+      body.push(`<rect x="${sbCrossX.toFixed(1)}" y="${sbTopY.toFixed(1)}" width="${bsPx.toFixed(1)}" height="${hsPx.toFixed(1)}" fill="${pal.bw ? '#e2e8f0' : 'rgba(13,148,136,0.18)'}" stroke="${pal.concStroke}" stroke-width="1.8" stroke-dasharray="5,3"/>`);
+      body.push(`<text x="${rCx}" y="${(sbTopY + hsPx * 0.52).toFixed(1)}" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="800" fill="${pal.text}">${_jdEscXml(d.sbTag)}</text>`);
+      body.push(`<text x="${rCx}" y="${(sbTopY + hsPx * 0.52 + 13).toFixed(1)}" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="${pal.subText}">${d.bsCm}×${d.hsCm}</text>`);
+
+      // Primary beam top & bottom continuous bars
+      body.push(svgRebar([[pbElevX + 8, pbTopBarY], [pbElevX + pbElevW - 8, pbTopBarY]], 16, pal.rebarCol, { halo: true }));
+      body.push(svgRebar([[pbElevX + 8, pbBotBarY], [pbElevX + pbElevW - 8, pbBotBarY]], 16, pal.rebarCol, { halo: true }));
+
+      // Normal primary beam stirrups outside hanger zones
+      for (let sx = sbCrossX - zonePx - 24; sx > pbElevX + 12; sx -= 28) {
+        body.push(svgStirrup(sx, pbTopBarY - 2, 0, pbBotBarY - pbTopBarY + 4, { color: pal.stirrup, orientation: 'vertical', strokeWidth: 1.3 }));
+      }
+      for (let sx = sbCrossX + bsPx + zonePx + 24; sx < pbElevX + pbElevW - 12; sx += 28) {
+        body.push(svgStirrup(sx, pbTopBarY - 2, 0, pbBotBarY - pbTopBarY + 4, { color: pal.stirrup, orientation: 'vertical', strokeWidth: 1.3 }));
+      }
+
+      // Highlighted HANGER STIRRUPS symmetrically on BOTH sides within zonePx
+      const nEach = Math.max(1, hg.nEach);
+      const stepX = zonePx / (nEach + 0.6);
+      for (let k = 1; k <= nEach; k++) {
+        const lx = sbCrossX - k * stepX;
+        const rx = sbCrossX + bsPx + k * stepX;
+        body.push(svgStirrup(lx, pbTopBarY - 3, 0, pbBotBarY - pbTopBarY + 6, { color: hangerCol, orientation: 'vertical', strokeWidth: 2.6 }));
+        body.push(svgStirrup(rx, pbTopBarY - 3, 0, pbBotBarY - pbTopBarY + 6, { color: hangerCol, orientation: 'vertical', strokeWidth: 2.6 }));
+      }
+
+      // Downward Vu Point Load Arrow above secondary beam intersection
+      const arrTopY = pbTopY - 72;
+      const arrBotY = pbTopY - 8;
+      body.push(`<line x1="${rCx}" y1="${arrTopY}" x2="${rCx}" y2="${arrBotY}" stroke="${pal.failCol}" stroke-width="2.6"/>`);
+      body.push(`<polygon points="${rCx},${arrBotY + 3} ${rCx - 6},${arrBotY - 9} ${rCx + 6},${arrBotY - 9}" fill="${pal.failCol}"/>`);
+      body.push(`<rect x="${(rCx - 86).toFixed(1)}" y="${(arrTopY - 22).toFixed(1)}" width="172" height="20" rx="5" fill="${pal.bw ? '#ffffff' : '#fee2e2'}" stroke="${pal.failCol}" stroke-width="1.2"/>`);
+      body.push(`<text x="${rCx}" y="${(arrTopY - 8.5).toFixed(1)}" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="800" fill="${pal.failCol}">Vu = ${hg.vuTon.toFixed(2)} ตัน (${hg.vuKn.toFixed(1)} kN)</text>`);
+
+      // Right View Dimensions & Hanger Labels
+      body.push(svgDimLine(sbCrossX - zonePx, pbBotY + 20, sbCrossX, pbBotY + 20, `h/2=${hg.distZoneCm}ซม.`, { color: hangerCol, offsetY: 12, fontSize: 9.5 }));
+      body.push(svgDimLine(sbCrossX + bsPx, pbBotY + 20, sbCrossX + bsPx + zonePx, pbBotY + 20, `h/2=${hg.distZoneCm}ซม.`, { color: hangerCol, offsetY: 12, fontSize: 9.5 }));
+      body.push(svgDimLine(sbCrossX, pbBotY + 46, sbCrossX + bsPx, pbBotY + 46, `bs=${d.bsCm}`, { color: pal.dim, offsetY: 12, fontSize: 9.5 }));
+
+      // Big clear Hanger Callout Badge
+      body.push(`<rect x="${(rCx - 165).toFixed(1)}" y="${(pbBotY + 70).toFixed(1)}" width="330" height="28" rx="6" fill="${pal.bw ? '#ffffff' : '#fdf4ff'}" stroke="${hangerCol}" stroke-width="1.5"/>`);
+      body.push(`<text x="${rCx}" y="${(pbBotY + 88).toFixed(1)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="${hangerCol}">เหล็กปลอกแขวน: ข้างละ ${hg.nEach} วง (${hg.barDia}@${hg.spacingCm} ซม.) | Ash=${hg.ashReqCm2}→${hg.ashProvCm2} ตร.ซม.</text>`);
+
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;display:block;" class="block w-full h-auto">${frame.defs}${body.join('\n')}${frame.footer}</svg>`;
+    }
+
+    // --- PHASE 2 LAYER 4: CONTEXTUAL INSPECTOR CARDS (HANGER SUMMARY & SL-STEP WARNING) ---
+    function _jdBuildContextCardHtml(cur) {
+      if (!cur || !cur.spec) return '';
+      if (String(cur.code || '').startsWith('SB-PB-') && cur.spec.hanger) {
+        const hg = cur.spec.hanger;
+        return `
+          <div class="p-2.5 rounded-xl border border-fuchsia-500/60 bg-fuchsia-950/30 text-fuchsia-100 jd-chk-warn">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-[11px] font-black">🪝 สรุปเหล็กปลอกแขวน (Hanger Bar)</span>
+              <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-fuchsia-500/30 font-bold">ACI 318</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 text-[10.5px] font-mono mb-1.5">
+              <div class="bg-black/20 px-1.5 py-1 rounded jd-chk-cell">Vu = <b>${hg.vuTon.toFixed(2)} t</b> (${hg.vuKn.toFixed(1)} kN)</div>
+              <div class="bg-black/20 px-1.5 py-1 rounded jd-chk-cell">Vs = <b>${hg.vsTon.toFixed(2)} t</b> (${hg.vsKn.toFixed(1)} kN)</div>
+              <div class="bg-black/20 px-1.5 py-1 rounded jd-chk-cell">Ash,req = <b>${hg.ashReqCm2}</b> ตร.ซม.</div>
+              <div class="bg-black/20 px-1.5 py-1 rounded jd-chk-cell">hb/hp = <b>${hg.hbCm}/${cur.spec.dims.hpCm}</b> (${hg.ratioHb})</div>
+            </div>
+            <div class="text-[11px] font-bold leading-snug">
+              แนะนำ: <span class="underline">${hg.nTotal}-${hg.barDia}</span> (ข้างละ <b>${hg.nEach} วง @${hg.spacingCm} ซม.</b> ในระยะ h/2 = ${hg.distZoneCm} ซม. จากหน้าคานซอย)
+            </div>
+          </div>`;
+      }
+      if (cur.code === 'SL-STEP') {
+        const d = cur.spec.dims;
+        return `
+          <div class="p-2.5 rounded-xl border border-amber-500/70 bg-amber-950/35 text-amber-100 jd-chk-warn">
+            <div class="text-[11px] font-black mb-1">⚠️ ข้อควรระวังหน้างาน — พื้นลดระดับ (${d.absStepCm} ซม.)</div>
+            <div class="text-[10.5px] leading-snug">
+              <b>ห้ามดัดเหล็กบนแผ่นพื้นหักโค้งเข้ามุมเว้า (Re-entrant Corner)</b> เพราะแรงดึงจะฉีกคอนกรีตมุมเว้าแตกหลุด (Spalling) ต้องจัดเหล็กบนฝั่งสูงและฝั่งต่ำให้<b>ไขว้และล้วงงอฉากแยกกัน</b>เข้าแกนคาน ${d.beamTag} ลึก ≥ ldh (${cur.spec.rebar.ldhCm} ซม.)
+            </div>
+          </div>`;
+      }
+      return '';
+    }
 
 
     // =========================================================================
