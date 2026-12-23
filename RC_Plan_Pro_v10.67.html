@@ -17499,10 +17499,15 @@
         const tieInfo = _jdParseTieToken(ped.tieBar || 'RB6@0.15', 'RB6', 15);
 
         const lapRes = calcTensionDevAndLapM(pedDiaMm, fcKsc, fyKsc, spliceCls);
-        const ldhPedCm = calcLdhCm(pedDiaMm);
+        const pedDbCm = pedDiaMm / 10;
+        // ระยะฝังยึดรับแรงอัดเต็มตาม ACI 318 Sec. 25.4.9.2 / บทที่ 6 (ไม่ใช้ตัวคูณลด 0.75 หากไม่มีปลอกเกลียว/ปลอก ≥DB12@10ซม.)
+        const ldcPedCm = Math.max(
+          20,
+          (0.075 * fyKsc / Math.sqrt(Math.max(100, fcKsc))) * pedDbCm,
+          0.0044 * fyKsc * pedDbCm
+        );
         const pedHook90Cm = calcHook90Cm(pedDiaMm, 20); // max(20 cm, 12*db) resting on bottom mesh
         const availEmbedCm = Math.max(0, ftgDcm - covBotCm - (2 * botBarDiaMm) / 10);
-        const reqCompEmbedCm = Math.max(20, (0.075 * fyKsc / Math.sqrt(Math.max(100, fcKsc))) * (pedDiaMm / 10) * 0.75);
         const holdTieCount = Math.max(2, Math.floor(Math.max(15, availEmbedCm - 5) / 15) + 1);
 
         // Rule 1a: Pile embedment & Covering
@@ -17526,14 +17531,16 @@
           );
         }
 
-        // Rule 1b: Pedestal 90-deg hook & embedment depth
+        // Rule 1b: Pedestal compression development length ldc & 90-deg hook
+        const reqFtgThickCm = Math.ceil((ldcPedCm + covBotCm + (2 * botBarDiaMm) / 10) / 5) * 5;
+        const ldcStatus = availEmbedCm >= ldcPedCm ? 'OK' : (availEmbedCm >= ldcPedCm * 0.90 ? 'WARN' : 'FAIL');
         addChk(
           'ACI 318 Sec. 25.4.9',
-          `ระยะงอฉาก 90° และความลึกฝังเหล็กตอม่อ (${pDet.mDia})`,
-          `งอฉาก ≥ ${pedHook90Cm.toFixed(0)} ซม. (max 20ซม.,12db) | ลึกฝัง ≥ ${reqCompEmbedCm.toFixed(1)} ซม.`,
-          `งอฉาก ${pedHook90Cm.toFixed(0)} ซม. วางบนตะแกรงล่าง | ลึกฝัง ${availEmbedCm.toFixed(1)} ซม.`,
-          availEmbedCm >= reqCompEmbedCm ? 'OK' : (availEmbedCm >= reqCompEmbedCm * 0.8 ? 'WARN' : 'FAIL'),
-          availEmbedCm < reqCompEmbedCm ? `ความหนาฐาน ${ftgDcm} ซม. ทำให้ระยะฝังแนวดิ่งเหลือน้อยกว่าเกณฑ์ แนะนำเพิ่มความหนาฐานเป็น ≥ ${Math.ceil((reqCompEmbedCm + covBotCm + 4) / 5) * 5} ซม. หรือลดขนาดเหล็กแกนตอม่อ` : ''
+          `ระยะฝังแรงอัด ldc และงอฉาก 90° เหล็กตอม่อ (${pDet.mDia})`,
+          `ldc ≥ ${ldcPedCm.toFixed(1)} ซม. (0.075·db·fy/√f'c) | งอฉาก ≥ ${pedHook90Cm.toFixed(0)} ซม.`,
+          `ฝังสุทธิ ${availEmbedCm.toFixed(1)} ซม. | งอฉาก ${pedHook90Cm.toFixed(0)} ซม. วางบนตะแกรงล่าง`,
+          ldcStatus,
+          availEmbedCm < ldcPedCm ? `ระยะฝังสุทธิ ${availEmbedCm.toFixed(1)} ซม. < ldc (${ldcPedCm.toFixed(1)} ซม.) — แนะนำเพิ่มความหนาฐานเป็น ≥ 40–45 ซม. (หรือ ≥ ${reqFtgThickCm} ซม.) หรือเปลี่ยนเหล็กหนวดกุ้งเป็น DB12 (เพิ่มจำนวนเส้น)` : ''
         );
 
         // Rule 1c: Minimum 2 holding ties inside footing
@@ -17576,7 +17583,8 @@
           rebar: {
             diaMm: pedDiaMm,
             ldCm: Number(lapRes.ldCm.toFixed(1)),
-            ldhCm: Number(ldhPedCm.toFixed(1)),
+            ldcCm: Number(ldcPedCm.toFixed(1)),
+            ldhCm: null,
             hook90Cm: Number(pedHook90Cm.toFixed(1)),
             lapLenCm: Number(lapRes.lapCm.toFixed(1)),
             spliceClassLabel: lapRes.classLabel,
@@ -18414,10 +18422,16 @@
         }
 
         // Dimensions
+        const ldcOk = d.availEmbedCm >= (r.ldcCm || 20);
         body.push(svgDimLine(ftgX, ftgY - 22, ftgX + ftgWpx, ftgY - 22, `B = ${d.ftgWcm} ซม.`, { color: pal.dim }));
         body.push(svgDimLine(pedX, pedY - 18, pedX + pedWpx, pedY - 18, `ตอม่อ ${d.pedWcm} ซม.`, { color: pal.dim }));
         body.push(svgDimLine(ftgX + ftgWpx + 22, ftgY, ftgX + ftgWpx + 22, ftgY + ftgHpx, `หนา ${d.ftgDcm} ซม.`, { color: pal.dim, offsetX: 14 }));
         body.push(svgDimLine(leftBarX - hookOutPx, barSeatY + 22, leftBarX, barSeatY + 22, `งอฉาก ${r.hook90Cm.toFixed(0)} ซม. (12db)`, { color: pal.rebarMain, offsetY: 12, fontSize: 9.5 }));
+        body.push(svgDimLine(pedX - 24, ftgY, pedX - 24, barSeatY, `ldc: มี ${d.availEmbedCm.toFixed(1)} / ต้อง ${r.ldcCm} ซม.${ldcOk ? ' ✓' : ' ✗'}`, { color: ldcOk ? pal.dim : pal.dimFail, offsetX: -14, fontSize: 9.5 }));
+        if (!ldcOk) {
+          body.push(`<rect x="${(cx - 122).toFixed(1)}" y="${(pedY - 52).toFixed(1)}" width="244" height="22" rx="5" fill="${pal.bw ? '#ffffff' : '#fee2e2'}" stroke="${pal.failCol}" stroke-width="1.4"/>`);
+          body.push(`<text x="${cx.toFixed(1)}" y="${(pedY - 37.5).toFixed(1)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="800" fill="${pal.failCol}">⚠ ระยะฝังแรงอัด ldc ไม่พอ — เพิ่มหนาฐาน/ลดเป็น DB12</text>`);
+        }
 
         // Callouts
         body.push(_jdSvgCallout(rightBarX, pedY + 46, pedX + pedWpx + 48, pedY + 34, `เหล็กตอม่อ ${d.pedMainSpec}`, pal.rebarMain));
@@ -18842,12 +18856,15 @@
       if (sumBar) {
         const sp = cur.spec;
         const r = sp.rebar || {};
+        const devPill = (cur.code === 'FTG-PED')
+          ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">ldc=${r.ldcCm ?? '-'} ซม.</span>`
+          : `<span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">ldh=${r.ldhCm ?? '-'} ซม.</span>`;
         sumBar.innerHTML = `
           <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <div class="font-bold">${cur.id} (${cur.code}) • พบ ${cur.count} ตำแหน่ง <span class="font-mono opacity-75">[${cur.sampleLocations}]</span></div>
             <div class="flex flex-wrap gap-2 font-mono text-[10.5px]">
               <span class="px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700">ld=${r.ldCm ?? '-'} ซม.</span>
-              <span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">ldh=${r.ldhCm ?? '-'} ซม.</span>
+              ${devPill}
               <span class="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 border border-slate-700">12db=${r.hook90Cm ?? '-'} ซม.</span>
               <span class="px-2 py-0.5 rounded bg-slate-800 text-purple-300 border border-slate-700">lo=${r.loCm ?? '-'} / so=${r.soCm ?? '-'} ซม.</span>
             </div>
