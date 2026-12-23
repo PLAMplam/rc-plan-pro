@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <title>RC Plan Pro v10.65 — Interactive Rebar Bar Bending Studio (BS 8666 / ACI Shape Codes 00-51, Orientation Presets, 2D Detail & Interactive 3D Touch/Pinch Cage Preview, Cut Length & Weight)</title>
+  <title>RC Plan Pro v10.66 — Interactive Rebar Bar Bending Studio (BS 8666 / ACI Shape Codes 00-51, Orientation Presets, 2D Detail & Interactive 3D Touch/Pinch Cage Preview, Cut Length & Weight)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @media print {
@@ -230,7 +230,7 @@
   <header class="bg-slate-900 text-white px-3 py-1.5 flex items-center justify-between shadow-md shrink-0 gap-2 flex-wrap border-b border-slate-800 relative z-40">
     <div class="flex items-center gap-1.5 shrink-0">
       <button id="btn-toggle-left-sb" type="button" onclick="toggleSidebar('left')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผงควบคุมซ้าย (เครื่องมือ/โครงสร้าง)">◧ ซ้าย</button>
-      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.65</div>
+      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.66</div>
       <span id="stage-badge" class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-semibold px-2 py-0.5 rounded-full">ฐานราก/ตอม่อ</span>
       <button id="btn-toggle-right-sb" type="button" onclick="toggleSidebar('right')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผง BOQ ขวา">ขวา ◨</button>
     </div>
@@ -1237,7 +1237,7 @@
         <canvas id="planCanvas" width="1180" height="780" class="bg-white rounded-xl shadow-lg border border-slate-300 max-w-full max-h-full"></canvas>
 
         <!-- 3D Color, Rebar Cage, Hip Roof, 3D BMD/SFD & Peak Member Panel (GO Structure Style) -->
-        <div id="dc-3d-overlay" class="hidden absolute top-4 right-4 bg-white/95 backdrop-blur border border-slate-300 rounded-xl shadow-lg p-2.5 text-xs space-y-2 w-[265px] max-h-[82vh] overflow-y-auto transition-all">
+        <div id="dc-3d-overlay" class="hidden absolute top-2 right-2 sm:top-4 sm:right-4 bg-white/95 backdrop-blur border border-slate-300 rounded-xl shadow-lg p-2 sm:p-2.5 text-xs space-y-2 w-[265px] max-w-[calc(100vw-1rem)] max-h-[82vh] overflow-y-auto overflow-x-hidden transition-all z-20">
           <div id="dc-3d-overlay-hdr" onclick="toggle3DOverlayPanel()" class="flex items-center justify-between border-b border-slate-200 pb-1 cursor-pointer select-none group" title="คลิกเพื่อพับเก็บ/ขยายแผงควบคุม 3D">
             <span class="font-black text-slate-900 flex items-center gap-1">🧊 3D Structure &amp; Analysis</span>
             <div class="flex items-center gap-1">
@@ -1374,10 +1374,10 @@
               <span class="font-bold text-slate-800 text-[11px]">🏆 ค่าสูงสุดรายชิ้น (คลิกเพื่อโฟกัส)</span>
               <span id="peak-3d-max-val" class="font-mono font-black text-rose-600 text-[11px]">0.00</span>
             </div>
-            <div class="max-h-32 overflow-y-auto border border-slate-200 rounded bg-white">
-              <table class="w-full text-[10px] font-mono text-left border-collapse">
+            <div class="max-h-32 overflow-y-auto overflow-x-auto border border-slate-200 rounded bg-white">
+              <table class="w-full text-[9.5px] font-mono text-left border-collapse whitespace-nowrap">
                 <thead class="bg-slate-100 text-slate-600 sticky top-0">
-                  <tr><th class="px-1.5 py-1">Member</th><th class="px-1 py-1">x (m)</th><th class="px-1.5 py-1 text-right" id="peak-3d-col-hdr">My (kN·m)</th></tr>
+                  <tr><th class="px-1 py-1">Member</th><th class="px-1 py-1">x(m)</th><th class="px-1 py-1 text-right" id="peak-3d-col-hdr">My (kN·m)</th></tr>
                 </thead>
                 <tbody id="peak-3d-table-body"></tbody>
               </table>
@@ -1934,6 +1934,97 @@
   <script>
     const canvas = document.getElementById('planCanvas');
     const ctx = canvas.getContext('2d');
+    const LOGICAL_CANVAS_W = 1180;
+    const LOGICAL_CANVAS_H = 780;
+    let _currentCanvasDPR = 1;
+
+    function setupHiDPICanvas(targetCanvas, fixedLogicalW = null, fixedLogicalH = null) {
+      if (!targetCanvas) return null;
+      // จำกัดสูงสุดที่ 3 เพื่อความคมกริบบนจอมือถือโดยไม่กินแรมเกินจำเป็น
+      const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 3));
+      const wDesc = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width');
+      const hDesc = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'height');
+      const rect = targetCanvas.getBoundingClientRect();
+
+      // ใช้ขนาดเชิงตรรกะ (ป้องกันกรณีขนาดเป็น 0 ตอนซ่อนแท็บ)
+      const cssWidth = fixedLogicalW || Math.round(rect.width || targetCanvas.clientWidth || wDesc.get.call(targetCanvas) || 360);
+      const cssHeight = fixedLogicalH || Math.round(rect.height || targetCanvas.clientHeight || hDesc.get.call(targetCanvas) || 420);
+
+      // ผูก getter ให้ width/height คืนค่าเชิงตรรกะเสมอ เพื่อไม่ให้ clearRect/centerX/Y หรือพิกัด pointer เพี้ยน
+      targetCanvas._logicalW = cssWidth;
+      targetCanvas._logicalH = cssHeight;
+      if (!targetCanvas._hiDpiPatched) {
+        Object.defineProperty(targetCanvas, 'width', {
+          get: () => targetCanvas._logicalW,
+          set: (v) => wDesc.set.call(targetCanvas, v),
+          configurable: true
+        });
+        Object.defineProperty(targetCanvas, 'height', {
+          get: () => targetCanvas._logicalH,
+          set: (v) => hDesc.set.call(targetCanvas, v),
+          configurable: true
+        });
+        targetCanvas._hiDpiPatched = true;
+      }
+
+      // เช็กว่าขนาดเปลี่ยนจริงไหม จะได้ไม่รีเซ็ต Canvas พร่ำเพรื่อทุกเฟรม
+      const targetW = Math.round(cssWidth * dpr);
+      const targetH = Math.round(cssHeight * dpr);
+      if (wDesc.get.call(targetCanvas) !== targetW || hDesc.get.call(targetCanvas) !== targetH) {
+        wDesc.set.call(targetCanvas, targetW);
+        hDesc.set.call(targetCanvas, targetH);
+      }
+
+      // คงขนาดและสัดส่วนการแสดงผล CSS ตามกรอบคอนเทนเนอร์เดิม (ป้องกันขยายล้นตาม backing store)
+      if (targetCanvas === canvas) {
+        const parent = targetCanvas.parentElement;
+        const padX = 20, padY = 20;
+        const availW = parent && parent.clientWidth > 40 ? Math.max(240, parent.clientWidth - padX) : cssWidth;
+        const availH = parent && parent.clientHeight > 40 ? Math.max(180, parent.clientHeight - padY) : cssHeight;
+        const fitScale = Math.min(1, availW / cssWidth, availH / cssHeight);
+        targetCanvas.style.width = `${Math.round(cssWidth * fitScale)}px`;
+        targetCanvas.style.height = `${Math.round(cssHeight * fitScale)}px`;
+        targetCanvas.style.maxWidth = '100%';
+        targetCanvas.style.maxHeight = '100%';
+        targetCanvas.style.aspectRatio = `${cssWidth} / ${cssHeight}`;
+      } else if (fixedLogicalW && fixedLogicalH && !targetCanvas.classList.contains('w-full')) {
+        targetCanvas.style.width = `${cssWidth}px`;
+        targetCanvas.style.height = `${cssHeight}px`;
+      } else {
+        targetCanvas.style.aspectRatio = `${cssWidth} / ${cssHeight}`;
+      }
+
+      const c2d = targetCanvas.getContext('2d');
+      // รีเซ็ตและสเกลระบบพิกัดให้วาดด้วยหน่วยเชิงตรรกะได้ตามปกติ
+      c2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c2d.imageSmoothingEnabled = true;
+      c2d.imageSmoothingQuality = 'high';
+
+      if (targetCanvas === canvas) _currentCanvasDPR = dpr;
+      return { ctx: c2d, width: cssWidth, height: cssHeight, dpr };
+    }
+
+    window.syncCanvasHiDPI = function () {
+      return setupHiDPICanvas(canvas, LOGICAL_CANVAS_W, LOGICAL_CANVAS_H);
+    };
+    window.syncCanvasHiDPI();
+    (() => {
+      let resizeRaf = 0;
+      const onViewportChange = () => {
+        if (resizeRaf) cancelAnimationFrame(resizeRaf);
+        resizeRaf = requestAnimationFrame(() => {
+          resizeRaf = 0;
+          if (typeof draw === 'function') draw();
+          if (document.getElementById('bar-studio-2d-canvas') && typeof drawBarStudio2DCanvas === 'function') drawBarStudio2DCanvas();
+          if (document.getElementById('bar-studio-3d-canvas') && typeof drawBarStudio3DCanvas === 'function') drawBarStudio3DCanvas();
+        });
+      };
+      window.addEventListener('resize', onViewportChange);
+      window.addEventListener('orientationchange', onViewportChange);
+      if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+        new ResizeObserver(onViewportChange).observe(canvas.parentElement);
+      }
+    })();
 
     const OFFSET_X = 145;
     const OFFSET_Y = 125;
@@ -2364,8 +2455,8 @@
     function getSerializableProjectData() {
       return {
         app: 'RC_PLAN_PRO',
-        version: '10.65',
-        schemaVersion: 165,
+        version: '10.66',
+        schemaVersion: 166,
         savedAt: new Date().toISOString(),
         designMethod, concreteGradeDPT, projectName, sheetNo, projectOwner, projectLocation, projectEngineer, projectLicense, gridX, gridY, LEVEL_Z, FLOOR_NAMES,
         footings, columns, beams, secondaryBeams, slabs, stairs,
@@ -6006,7 +6097,7 @@
         `รายละเอียดการสั่งซื้อเหล็กเสริม (เผื่อตัด 5%):`,
         rebarSummaryLines,
         ``,
-        `จัดทำโดย RC PLAN v10.65`
+        `จัดทำโดย RC PLAN v10.66`
       ].join('\n');
 
       const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(mailBody)}`;
@@ -6207,7 +6298,7 @@
 
         <div class="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
           <div class="bg-blue-950 text-white p-6">
-            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.65 (${designMethod})</div>
+            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.66 (${designMethod})</div>
             <h2 class="text-2xl font-black mt-1">รายการคำนวณโครงสร้างคอนกรีตเสริมเหล็ก (${designMethod === 'SDM' ? 'วิธีกำลัง SDM' : 'วิธีหน่วยแรงใช้งาน WSD'})</h2>
             <p class="text-blue-200 text-sm mt-1">โครงการ: <b>${projectName}</b> | แผ่นแบบอ้างอิง: <b>${sheetNo}</b> | วันที่จัดทำ: ${todayStr}</p>
           </div>
@@ -7535,7 +7626,7 @@
             </div>
 
             <div class="border-t border-slate-300 pt-3 flex justify-between text-[11px] text-slate-500">
-              <span>จัดทำด้วย RC PLAN v10.65 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
+              <span>จัดทำด้วย RC PLAN v10.66 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
               <span>โครงการ: ${projectName}</span>
             </div>
           </div>
@@ -9111,15 +9202,18 @@
         </button>`;
       }).join('');
 
-      // วาด Mini-map
-      const mctx = mmCanvas.getContext('2d');
-      mctx.clearRect(0, 0, mmCanvas.width, mmCanvas.height);
+      // วาด Mini-map (HiDPI)
+      const hiMm = typeof setupHiDPICanvas === 'function' ? setupHiDPICanvas(mmCanvas, 172, 142) : null;
+      const mctx = hiMm ? hiMm.ctx : mmCanvas.getContext('2d');
+      const mmW = hiMm ? hiMm.width : mmCanvas.width;
+      const mmH = hiMm ? hiMm.height : mmCanvas.height;
+      mctx.clearRect(0, 0, mmW, mmH);
       const totX = Math.max(1, gridX.reduce((a, b) => a + b, 0));
       const totY = Math.max(1, gridY.reduce((a, b) => a + b, 0));
       const pad = 18;
-      const sc = Math.min((mmCanvas.width - 2 * pad) / totX, (mmCanvas.height - 2 * pad) / totY);
-      const ox = (mmCanvas.width - totX * sc) / 2;
-      const oy = (mmCanvas.height - totY * sc) / 2;
+      const sc = Math.min((mmW - 2 * pad) / totX, (mmH - 2 * pad) / totY);
+      const ox = (mmW - totX * sc) / 2;
+      const oy = (mmH - totY * sc) / 2;
       const xs = [ox]; for (let i = 0; i < gridX.length; i++) xs.push(xs[i] + gridX[i] * sc);
       const ys = [oy]; for (let j = 0; j < gridY.length; j++) ys.push(ys[j] + gridY[j] * sc);
 
@@ -11506,7 +11600,7 @@
 
       ctx.fillStyle = '#0f172a';
       ctx.font = '9.5px sans-serif';
-      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.65)', rx + 10, tbY + 99);
+      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.66)', rx + 10, tbY + 99);
       ctx.fillText(`วันที่พิมพ์: ${new Date().toLocaleDateString('th-TH')}`, rx + 10, tbY + 115);
 
       ctx.textAlign = 'center';
@@ -11744,36 +11838,7 @@
         });
       }
 
-      const gLines = [];
-      for (let i = 0; i < xsM.length; i++) gLines.push({ p1: [xsM[i], -0.6, baseZ], p2: [xsM[i], maxY + 0.6, baseZ], lbl: getGridLabelX(i), lp: [xsM[i], maxY + 1.15, baseZ] });
-      for (let j = 0; j < ysM.length; j++) gLines.push({ p1: [-0.6, ysM[j], baseZ], p2: [maxX + 0.6, ysM[j], baseZ], lbl: getGridLabelY(j), lp: [maxX + 1.15, ysM[j], baseZ] });
-
-      ctx.strokeStyle = isDark3D ? 'rgba(148,163,184,0.45)' : 'rgba(100,116,139,0.32)';
-      ctx.lineWidth = 1;
-      ctx.setLineDash([4, 4]);
-      gLines.forEach(gl => {
-        const a = project(...gl.p1), b = project(...gl.p2);
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-      });
-      ctx.setLineDash([]);
-
-      // 3D Grid Bubbles (วงกลมขาวตัวอักษรเข้ม)
-      ctx.font = 'bold 11px sans-serif';
-      ctx.textAlign = 'center';
-      gLines.forEach(gl => {
-        const p = project(...gl.lp);
-        if (isDark3D) {
-          ctx.fillStyle = '#f8fafc';
-          ctx.strokeStyle = '#64748b';
-          ctx.lineWidth = 1.2;
-          ctx.beginPath(); ctx.arc(p.x, p.y - 3.5, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#0f172a';
-          ctx.fillText(gl.lbl, p.x, p.y);
-        } else {
-          ctx.fillStyle = '#334155';
-          ctx.fillText(gl.lbl, p.x, p.y);
-        }
-      });
+      // (ใช้กริดไลน์ 3D ชุดเดียวด้านบนที่ควบคุมด้วย #chk-3d-grid3d เพื่อไม่ให้ฟองชื่อซ้อนกัน v10.66)
 
       const faces = [];
       const lightDir = { x: -0.45, y: -0.55, z: 0.70 };
@@ -12538,9 +12603,9 @@
         tblBody.innerHTML = peakRows.slice(0, 12).map(r => {
           const isSel = r.idx === selected3DBeamIdx;
           return `<tr onclick="selected3DBeamIdx = (${r.idx} === selected3DBeamIdx ? -1 : ${r.idx}); draw();" class="cursor-pointer border-b border-slate-100 ${isSel ? 'bg-amber-100 font-bold text-slate-950' : 'hover:bg-slate-50 text-slate-700'}">
-            <td class="px-1.5 py-1">#${r.idx + 1} ${r.b.tag}(F${r.b.floor})</td>
+            <td class="px-1 py-1">#${r.idx + 1} ${r.b.tag}(F${r.b.floor})</td>
             <td class="px-1 py-1">${r.xPos.toFixed(2)}</td>
-            <td class="px-1.5 py-1 text-right ${r.signedVal >= 0 ? 'text-rose-600' : 'text-blue-600'}">${r.signedVal >= 0 ? '+' : ''}${r.signedVal.toFixed(2)}</td>
+            <td class="px-1 py-1 text-right font-semibold ${r.signedVal >= 0 ? 'text-rose-600' : 'text-blue-600'}">${r.signedVal >= 0 ? '+' : ''}${r.signedVal.toFixed(2)}</td>
           </tr>`;
         }).join('') || '<tr><td colspan="3" class="text-center py-2 text-slate-400">ยังไม่มีคานในโมเดล</td></tr>';
       }
@@ -12550,71 +12615,115 @@
         const maxRef = Math.max(1, globalPeakItem.peakVal);
         const hMaxM = 0.85 * diag3DScale;
 
+        const posStroke = isDark3D ? '#ff4d6d' : '#dc2626';
+        const negStroke = isDark3D ? '#38bdf8' : '#2563eb';
+        const posFillF = isDark3D ? 'rgba(255,77,109,0.44)' : 'rgba(220,38,38,0.34)';
+        const posFillN = isDark3D ? 'rgba(255,77,109,0.22)' : 'rgba(220,38,38,0.16)';
+        const negFillF = isDark3D ? 'rgba(56,189,248,0.44)' : 'rgba(37,99,235,0.34)';
+        const negFillN = isDark3D ? 'rgba(56,189,248,0.22)' : 'rgba(37,99,235,0.16)';
+        const haloCol = isDark3D ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.90)';
+
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+
         peakRows.forEach(r => {
           const b = r.b;
           const x1 = xsM[b.start.i], y1 = ysM[b.start.j], x2 = xsM[b.end.i], y2 = ysM[b.end.j];
           const z0 = LEVEL_Z[b.floor] + (b.elevOffset || 0);
           const isFocus = r.idx === selected3DBeamIdx || (selected3DBeamIdx === -1 && r === globalPeakItem);
-          const steps = 16;
+          const steps = 32;
 
-          for (let s = 0; s < steps; s++) {
-            const tA = s / steps, tB = (s + 1) / steps;
-            let vA = 0, vB = 0;
-            if (diag3DMode === 'my') {
-              // พาราโบลาโมเมนต์ดัดคานต่อเนื่อง: ลบที่หัวเสา (-mNeg), บวกที่กลางคาน (+mPos)
-              const fM = (t) => -r.mNegKnM + (r.mNegKnM + r.mPosKnM) * (4 * t * (1 - t));
-              vA = fM(tA); vB = fM(tB);
-            } else {
-              // แรงเฉือนเชิงเส้น: +vMax ที่ปลายซ้าย ไป -vMax ที่ปลายขวา
-              const fV = (t) => r.vMaxKn * (1 - 2 * t);
-              vA = fV(tA); vB = fV(tB);
-            }
-            const dzA = (vA / maxRef) * hMaxM;
-            const dzB = (vB / maxRef) * hMaxM;
-            const pBaseA = project(x1 + (x2 - x1) * tA, y1 + (y2 - y1) * tA, z0);
-            const pBaseB = project(x1 + (x2 - x1) * tB, y1 + (y2 - y1) * tB, z0);
-            const pValA = project(x1 + (x2 - x1) * tA, y1 + (y2 - y1) * tA, z0 + dzA);
-            const pValB = project(x1 + (x2 - x1) * tB, y1 + (y2 - y1) * tB, z0 + dzB);
-            const isPos = (vA + vB) >= 0;
-
-            ctx.fillStyle = isPos ? (isFocus ? 'rgba(220,38,38,0.38)' : 'rgba(220,38,38,0.18)') : (isFocus ? 'rgba(37,99,235,0.38)' : 'rgba(37,99,235,0.18)');
-            ctx.beginPath();
-            ctx.moveTo(pBaseA.x, pBaseA.y); ctx.lineTo(pValA.x, pValA.y);
-            ctx.lineTo(pValB.x, pValB.y); ctx.lineTo(pBaseB.x, pBaseB.y);
-            ctx.closePath();
-            ctx.fill();
-
-            ctx.strokeStyle = isPos ? '#dc2626' : '#2563eb';
-            ctx.lineWidth = isFocus ? 2.2 : 1.25;
-            ctx.beginPath(); ctx.moveTo(pValA.x, pValA.y); ctx.lineTo(pValB.x, pValB.y); ctx.stroke();
-
-            if (s % 2 === 0) {
-              ctx.lineWidth = 0.7;
-              ctx.beginPath(); ctx.moveTo(pBaseA.x, pBaseA.y); ctx.lineTo(pValA.x, pValA.y); ctx.stroke();
-            }
+          const basePts = [];
+          const valPts = [];
+          const vals = [];
+          for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            const v = diag3DMode === 'my'
+              ? (-r.mNegKnM + (r.mNegKnM + r.mPosKnM) * (4 * t * (1 - t)))
+              : (r.vMaxKn * (1 - 2 * t));
+            const dz = (v / maxRef) * hMaxM;
+            basePts.push(project(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, z0));
+            valPts.push(project(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, z0 + dz));
+            vals.push(v);
           }
 
+          // 1) Fill smooth segments
+          for (let s = 0; s < steps; s++) {
+            const isPos = (vals[s] + vals[s + 1]) >= 0;
+            ctx.fillStyle = isPos ? (isFocus ? posFillF : posFillN) : (isFocus ? negFillF : negFillN);
+            ctx.beginPath();
+            ctx.moveTo(basePts[s].x, basePts[s].y);
+            ctx.lineTo(valPts[s].x, valPts[s].y);
+            ctx.lineTo(valPts[s + 1].x, valPts[s + 1].y);
+            ctx.lineTo(basePts[s + 1].x, basePts[s + 1].y);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          // 2) Crisp vertical hatch lines (every 4 steps + ends)
+          for (let s = 0; s <= steps; s += 4) {
+            const isPos = vals[s] >= 0;
+            ctx.strokeStyle = isPos ? (isFocus ? 'rgba(255,100,125,0.65)' : 'rgba(255,77,109,0.32)') : (isFocus ? 'rgba(56,189,248,0.65)' : 'rgba(56,189,248,0.32)');
+            ctx.lineWidth = (s === 0 || s === steps) ? (isFocus ? 1.8 : 1.0) : 0.75;
+            ctx.beginPath();
+            ctx.moveTo(basePts[s].x, basePts[s].y);
+            ctx.lineTo(valPts[s].x, valPts[s].y);
+            ctx.stroke();
+          }
+
+          // 3) Crisp continuous outer curve with subtle halo for focused beam
           if (isFocus) {
+            ctx.strokeStyle = haloCol;
+            ctx.lineWidth = 4.6;
+            ctx.beginPath();
+            ctx.moveTo(valPts[0].x, valPts[0].y);
+            for (let s = 1; s <= steps; s++) ctx.lineTo(valPts[s].x, valPts[s].y);
+            ctx.stroke();
+          }
+          for (let s = 0; s < steps; s++) {
+            const isPos = (vals[s] + vals[s + 1]) >= 0;
+            ctx.strokeStyle = isPos ? posStroke : negStroke;
+            ctx.lineWidth = isFocus ? 2.6 : 1.5;
+            ctx.beginPath();
+            ctx.moveTo(valPts[s].x, valPts[s].y);
+            ctx.lineTo(valPts[s + 1].x, valPts[s + 1].y);
+            ctx.stroke();
+          }
+
+          // 4) Baseline + Peak/End Pill Label for focused beam
+          if (isFocus) {
+            ctx.strokeStyle = isDark3D ? 'rgba(248,250,252,0.75)' : 'rgba(15,23,42,0.65)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(basePts[0].x, basePts[0].y);
+            ctx.lineTo(basePts[steps].x, basePts[steps].y);
+            ctx.stroke();
+
             const xm = (x1 + x2) / 2, ym = (y1 + y2) / 2;
-            const ptLbl = project(xm, ym, z0 + (r.signedVal >= 0 ? hMaxM * 0.9 : -hMaxM * 0.9));
+            const ptLbl = diag3DMode === 'vz'
+              ? project(x1 + (x2 - x1) * 0.12, y1 + (y2 - y1) * 0.12, z0 + (r.vMaxKn / maxRef) * hMaxM + 0.18)
+              : project(xm, ym, z0 + (r.signedVal >= 0 ? Math.max(0.35, (r.mPosKnM / maxRef) * hMaxM + 0.18) : -Math.max(0.35, (r.mNegKnM / maxRef) * hMaxM + 0.18)));
             const u = diag3DMode === 'vz' ? 'kN' : 'kN·m';
             const lblTxt = `#${r.idx + 1} ${r.b.tag}  ${r.signedVal >= 0 ? '+' : ''}${r.signedVal.toFixed(2)} ${u}`;
             ctx.font = 'bold 11.5px monospace';
-            const tw = ctx.measureText(lblTxt).width + 12;
-            ctx.fillStyle = 'rgba(255,255,255,0.92)';
-            ctx.strokeStyle = r.signedVal >= 0 ? '#dc2626' : '#2563eb';
-            ctx.lineWidth = 1.6;
-            ctx.fillRect(ptLbl.x - tw / 2, ptLbl.y - 12, tw, 18);
-            ctx.strokeRect(ptLbl.x - tw / 2, ptLbl.y - 12, tw, 18);
-            ctx.fillStyle = r.signedVal >= 0 ? '#b91c1c' : '#1d4ed8';
+            const tw = ctx.measureText(lblTxt).width + 14;
+            ctx.fillStyle = isDark3D ? 'rgba(15,23,42,0.95)' : 'rgba(255,255,255,0.96)';
+            ctx.strokeStyle = r.signedVal >= 0 ? posStroke : negStroke;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.roundRect(ptLbl.x - tw / 2, ptLbl.y - 11, tw, 20, 5);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = r.signedVal >= 0 ? (isDark3D ? '#fda4af' : '#b91c1c') : (isDark3D ? '#7dd3fc' : '#1d4ed8');
             ctx.textAlign = 'center';
-            ctx.fillText(lblTxt, ptLbl.x, ptLbl.y + 1);
+            ctx.textBaseline = 'middle';
+            ctx.fillText(lblTxt, ptLbl.x, ptLbl.y - 0.5);
           }
         });
         ctx.restore();
       }
 
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = isDark3D ? '#f1f5f9' : '#0f172a';
       ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'left';
       if (document.getElementById('chk-3d-colloads')?.checked) {
@@ -13966,6 +14075,7 @@
     }
 
     function draw() {
+      if (typeof window.syncCanvasHiDPI === 'function') window.syncCanvasHiDPI();
       if (viewMode === '3d') draw3D();
       else if (viewMode === 'footingdetail') drawFootingRebarSheet();
       else if (viewMode === 'beamdetail') {

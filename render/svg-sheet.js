@@ -209,8 +209,9 @@ function zoomBarStudio3D(factor) {
 function drawBarStudio2DCanvas() {
   const c2 = document.getElementById('bar-studio-2d-canvas');
   if (!c2) return;
-  const g = c2.getContext('2d');
-  const W = c2.width, H = c2.height;
+  const hi2 = typeof setupHiDPICanvas === 'function' ? setupHiDPICanvas(c2, 440, 270) : null;
+  const g = hi2 ? hi2.ctx : c2.getContext('2d');
+  const W = hi2 ? hi2.width : c2.width, H = hi2 ? hi2.height : c2.height;
   g.fillStyle = '#070d19';
   g.fillRect(0, 0, W, H);
   g.fillStyle = 'rgba(148, 163, 184, 0.16)';
@@ -276,8 +277,9 @@ function drawBarStudio2DCanvas() {
 function drawBarStudio3DCanvas() {
   const c3 = document.getElementById('bar-studio-3d-canvas');
   if (!c3) return;
-  const g = c3.getContext('2d');
-  const W = c3.width, H = c3.height;
+  const hi3 = typeof setupHiDPICanvas === 'function' ? setupHiDPICanvas(c3, 440, 270) : null;
+  const g = hi3 ? hi3.ctx : c3.getContext('2d');
+  const W = hi3 ? hi3.width : c3.width, H = hi3 ? hi3.height : c3.height;
   g.fillStyle = '#070d19';
   g.fillRect(0, 0, W, H);
 
@@ -2627,7 +2629,7 @@ function renderPr4SheetHtml(est) {
       <div class="flex items-start justify-between border-b-2 border-slate-900 pb-2 mb-3">
         <div>
           <div class="text-base font-black">แบบแสดงรายการปริมาณงานและราคา</div>
-          <div class="text-xs text-slate-600">ส่วนงานโครงสร้างคอนกรีตเสริมเหล็ก (RC Plan Pro v10.65)</div>
+          <div class="text-xs text-slate-600">ส่วนงานโครงสร้างคอนกรีตเสริมเหล็ก (RC Plan Pro v10.66)</div>
         </div>
         <div class="text-right">
           <div class="text-sm font-black border-2 border-slate-900 px-3 py-0.5 inline-block">แบบ ปร. 4</div>
