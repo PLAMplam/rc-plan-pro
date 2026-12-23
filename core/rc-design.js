@@ -2511,6 +2511,15 @@ function calculateBOQ() {
   });
 
   const takedown = calculateLoadTakedown();
+  const hangerBoq = (typeof calculateHangerBarBOQ === 'function')
+    ? calculateHangerBarBOQ(takedown)
+    : { totalNodes: 0, totalStirrups: 0, totalLenM: 0, totalWeightKg: 0, bySize: {}, details: [] };
+  const rebarHanger = hangerBoq.totalWeightKg || 0;
+  if (rebarHanger > 0) {
+    rebarBeam += rebarHanger;
+    mergeBars(hangerBoq.bySize);
+  }
+
   let maxFootingLoad = 0;
   let maxDC = 0;
   takedown.footingChecks.forEach(fc => {
@@ -2526,7 +2535,7 @@ function calculateBOQ() {
     totalFootings, totalPiles, totalPedestals, totalColF1, totalColF2,
     totalBeamLen, totalSlabCount, totalRoofCount, totalStairCount, maxFootingLoad, maxDC,
     concFooting, concColumn, concBeam, concSlab, concStair, totalConc,
-    rebarFooting, rebarCol, rebarBeam, rebarSlab, rebarStair, rebarTotal, totalRebarBySize
+    rebarFooting, rebarCol, rebarBeam, rebarSlab, rebarStair, rebarHanger, hangerBoq, rebarTotal, totalRebarBySize
   };
 }
 

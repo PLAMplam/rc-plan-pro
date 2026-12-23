@@ -947,6 +947,16 @@ function csExtractPiecesFromModel() {
     }
   });
 
+  // Hanger Bar stirrups at real Secondary Beam – Primary Beam intersections (Phase 3 - v10.69)
+  if (typeof calculateHangerBarBOQ === 'function') {
+    const hb = calculateHangerBarBOQ();
+    if (hb && Array.isArray(hb.details) && hb.details.length > 0) {
+      hb.details.forEach(d => {
+        pushPiece(`ปลอกแขวน ${d.sbTag}@${d.pbTag} ช.${d.floor}`, d.dia, d.cutLenM, d.nTotal, d.geoM, 0.15, 0);
+      });
+    }
+  }
+
   if (list.length === 0) {
     // Sample fallback if model is empty
     list.push(
@@ -2312,6 +2322,11 @@ function calculatePrCostEstimate(boqInput = null) {
       if ((Number(cfg.concWastePct) || 0) > 0) note = `เผื่อ ${cfg.concWastePct}%`;
     } else if (meta.cat === 'rebar' && key !== 'wire') {
       if ((Number(cfg.rebarWastePct) || 0) > 0) note = `เผื่อตัด ${cfg.rebarWastePct}%`;
+      const diaKey = key.replace(/^rebar_/, '');
+      const hDiaKg = (b.hangerBoq && b.hangerBoq.bySize && b.hangerBoq.bySize[diaKey]?.weightKg) || 0;
+      if (hDiaKg > 0.01) {
+        note = (note ? `${note} • ` : '') + `รวมปลอกแขวน ${(hDiaKg * rebarMult).toFixed(1)} กก.`;
+      }
     } else if (key === 'excavate' || key === 'backfill') {
       note = 'ประมาณการ';
     }
@@ -2365,7 +2380,8 @@ function calculatePrCostEstimate(boqInput = null) {
   return {
     items, categories, directMat, directLab, directCost,
     overheadAmt, profitAmt, beforeVat, vatAmt, factorF, grandTotal,
-    usableArea, areaRef, costPerSqm, cfg, gradeTag
+    usableArea, areaRef, costPerSqm, cfg, gradeTag,
+    hangerBoq: b.hangerBoq || { totalNodes: 0, totalStirrups: 0, totalLenM: 0, totalWeightKg: 0, bySize: {}, details: [] }
   };
 }
 
@@ -2629,7 +2645,7 @@ function renderPr4SheetHtml(est) {
       <div class="flex items-start justify-between border-b-2 border-slate-900 pb-2 mb-3">
         <div>
           <div class="text-base font-black">แบบแสดงรายการปริมาณงานและราคา</div>
-          <div class="text-xs text-slate-600">ส่วนงานโครงสร้างคอนกรีตเสริมเหล็ก (RC Plan Pro v10.68)</div>
+          <div class="text-xs text-slate-600">ส่วนงานโครงสร้างคอนกรีตเสริมเหล็ก (RC Plan Pro v10.69)</div>
         </div>
         <div class="text-right">
           <div class="text-sm font-black border-2 border-slate-900 px-3 py-0.5 inline-block">แบบ ปร. 4</div>
@@ -2673,6 +2689,7 @@ function renderPr4SheetHtml(est) {
           </tr>
         </tfoot>
       </table>
+      ${est.hangerBoq && est.hangerBoq.totalWeightKg > 0 ? `<div class="mt-2 px-3 py-1.5 rounded bg-fuchsia-50 border border-fuchsia-300 text-[10.5px] text-fuchsia-950 font-medium">หมายเหตุเหล็กปลอกแขวน (Hanger Bar — เสริมเพิ่มเติม): รวมในปริมาณเหล็กเสริมด้านบนแล้วจำนวน <b>${est.hangerBoq.totalWeightKg.toFixed(1)} กก.</b> design (${est.hangerBoq.totalNodes} จุดตัดจริง, ${est.hangerBoq.totalStirrups} วง — ไม่คิดซ้ำ)</div>` : ''}
       <div class="grid grid-cols-3 gap-6 mt-6 text-center text-[10.5px]">
         <div>
           <div class="mb-5">ลงชื่อ .......................................... ผู้ประมาณราคา</div>
@@ -2871,6 +2888,10 @@ function exportPrCSV() {
     lines.push(['', q(`รวม${cat.title}`), '', '', '', cat.matSum.toFixed(2), '', cat.labSum.toFixed(2), cat.totalSum.toFixed(2), ''].join(','));
   });
   lines.push(['', q('รวมค่างานต้นทุน (Direct Cost)'), '', '', '', est.directMat.toFixed(2), '', est.directLab.toFixed(2), est.directCost.toFixed(2), ''].join(','));
+  if (est.hangerBoq && est.hangerBoq.totalWeightKg > 0) {
+    const hb = est.hangerBoq;
+    lines.push([q('หมายเหตุ'), q(`เหล็กปลอกแขวนจุดต่อคานซอย (Hanger Bar — เสริมเพิ่มเติม): ${hb.totalWeightKg.toFixed(1)} กก. design (${hb.totalNodes} จุดตัดจริง, ${hb.totalStirrups} วง) รวมอยู่ในปริมาณเหล็กเสริมด้านบนแล้ว (ไม่คิดซ้ำ)`), '', '', '', '', '', '', '', ''].join(','));
+  }
   lines.push('');
   lines.push([q('แบบ ปร. 5 - สรุปผลการประมาณราคาค่าก่อสร้าง')].join(','));
   if (est.cfg.mode === 'gov') {

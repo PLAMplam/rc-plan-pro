@@ -1,7 +1,7 @@
 {
   "name": "RC Plan Pro",
   "short_name": "RC Plan Pro",
-  "description": "RC Plan Pro v10.68 — Reinforced Concrete Structural CAD, Seismic/Wind Load Combinations, D/C Check, Parametric Joint Details (Phase 2), SVG Sheet Layout Studio, Rebar BBS & ปร.4/ปร.5",
+  "description": "RC Plan Pro v10.69 — Reinforced Concrete Structural CAD, Seismic/Wind Load Combinations, D/C Check, Parametric Joint Details (Phase 3: A3L Sheet Layout, Report PDF & Hanger Bar BOQ), SVG Sheet Layout Studio, Rebar BBS & ปร.4/ปร.5",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
