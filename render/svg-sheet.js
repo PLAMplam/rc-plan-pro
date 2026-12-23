@@ -2656,7 +2656,7 @@ function renderPr4SheetHtml(est) {
       <div class="flex items-start justify-between border-b-2 border-slate-900 pb-2 mb-3">
         <div>
           <div class="text-base font-black">แบบแสดงรายการปริมาณงานและราคา</div>
-          <div class="text-xs text-slate-600">ส่วนงานโครงสร้างคอนกรีตเสริมเหล็ก (RC Plan Pro v10.70)</div>
+          <div class="text-xs text-slate-600">ส่วนงานโครงสร้างคอนกรีตเสริมเหล็ก (RC Plan Pro v10.71)</div>
         </div>
         <div class="text-right">
           <div class="text-sm font-black border-2 border-slate-900 px-3 py-0.5 inline-block">แบบ ปร. 4</div>

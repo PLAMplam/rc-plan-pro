@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <title>RC Plan Pro v10.70 — Parametric RC Joint Details (F1 Single-Pile Cage, A3L Sheet Layout, Report PDF &amp; Hanger Bar BOQ) &amp; 2D/3D CAD PWA</title>
+  <title>RC Plan Pro v10.71 — DeepSeek AI Structural Assistant, Parametric RC Joint Details &amp; 2D/3D CAD PWA</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @media print {
@@ -286,7 +286,7 @@
   <header class="bg-slate-900 text-white px-3 py-1.5 flex items-center justify-between shadow-md shrink-0 gap-2 flex-wrap border-b border-slate-800 relative z-40">
     <div class="flex items-center gap-1.5 shrink-0">
       <button id="btn-toggle-left-sb" type="button" onclick="toggleSidebar('left')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผงควบคุมซ้าย (เครื่องมือ/โครงสร้าง)">◧ ซ้าย</button>
-      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.70</div>
+      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.71</div>
       <span id="stage-badge" class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-semibold px-2 py-0.5 rounded-full">ฐานราก/ตอม่อ</span>
       <button id="btn-toggle-right-sb" type="button" onclick="toggleSidebar('right')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผง BOQ ขวา">ขวา ◨</button>
     </div>
@@ -353,6 +353,7 @@
           </div>
         </div>
         <button onclick="openRcDesignAgentModal(); closeAllNavMenus();" class="ml-0.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 px-2.5 py-1 rounded-md font-black shadow transition flex items-center gap-1" title="RC Design Agent: สแกนตรวจสอบทั้งอาคารและเสนอแผนแก้ไข">🤖 AI <span id="agent-nav-badge" class="bg-slate-950 text-amber-300 px-1 rounded text-[9px] font-mono">Agent</span></button>
+        <button id="btn-nav-deepseek" onclick="openDeepSeekModal(); closeAllNavMenus();" class="bg-gradient-to-r from-cyan-400 to-sky-500 hover:from-cyan-300 hover:to-sky-400 text-slate-950 px-2.5 py-1 rounded-md font-black shadow transition flex items-center gap-1" title="DeepSeek AI Structural Assistant (deepseek-flash / V4.1-Flash-1214)">✨ DeepSeek</button>
       </div>
 
       <!-- 3. REPORT / TOOLS / EXPORT -->
@@ -1573,6 +1574,10 @@
             <button onclick="openRcDesignAgentModal(true)" class="bg-amber-400 hover:bg-amber-300 text-slate-950 py-1.5 px-2 rounded-lg font-black text-[10.5px] transition">▶ สแกน &amp; เสนอแผนแก้</button>
             <button onclick="openGoogleSyncBridgeModal()" class="bg-sky-600 hover:bg-sky-500 text-white py-1.5 px-2 rounded-lg font-bold text-[10.5px] transition">☁️ Sync Google Sheets</button>
           </div>
+          <button onclick="openDeepSeekModal()" class="w-full bg-gradient-to-r from-cyan-400 to-sky-400 hover:from-cyan-300 hover:to-sky-300 text-slate-950 py-1.5 px-2 rounded-lg font-black text-[10.5px] transition flex items-center justify-center gap-1.5 shadow">
+            <span>✨ ปรึกษา DeepSeek AI</span>
+            <span id="ds-side-badge" class="text-[9px] bg-slate-950/85 text-cyan-300 border border-cyan-500/40 px-1.5 py-0.5 rounded font-mono">deepseek-flash</span>
+          </button>
         </div>
 
         <div class="font-bold text-slate-700 flex items-center justify-between">
@@ -1992,14 +1997,14 @@
     </div>
   </div>
 
-  <!-- Parametric RC Joint Details Modal (Phase 1 + Phase 2 + Phase 3 - v10.70) -->
+  <!-- Parametric RC Joint Details Modal (Phase 1 + Phase 2 + Phase 3 - v10.71) -->
   <div id="jd-modal" class="hidden fixed inset-0 z-[10003] bg-slate-950 text-slate-100 flex flex-col overflow-hidden" style="max-width:100vw;overflow-x:hidden;">
     <!-- Top Bar -->
     <div id="jd-topbar" class="bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0">
       <div class="min-w-0">
         <h2 id="jd-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 flex-wrap">
           <span class="truncate">🔗 ดีเทลจุดต่อโครงสร้าง คสล.</span>
-          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">Pure SVG • v10.70</span>
+          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">Pure SVG • v10.71</span>
         </h2>
         <p id="jd-subtitle" class="text-[10.5px] text-slate-400 truncate">ACI 318 / วสท. / มยผ. 1302 — ฐานราก, คาน–เสา, คานซอย–คานหลัก (Hanger Bar) &amp; พื้น–คาน</p>
       </div>
@@ -2463,6 +2468,9 @@
   <!-- Layer 3: SVG Sheet Layout Studio, Rebar Tables & ปร.4/ปร.5 Report Engine -->
   <script src="render/svg-sheet.js"></script>
 
+  <!-- Layer 3.5: DeepSeek AI Structural Assistant (deepseek-flash / V4.1-Flash-1214) -->
+  <script src="core/deepseek-ai.js"></script>
+
   <!-- Layer 4: App Controller, Canvas 2D/3D, CAD Tools & Shortcuts, Verification Suite & Boot -->
   <script>
 
@@ -2593,7 +2601,7 @@
     function getSerializableProjectData() {
       return {
         app: 'RC_PLAN_PRO',
-        version: '10.70',
+        version: '10.71',
         schemaVersion: 170,
         savedAt: new Date().toISOString(),
         designMethod, concreteGradeDPT, projectName, sheetNo, projectOwner, projectLocation, projectEngineer, projectLicense, gridX, gridY, LEVEL_Z, FLOOR_NAMES,
@@ -6233,9 +6241,9 @@
               </div>
               <p class="text-xs text-slate-400 mt-1">ทำงานแบบ Step-by-Step: สแกนทั้งอาคาร → จำลองทางเลือก → รออนุมัติจากวิศวกร → อัปเดตโมเดล &amp; ซิงก์ Google Workspace</p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
               <button onclick="openRcDesignAgentModal(true)" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">🔄 สแกนซ้ำ</button>
-              <button onclick="openGoogleSyncBridgeModal()" class="bg-sky-600 hover:bg-sky-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold">☁️ เชื่อมต่อ Google Sheets / Gmail</button>
+              ${typeof buildAiModalSwitcherHtml === 'function' ? buildAiModalSwitcherHtml('agent') : '<button onclick="openGoogleSyncBridgeModal()" class="bg-sky-600 hover:bg-sky-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold">☁️ เชื่อมต่อ Google Sheets / Gmail</button>'}
             </div>
           </div>
 
@@ -6274,7 +6282,7 @@
         `รายละเอียดการสั่งซื้อเหล็กเสริม (เผื่อตัด 5%):`,
         rebarSummaryLines,
         ``,
-        `จัดทำโดย RC PLAN v10.70`
+        `จัดทำโดย RC PLAN v10.71`
       ].join('\n');
 
       const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(mailBody)}`;
@@ -6329,7 +6337,7 @@
               </div>
               <p class="text-xs text-slate-400 mt-1">ประยุกต์แนวคิดการทำงานข้ามแอปของ Gemini Agent ให้ส่งปริมาณวัสดุและตารางงานจากหน้าเว็บได้ทันที</p>
             </div>
-            <button onclick="openRcDesignAgentModal(false)" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-bold">← กลับหน้า Design Agent</button>
+            ${typeof buildAiModalSwitcherHtml === 'function' ? buildAiModalSwitcherHtml('google') : '<button onclick="openRcDesignAgentModal(false)" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-bold">← กลับหน้า Design Agent</button>'}
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
@@ -6475,7 +6483,7 @@
 
         <div class="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
           <div class="bg-blue-950 text-white p-6">
-            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.70 (${designMethod})</div>
+            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.71 (${designMethod})</div>
             <h2 class="text-2xl font-black mt-1">รายการคำนวณโครงสร้างคอนกรีตเสริมเหล็ก (${designMethod === 'SDM' ? 'วิธีกำลัง SDM' : 'วิธีหน่วยแรงใช้งาน WSD'})</h2>
             <p class="text-blue-200 text-sm mt-1">โครงการ: <b>${projectName}</b> | แผ่นแบบอ้างอิง: <b>${sheetNo}</b> | วันที่จัดทำ: ${todayStr}</p>
           </div>
@@ -7805,7 +7813,7 @@
             ${typeof buildReportJointDetailsSectionHtml === 'function' ? buildReportJointDetailsSectionHtml() : ''}
 
             <div class="border-t border-slate-300 pt-3 flex justify-between text-[11px] text-slate-500">
-              <span>จัดทำด้วย RC PLAN v10.70 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
+              <span>จัดทำด้วย RC PLAN v10.71 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
               <span>โครงการ: ${projectName}</span>
             </div>
           </div>
@@ -11906,7 +11914,7 @@
 
       ctx.fillStyle = '#0f172a';
       ctx.font = '9.5px sans-serif';
-      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.70)', rx + 10, tbY + 99);
+      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.71)', rx + 10, tbY + 99);
       ctx.fillText(`วันที่พิมพ์: ${new Date().toLocaleDateString('th-TH')}`, rx + 10, tbY + 115);
 
       ctx.textAlign = 'center';
