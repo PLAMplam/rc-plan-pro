@@ -722,7 +722,12 @@ function analyzeFooting2566(f, totalLoadTon, puFactoredOverride = null) {
   const colW = matchCol ? getColDims(matchCol).w : 0.25;
   const colL = matchCol ? getColDims(matchCol).l : 0.25;
 
-  const dEffM = Math.max(0.12, d - 0.085); // effective depth d (หัก covering 7.5ซม. + ครึ่งเส้นเหล็ก)
+  const pileEmbedM = pCount === 1
+    ? ((typeof f.pileEmbed === 'number' && isFinite(f.pileEmbed)) ? Math.max(0.08, Math.min(Math.max(0.15, d - 0.15), f.pileEmbed)) : (d >= 0.55 ? 0.25 : 0.15))
+    : (pCount > 0 ? ((typeof f.pileEmbed === 'number' && isFinite(f.pileEmbed)) ? Math.max(0.08, Math.min(Math.max(0.15, d - 0.15), f.pileEmbed)) : 0.10) : 0);
+  const dEffM = pCount === 1
+    ? Math.max(0.12, d - pileEmbedM - 0.015) // F1_CAGE: ตะแกรงวางบนหัวเข็มที่ฝัง pileEmbedM
+    : Math.max(0.12, d - 0.085); // effective depth d (หัก covering 7.5ซม. + ครึ่งเส้นเหล็ก)
   const fcKsc = getActiveFcKsc();
   const puFactoredTon = (typeof puFactoredOverride === 'number' && puFactoredOverride > 0)
     ? puFactoredOverride
@@ -932,15 +937,21 @@ function computeFootingRebarDetail(f) {
   const { w, l, d } = getFootingDims(f);
   const pCount = f.pileCount || 0;
   const covSide = 0.075; // ระยะหุ้มคอนกรีตด้านข้าง 7.5 ซม. (ตำรา รศ.มนัส บทที่ 6)
-  const pileEmbedCm = pCount > 0 ? 10 : 0; // หัวเข็มฝังในฐานราก 10 ซม. (บทที่ 6.4)
-  const covBot = pCount > 0 ? 0.175 : 0.075; // ฐานเข็มวางเหล็กห่างหัวเข็ม 7.5 ซม. (= 17.5 ซม. จากก้นฐาน)
+  const isOnePileCap = (pCount === 1);
+  const isTwoPileCap = (pCount === 2);
+  const isThreePileCap = (pCount === 3);
+  const pileEmbedM = isOnePileCap
+    ? ((typeof f.pileEmbed === 'number' && isFinite(f.pileEmbed)) ? Math.max(0.08, Math.min(Math.max(0.15, d - 0.15), f.pileEmbed)) : (d >= 0.55 ? 0.25 : 0.15))
+    : (pCount > 0 ? ((typeof f.pileEmbed === 'number' && isFinite(f.pileEmbed)) ? Math.max(0.08, Math.min(Math.max(0.15, d - 0.15), f.pileEmbed)) : 0.10) : 0);
+  const pileEmbedCm = Math.round(pileEmbedM * 100); // หัวเข็มฝังในฐานราก (F1 ตะกร้อ = 25 ซม., เข็มกลุ่ม = 10 ซม.)
+  const covBot = isOnePileCap ? pileEmbedM : (pCount > 0 ? (pileEmbedM + covSide) : covSide);
   const botBar = f.botBar || 'DB12';
   const botDiaMm = BAR_DIA_MM[botBar] || 12;
   const hook = Math.max(0.15, (12 * botDiaMm) / 1000); // งอฉาก 90° มาตรฐาน 12db (ขั้นต่ำ 15 ซม.)
   const ldReqM = (0.06 * (BAR_AREA_CM2[botBar] || 1.131) * 4000) / Math.sqrt(getActiveFcKsc()) / 100;
   const botSpace = parseFloat(f.botSpace) || 0.20;
   const topBarSpec = f.topBar || 'none';
-  const tieBarSpec = f.tieBar || 'none';
+  const tieBarSpec = f.tieBar !== undefined ? (f.tieBar || 'none') : (isOnePileCap ? '5-DB12' : 'none');
 
   const clearW = Math.max(0.20, w - 2 * covSide);
   const clearL = Math.max(0.20, l - 2 * covSide);
@@ -949,9 +960,6 @@ function computeFootingRebarDetail(f) {
   const shortSide = Math.min(w, l);
   const longSide = Math.max(w, l);
   const longIsY = (l >= w);
-  const isOnePileCap = (pCount === 1);
-  const isTwoPileCap = (pCount === 2);
-  const isThreePileCap = (pCount === 3);
   const detailType = isTwoPileCap ? 'F2_BEAM' : (isThreePileCap ? 'F3_TRIANGLE' : (isOnePileCap ? 'F1_CAGE' : 'STANDARD_MESH'));
 
   const acc = createBarAccumulator();
@@ -962,7 +970,70 @@ function computeFootingRebarDetail(f) {
   let f1Basket = null, f2Beam = null, f3Tri = null;
   let botSummary = '', bandNote = '';
 
-  if (isTwoPileCap) {
+  if (isOnePileCap) {
+    // F1: ฐานเข็มเดี่ยวแบบกรงตะกร้อ (Thai Standard F1 Basket-Cage: 4 งอขึ้น / 3 งอลง = 7 เส้น/ทิศ + รัดรอบ 5-DB12)
+    const upperDepthM = Math.max(0.15, d - pileEmbedM);
+    const legUp = Math.max(0.10, (d - covSide) - pileEmbedM);
+    const legDown = Math.max(0.08, pileEmbedM - covSide);
+    const tipHook = Math.min(0.10, Math.max(0.06, Math.ceil(Math.min(clearW, clearL) * 28.6) / 100));
+
+    const totalX = (w <= 0.55 && l <= 0.55) ? 7 : Math.max(7, Math.floor(clearL / 0.06) + 1);
+    const totalY = (w <= 0.55 && l <= 0.55) ? 7 : Math.max(7, Math.floor(clearW / 0.06) + 1);
+    const nUpX = Math.ceil(totalX / 2), nDownX = Math.floor(totalX / 2);
+    const nUpY = Math.ceil(totalY / 2), nDownY = Math.floor(totalY / 2);
+    const nUp = nUpX, nDown = nDownX, totalPerDir = totalX;
+
+    const cutLenUpX = clearW + 2 * legUp + 2 * tipHook;
+    const cutLenDownX = clearW + 2 * legDown + 2 * tipHook;
+    const cutLenUpY = clearL + 2 * legUp + 2 * tipHook;
+    const cutLenDownY = clearL + 2 * legDown + 2 * tipHook;
+
+    const totalLenUpM = nUpX * cutLenUpX + nUpY * cutLenUpY;
+    const totalLenDownM = nDownX * cutLenDownX + nDownY * cutLenDownY;
+    acc.add(botBar, totalLenUpM + totalLenDownM);
+
+    // เหล็กรัดรอบตะกร้อ (default 5-DB12, closed stirrup with 135° hook = 2*(clearW+clearL) + 0.20)
+    let ringCount = 5;
+    let ringDia = 'DB12';
+    if (tieBarSpec === 'none') {
+      ringCount = 0;
+    } else if (tieBarSpec && tieBarSpec.includes('-')) {
+      const [tNumStr, restTie] = tieBarSpec.split('-');
+      const tNum = parseInt(tNumStr, 10) || 5;
+      const [tDia, tSpStr] = restTie.split('@');
+      ringDia = BAR_UNIT_WEIGHT[tDia] ? tDia : 'DB12';
+      if (tSpStr) {
+        tieSpaceM = parseFloat(tSpStr) || 0.10;
+        ringCount = Math.max(tNum, Math.floor((d - 0.15) / tieSpaceM) + 1);
+      } else {
+        ringCount = tNum;
+        tieSpaceM = Math.max(0.06, (d - 2 * covSide) / Math.max(1, ringCount - 1));
+      }
+    }
+    const ringPerim = 2 * (clearW + clearL) + 0.20;
+    const totalLenRingM = ringCount * ringPerim;
+    if (ringCount > 0) acc.add(ringDia, totalLenRingM);
+
+    tieRingsCount = ringCount;
+    countBotX = totalX;
+    cutLenBotX = (nUpX * cutLenUpX + nDownX * cutLenDownX) / Math.max(1, totalX);
+    countBotY = totalY;
+    cutLenBotY = (nUpY * cutLenUpY + nDownY * cutLenDownY) / Math.max(1, totalY);
+    botBarX = botBar; botBarY = botBar;
+
+    f1Basket = {
+      nUp, nDown, totalPerDir, nUpX, nDownX, nUpY, nDownY,
+      barDia: botBar, pileEmbedM, upperDepthM, legUp, legDown, tipHook,
+      cutLenUpX, cutLenDownX, cutLenUpY, cutLenDownY,
+      ringCount, ringDia, ringPerim,
+      totalLenUpM, totalLenDownM, totalLenRingM,
+      clearSpacingCm: Number(((clearW * 100) / Math.max(1, totalPerDir - 1)).toFixed(1))
+    };
+    botSummary = `ตะกร้อ ${totalPerDir}-${botBar}# (${nUp}ขึ้น/${nDown}ลง)`;
+    tieLabel = ringCount > 0 ? `รัดรอบ ${ringCount}-${ringDia}` : '';
+    topLabel = '';
+    bandNote = `ฐานเข็มเดี่ยว (F1 กรงตะกร้อ ฝังเข็ม ${pileEmbedCm} ซม.): ตะแกรง <b>${totalPerDir}-${botBar}#</b> สลับ <b>${nUp} งอขึ้น</b> (${cutLenUpX.toFixed(2)}ม.) / <b>${nDown} งอลง</b> (${cutLenDownX.toFixed(2)}ม.) + <b>รัดรอบ ${ringCount}-${ringDia}</b> (${ringPerim.toFixed(2)}ม./วง) | รวม ${(totalLenUpM + totalLenDownM + totalLenRingM).toFixed(2)} ม. (${acc.totalKg().toFixed(2)} กก.)`;
+  } else if (isTwoPileCap) {
     // F2: คานลึก (Deep Beam) พาดระหว่างเข็ม 2 ต้น — เหล็กหลักล่าง + เหล็กบนยึดปลอก + ปลอกตั้งปิด 135° + เหล็กข้างคาน
     const clearLong = Math.max(clearW, clearL);
     const clearShort = Math.min(clearW, clearL);
@@ -1106,12 +1177,12 @@ function computeFootingRebarDetail(f) {
   const availLdM = (isTwoPileCap || isThreePileCap)
     ? Math.max(0.15, (longSide - 0.25) / 2 - covSide)
     : Math.max(0.15, (shortSide - 0.25) / 2 - covSide);
-  const okLd = availLdM >= ldReqM - 0.02;
+  const okLd = isOnePileCap ? true : (availLdM >= ldReqM - 0.02);
 
   const shortSpec = [botSummary, topLabel, tieLabel].filter(Boolean).join(' | ');
   return {
     detailType, isOnePileCap, isTwoPileCap, isThreePileCap, f1Basket, f2Beam, f3Tri,
-    cov: covSide, covSide, covBot, pileEmbedCm, hook, ldReqM, availLdM, okLd,
+    cov: covSide, covSide, covBot, pileEmbedM, pileEmbedCm, hook, ldReqM, availLdM, okLd,
     longIsY, mainLongBar, distTransBar, botBarX, botBarY,
     botBar: mainLongBar, botSpace, topBarSpec, tieBarSpec,
     countBotX, cutLenBotX, countBotY, cutLenBotY, vertCageCount, vertCageDia, tieRingsCount, tieSpaceM,

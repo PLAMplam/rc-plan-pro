@@ -261,6 +261,7 @@
     body.theme-light #jd-zoom-label { color: #0f172a !important; }
     /* Bulletproof Mobile Layout for #jd-modal (< 768px, works online & offline PWA) */
     @media (max-width: 767px) {
+      html, body { max-width: 100vw !important; overflow-x: hidden !important; }
       #jd-modal { width: 100vw !important; max-width: 100vw !important; overflow-x: hidden !important; }
       #jd-topbar { flex-direction: column !important; align-items: stretch !important; gap: 6px !important; padding: 8px 10px !important; max-width: 100% !important; overflow: hidden !important; }
       #jd-topbar > div { min-width: 0 !important; max-width: 100% !important; overflow: hidden !important; }
@@ -558,36 +559,40 @@
           <span class="text-[10px] opacity-80">คลิกจุดตัด</span>
         </button>
         <select id="footing-type" onchange="onFootingPresetChange()" class="w-full border border-slate-300 rounded-lg px-2 py-1 text-xs font-medium">
-          <option value="F1|0.50|0.50|0.50|1|I-0.22">F1 ฐานเข็มเดี่ยว (0.50x0.50x0.50 ม.)</option>
+          <option value="F1|0.50|0.50|0.60|1|S-0.22">F1 ฐานเข็มเดี่ยว (0.50x0.50x0.60 ม. กรงตะกร้อ)</option>
           <option value="F1S|1.00|1.00|0.30|0|">F1S ฐานแผ่ (1.00x1.00x0.30 ม.)</option>
           <option value="F2|0.60|1.25|0.60|2|I-0.22">F2 ฐานเข็มคู่ (0.60x1.25x0.60 ม. — คานลึก 2 เข็ม)</option>
           <option value="F3|1.40|1.30|0.55|3|I-0.22">F3 ฐานเข็ม 3 ต้น (สามเหลี่ยมตัดมุม 1.40x1.30x0.55 ม.)</option>
           <option value="F4|1.50|1.50|0.60|4|I-0.22">F4 ฐานเข็ม 4 ต้น (1.50x1.50x0.60 ม.)</option>
         </select>
         <div class="grid grid-cols-3 gap-1.5">
-          <div><label class="text-[10px] text-slate-500">กว้าง W (ม.)</label><input id="footing-w" type="number" step="0.05" value="0.50" onchange="saveFloorMemory()" class="w-full border rounded px-1.5 py-1 font-mono" /></div>
-          <div><label class="text-[10px] text-slate-500">ยาว L (ม.)</label><input id="footing-l" type="number" step="0.05" value="0.50" onchange="saveFloorMemory()" class="w-full border rounded px-1.5 py-1 font-mono" /></div>
-          <div><label class="text-[10px] text-slate-500">หนา D (ม.)</label><input id="footing-d" type="number" step="0.05" value="0.50" onchange="saveFloorMemory()" class="w-full border rounded px-1.5 py-1 font-mono" /></div>
+          <div><label class="text-[10px] text-slate-500">กว้าง W (ม.)</label><input id="footing-w" type="number" step="0.05" value="0.50" onchange="saveFloorMemory(); updateFootingRebarPreview();" class="w-full border rounded px-1.5 py-1 font-mono" /></div>
+          <div><label class="text-[10px] text-slate-500">ยาว L (ม.)</label><input id="footing-l" type="number" step="0.05" value="0.50" onchange="saveFloorMemory(); updateFootingRebarPreview();" class="w-full border rounded px-1.5 py-1 font-mono" /></div>
+          <div><label class="text-[10px] text-slate-500">หนา D (ม.)</label><input id="footing-d" type="number" step="0.05" value="0.60" onchange="saveFloorMemory(); updateFootingRebarPreview();" class="w-full border rounded px-1.5 py-1 font-mono" /></div>
         </div>
-        <div class="grid grid-cols-2 gap-1.5">
+        <div class="space-y-1.5">
           <div>
             <label class="text-[10px] text-slate-500">จำนวนเสาเข็ม</label>
             <select id="footing-piles" onchange="onPileCountChange()" class="w-full border rounded px-1.5 py-1">
               <option value="0">0 (ฐานแผ่)</option>
-              <option value="1" selected>1 ต้น</option>
+              <option value="1" selected>1 ต้น (กรงตะกร้อ F1)</option>
               <option value="2">2 ต้น</option>
               <option value="3">3 ต้น</option>
               <option value="4">4 ต้น</option>
             </select>
           </div>
-          <div id="pile-size-wrap" class="opacity-40 pointer-events-none grid grid-cols-2 gap-1">
+          <div id="pile-size-wrap" class="grid grid-cols-3 gap-1">
             <div>
               <label class="text-[10px] text-slate-500">หน้าตัดเข็ม</label>
-              <input id="footing-pile-size" type="text" value="I-0.22" onchange="saveFloorMemory()" class="w-full border rounded px-1 py-1 font-mono" />
+              <input id="footing-pile-size" type="text" value="S-0.22" onchange="saveFloorMemory()" class="w-full border rounded px-1 py-1 font-mono" />
             </div>
             <div>
               <label class="text-[10px] text-slate-500">ยาวเข็ม (ม.)</label>
               <input id="footing-pile-len" type="number" step="1" min="4" max="40" value="21" onchange="saveFloorMemory()" class="w-full border rounded px-1 py-1 font-mono" />
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-500">ฝังหัวเข็ม (ม.)</label>
+              <input id="footing-pile-embed" type="number" step="0.05" min="0.10" max="0.40" value="0.25" onchange="saveFloorMemory(); updateFootingRebarPreview();" class="w-full border rounded px-1 py-1 font-mono" />
             </div>
           </div>
         </div>
@@ -609,7 +614,7 @@
             <div>
               <label class="text-[10px] text-slate-600">ระยะเรียง @ (ม.)</label>
               <select id="footing-bot-space" onchange="saveFloorMemory(); updateFootingRebarPreview();" class="w-full border border-sky-300 rounded px-1.5 py-1 font-mono bg-white">
-                <option value="0.10" selected>@ 0.10 ม. (5+5)</option>
+                <option value="0.10" selected>@ 0.10 ม. (5+5 / 7# F1)</option>
                 <option value="0.15">@ 0.15 ม.</option>
                 <option value="0.20">@ 0.20 ม.</option>
                 <option value="0.25">@ 0.25 ม.</option>
@@ -620,8 +625,8 @@
             <div>
               <label class="text-[10px] text-slate-600">เหล็กยืนข้างฐาน / บน</label>
               <select id="footing-top-bar" onchange="saveFloorMemory(); updateFootingRebarPreview();" class="w-full border border-sky-300 rounded px-1.5 py-1 font-mono bg-white">
-                <option value="none">ไม่มี</option>
-                <option value="8-DB12" selected>8-DB12 (เหล็กยืนกรง)</option>
+                <option value="none" selected>ไม่มี</option>
+                <option value="8-DB12">8-DB12 (เหล็กยืนกรง)</option>
                 <option value="8-DB16">8-DB16 (เหล็กยืนกรง)</option>
                 <option value="DB12@0.20">ตะแกรงบน DB12@0.20</option>
                 <option value="DB12@0.15">ตะแกรงบน DB12@0.15</option>
@@ -631,8 +636,9 @@
               <label class="text-[10px] text-slate-600">เหล็กรัดรอบข้างฐาน</label>
               <select id="footing-tie-bar" onchange="saveFloorMemory(); updateFootingRebarPreview();" class="w-full border border-sky-300 rounded px-1.5 py-1 font-mono bg-white">
                 <option value="none">ไม่มี</option>
+                <option value="5-DB12" selected>5-DB12 (รัดรอบตะกร้อ)</option>
                 <option value="1-RB9">1-RB9 รอบฐาน</option>
-                <option value="2-RB9@0.10" selected>2-RB9@0.10 (รัดรอบ)</option>
+                <option value="2-RB9@0.10">2-RB9@0.10 (รัดรอบ)</option>
                 <option value="2-RB9">2-RB9 รอบฐาน</option>
                 <option value="2-DB12">2-DB12 รอบฐาน</option>
               </select>
@@ -1465,7 +1471,7 @@
           <label class="flex items-center gap-1 shrink-0">
             <span class="text-[10px] text-slate-500">Type:</span>
             <select id="fctx-type" onchange="updateSelectedFootingType(this.value)" class="border border-slate-300 rounded px-1.5 py-0.5 font-mono text-[10.5px] font-bold bg-white">
-              <option value="F1|0.50|0.50|0.50|1|I-0.22">F1 (1 เข็ม)</option>
+              <option value="F1|0.50|0.50|0.60|1|S-0.22">F1 (1 เข็ม กรงตะกร้อ)</option>
               <option value="F1S|1.00|1.00|0.30|0|">F1S (ฐานแผ่)</option>
               <option value="F2|0.60|1.25|0.60|2|I-0.22">F2 (2 เข็ม)</option>
               <option value="F3|1.40|1.30|0.55|3|I-0.22">F3 (3 เข็ม)</option>
@@ -2187,9 +2193,9 @@
       const defH = (DEFAULT_COL_H[fl] || 3.20).toFixed(2);
       if (fl === 0) {
         floorMemory[fl] = {
-          footSel: 'F1|0.50|0.50|0.50|1|I-0.22', footW: '0.50', footL: '0.50', footD: '0.50',
-          footPiles: '1', footPileSize: 'I-0.22', footPileLen: '21',
-          footBotBar: 'DB12', footBotSpace: '0.10', footTopBar: '8-DB12', footTieBar: '2-RB9@0.10',
+          footSel: 'F1|0.50|0.50|0.60|1|S-0.22', footW: '0.50', footL: '0.50', footD: '0.60',
+          footPiles: '1', footPileSize: 'S-0.22', footPileLen: '21', footPileEmbed: '0.25',
+          footBotBar: 'DB12', footBotSpace: '0.10', footTopBar: 'none', footTieBar: '5-DB12',
           colSel: 'PC1|0.20|0.20|1.20', colW: '0.20', colL: '0.20', colH: defH,
           colMainBar: '4-DB12', colTieBar: 'RB6@0.15'
         };
@@ -2377,9 +2383,9 @@
 
     let floorMemory = {
       0: {
-        footSel: 'F1|0.50|0.50|0.50|1|I-0.22', footW: '0.50', footL: '0.50', footD: '0.50',
-        footPiles: '1', footPileSize: 'I-0.22', footPileLen: '21',
-        footBotBar: 'DB12', footBotSpace: '0.10', footTopBar: '8-DB12', footTieBar: '2-RB9@0.10',
+        footSel: 'F1|0.50|0.50|0.60|1|S-0.22', footW: '0.50', footL: '0.50', footD: '0.60',
+        footPiles: '1', footPileSize: 'S-0.22', footPileLen: '21', footPileEmbed: '0.25',
+        footBotBar: 'DB12', footBotSpace: '0.10', footTopBar: 'none', footTieBar: '5-DB12',
         colSel: 'PC1|0.20|0.20|1.20', colW: '0.20', colL: '0.20', colH: '1.20',
         colMainBar: '4-DB12', colTieBar: 'RB6@0.15'
       },
@@ -2637,12 +2643,20 @@
       if (typeof d.projectEngineer === 'string') projectEngineer = d.projectEngineer;
       if (typeof d.projectLicense === 'string') projectLicense = d.projectLicense;
 
-      footings = (d.footings || []).map(f => ({
-        pileCount: 0, pileSize: '', pileLen: 21,
-        rotDeg: 0, eccX: 0, eccY: 0,
-        botBar: 'DB12', botSpace: 0.20, topBar: 'none', tieBar: 'none',
-        ...f
-      }));
+      footings = (d.footings || []).map(f => {
+        const merged = {
+          pileCount: 0, pileSize: '', pileLen: 21,
+          rotDeg: 0, eccX: 0, eccY: 0,
+          botBar: 'DB12', botSpace: 0.20, topBar: 'none', tieBar: 'none',
+          ...f
+        };
+        const pCnt = parseInt(merged.pileCount, 10) || 0;
+        const dVal = Number(merged.d) || (pCnt === 1 ? 0.60 : 0.35);
+        if (!(typeof merged.pileEmbed === 'number' && isFinite(merged.pileEmbed) && merged.pileEmbed > 0)) {
+          merged.pileEmbed = pCnt === 1 ? (dVal >= 0.55 ? 0.25 : 0.15) : (pCnt >= 2 ? 0.10 : 0);
+        }
+        return merged;
+      });
       columns = (d.columns || []).map(c => ({
         mainBar: '4-DB16', tieBar: 'RB6@0.15',
         ...c
@@ -2917,19 +2931,29 @@
 
 
     function updateFootingRebarPreview() {
-      const w = Math.max(0.30, parseFloat(document.getElementById('footing-w').value) || 1.00);
-      const l = Math.max(0.30, parseFloat(document.getElementById('footing-l').value) || 1.00);
-      const d = Math.max(0.15, parseFloat(document.getElementById('footing-d').value) || 0.30);
+      const w = Math.max(0.30, parseFloat(document.getElementById('footing-w').value) || 0.50);
+      const l = Math.max(0.30, parseFloat(document.getElementById('footing-l').value) || 0.50);
+      const d = Math.max(0.15, parseFloat(document.getElementById('footing-d').value) || 0.60);
+      const pileCount = parseInt(document.getElementById('footing-piles')?.value, 10) || 0;
+      const rawEmbed = parseFloat(document.getElementById('footing-pile-embed')?.value);
+      const pileEmbed = pileCount > 0 ? (isFinite(rawEmbed) && rawEmbed > 0 ? rawEmbed : (pileCount === 1 ? (d >= 0.55 ? 0.25 : 0.15) : 0.10)) : 0;
       const botBar = document.getElementById('footing-bot-bar').value;
       const botSpace = parseFloat(document.getElementById('footing-bot-space').value) || 0.20;
       const topBar = document.getElementById('footing-top-bar').value;
       const tieBar = document.getElementById('footing-tie-bar').value;
 
-      const det = computeFootingRebarDetail({ w, l, d, botBar, botSpace, topBar, tieBar });
+      const det = computeFootingRebarDetail({ w, l, d, pileCount, pileEmbed, botBar, botSpace, topBar, tieBar });
       const el = document.getElementById('footing-rebar-preview');
       if (el) {
-        el.innerHTML = `ตะแกรงล่าง: X=${det.countBotX}เส้น (${det.cutLenBotX.toFixed(2)}ม.) + Y=${det.countBotY}เส้น (${det.cutLenBotY.toFixed(2)}ม.)<br>` +
-                       `น้ำหนักเหล็กฐานนี้ ≈ <b>${det.totalWeightKg.toFixed(1)} กก./ฐาน</b>`;
+        if (det.f1Basket) {
+          const fb = det.f1Basket;
+          const totalLenM = fb.totalLenUpM + fb.totalLenDownM + fb.totalLenRingM;
+          el.innerHTML = `ตะกร้อ <b>${fb.totalPerDir}-${fb.barDia}#</b> (${fb.nUp}ขึ้น ${fb.cutLenUpX.toFixed(2)}ม. / ${fb.nDown}ลง ${fb.cutLenDownX.toFixed(2)}ม.) + รัดรอบ <b>${fb.ringCount}-${fb.ringDia}</b> (${fb.ringPerim.toFixed(2)}ม.)<br>` +
+                         `รวมยาว <b>${totalLenM.toFixed(2)} ม.</b> | นน.เหล็กฐานนี้ ≈ <b>${det.totalWeightKg.toFixed(1)} กก./ฐาน</b>`;
+        } else {
+          el.innerHTML = `ตะแกรงล่าง: X=${det.countBotX}เส้น (${det.cutLenBotX.toFixed(2)}ม.) + Y=${det.countBotY}เส้น (${det.cutLenBotY.toFixed(2)}ม.)<br>` +
+                         `น้ำหนักเหล็กฐานนี้ ≈ <b>${det.totalWeightKg.toFixed(1)} กก./ฐาน</b>`;
+        }
       }
     }
 
@@ -3542,10 +3566,17 @@
     function onPileCountChange() {
       updatePileInputsVisibility();
       const n = parseInt(document.getElementById('footing-piles').value, 10) || 0;
-      if (n >= 2) {
+      const embEl = document.getElementById('footing-pile-embed');
+      if (n === 1) {
+        if (embEl) embEl.value = '0.25';
+        document.getElementById('footing-top-bar').value = 'none';
+        document.getElementById('footing-tie-bar').value = '5-DB12';
+      } else if (n >= 2) {
+        if (embEl) embEl.value = '0.10';
         if (document.getElementById('footing-top-bar').value === 'none') document.getElementById('footing-top-bar').value = 'DB12@0.20';
-        if (document.getElementById('footing-tie-bar').value === 'none') document.getElementById('footing-tie-bar').value = '2-RB9';
+        if (document.getElementById('footing-tie-bar').value === 'none' || document.getElementById('footing-tie-bar').value === '5-DB12') document.getElementById('footing-tie-bar').value = '2-RB9';
       } else if (n === 0) {
+        if (embEl) embEl.value = '0';
         document.getElementById('footing-top-bar').value = 'none';
         document.getElementById('footing-tie-bar').value = 'none';
       }
@@ -3580,6 +3611,7 @@
         m.footPiles = document.getElementById('footing-piles').value;
         m.footPileSize = document.getElementById('footing-pile-size').value;
         m.footPileLen = document.getElementById('footing-pile-len').value;
+        m.footPileEmbed = document.getElementById('footing-pile-embed')?.value || (m.footPiles === '1' ? '0.25' : '0.10');
         m.footBotBar = document.getElementById('footing-bot-bar').value;
         m.footBotSpace = document.getElementById('footing-bot-space').value;
         m.footTopBar = document.getElementById('footing-top-bar').value;
@@ -3653,22 +3685,27 @@
       if (pileSize) document.getElementById('footing-pile-size').value = pileSize;
 
       const pCount = parseInt(piles, 10) || 0;
+      const embEl = document.getElementById('footing-pile-embed');
       if (pCount === 0) {
+        if (embEl) embEl.value = '0';
         document.getElementById('footing-bot-bar').value = 'DB12';
         document.getElementById('footing-bot-space').value = '0.20';
         document.getElementById('footing-top-bar').value = 'none';
         document.getElementById('footing-tie-bar').value = 'none';
       } else if (pCount === 1) {
+        if (embEl) embEl.value = '0.25';
         document.getElementById('footing-bot-bar').value = 'DB12';
         document.getElementById('footing-bot-space').value = '0.10';
-        document.getElementById('footing-top-bar').value = '8-DB12';
-        document.getElementById('footing-tie-bar').value = '2-RB9@0.10';
+        document.getElementById('footing-top-bar').value = 'none';
+        document.getElementById('footing-tie-bar').value = '5-DB12';
       } else if (pCount === 2) {
+        if (embEl) embEl.value = '0.10';
         document.getElementById('footing-bot-bar').value = 'DB20';
         document.getElementById('footing-bot-space').value = '0.15';
         document.getElementById('footing-top-bar').value = 'DB12@0.20';
         document.getElementById('footing-tie-bar').value = '2-DB12';
       } else {
+        if (embEl) embEl.value = '0.10';
         document.getElementById('footing-bot-bar').value = 'DB16';
         document.getElementById('footing-bot-space').value = '0.15';
         document.getElementById('footing-top-bar').value = 'DB12@0.20';
@@ -3687,8 +3724,13 @@
       const d = Math.max(0.15, parseFloat(document.getElementById('footing-d').value) || parseFloat(defD));
       let pileCount = parseInt(document.getElementById('footing-piles').value, 10);
       if (isNaN(pileCount)) pileCount = parseInt(defPiles, 10) || 0;
-      const pileSize = pileCount > 0 ? ((document.getElementById('footing-pile-size').value || defPSize || 'I-0.22').trim()) : '';
+      const pileSize = pileCount > 0 ? ((document.getElementById('footing-pile-size').value || defPSize || 'S-0.22').trim()) : '';
       const pileLen = pileCount > 0 ? (Math.max(4, parseFloat(document.getElementById('footing-pile-len')?.value) || 21)) : 0;
+      const rawEmbed = parseFloat(document.getElementById('footing-pile-embed')?.value);
+      const defEmbed = pileCount === 1 ? (d >= 0.55 ? 0.25 : 0.15) : (pileCount >= 2 ? 0.10 : 0);
+      const pileEmbed = pileCount > 0
+        ? Math.max(0.08, Math.min(Math.max(0.10, d - 0.12), isFinite(rawEmbed) && rawEmbed > 0 ? rawEmbed : defEmbed))
+        : 0;
 
       const botBar = document.getElementById('footing-bot-bar').value || 'DB12';
       const botSpace = parseFloat(document.getElementById('footing-bot-space').value) || 0.20;
@@ -3698,7 +3740,7 @@
       return {
         tag, w, l, d,
         size: `${w.toFixed(2)}x${l.toFixed(2)}x${d.toFixed(2)}`,
-        pileCount, pileSize, pileLen,
+        pileCount, pileSize, pileLen, pileEmbed,
         botBar, botSpace, topBar, tieBar
       };
     }
@@ -8141,6 +8183,7 @@
         document.getElementById('footing-piles').value = m.footPiles;
         document.getElementById('footing-pile-size').value = m.footPileSize;
         if (document.getElementById('footing-pile-len')) document.getElementById('footing-pile-len').value = m.footPileLen || '21';
+        if (document.getElementById('footing-pile-embed')) document.getElementById('footing-pile-embed').value = m.footPileEmbed || (String(m.footPiles) === '1' ? '0.25' : (parseInt(m.footPiles, 10) >= 2 ? '0.10' : '0'));
         document.getElementById('footing-bot-bar').value = m.footBotBar || 'DB12';
         document.getElementById('footing-bot-space').value = m.footBotSpace || '0.20';
         document.getElementById('footing-top-bar').value = m.footTopBar || 'none';
@@ -10647,11 +10690,12 @@
         ctx.textAlign = 'left';
         ctx.fillText(txt, callTextX + 4, yTo + 3);
       };
+      const fb = det.f1Basket || null;
       drawLeader(callX1, pcy - lpPx * 0.28, pcy - lpPx * 0.32,
-        hasPerimeterTie ? `${det.tieBarSpec} (รัดรอบ)` : 'ไม่มีเหล็กรัดรอบข้างฐาน');
+        fb ? `รัดรอบ ${fb.ringCount}-${fb.ringDia} mm.` : (hasPerimeterTie ? `${det.tieBarSpec} (รัดรอบ)` : 'ไม่มีเหล็กรัดรอบข้างฐาน'));
       drawLeader(callX1 - 6, pcy - lpPx * 0.10, pcy - lpPx * 0.12,
-        `${det.countBotX}+${det.countBotY}-${det.botBar} mm. (เหล็กตะแกรง)`);
-      if (hasVertCage) {
+        fb ? `${fb.totalPerDir}-${fb.barDia}# (${fb.nUp}ขึ้น/${fb.nDown}ลง) กรงตะกร้อ` : `${det.countBotX}+${det.countBotY}-${det.botBar} mm. (เหล็กตะแกรง)`);
+      if (hasVertCage && !fb) {
         drawLeader(callX1 - 2, pcy + lpPx * 0.30, pcy + lpPx * 0.32,
           `${vertBarLabel} mm. (เหล็กยืน)`);
       } else {
@@ -10691,24 +10735,31 @@
       ctx.fillRect(scx - swPx / 2, scy - sdPx / 2, swPx, sdPx);
       ctx.strokeRect(scx - swPx / 2, scy - sdPx / 2, swPx, sdPx);
 
-      // คอนกรีตหยาบ 0.05 ม. + ทรายหยาบบดอัด 0.10 ม.
+      // คอนกรีตหยาบ 0.05 ม. (+ ทรายหยาบบดอัด 0.10 ม. สำหรับฐานทั่วไป)
       ctx.fillStyle = '#e2e8f0';
       ctx.fillRect(scx - swPx / 2 - 8, scy + sdPx / 2, swPx + 16, 7);
       ctx.strokeRect(scx - swPx / 2 - 8, scy + sdPx / 2, swPx + 16, 7);
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(scx - swPx / 2 - 8, scy + sdPx / 2 + 7, swPx + 16, 11);
-      ctx.strokeRect(scx - swPx / 2 - 8, scy + sdPx / 2 + 7, swPx + 16, 11);
+      if (!fb) {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(scx - swPx / 2 - 8, scy + sdPx / 2 + 7, swPx + 16, 11);
+        ctx.strokeRect(scx - swPx / 2 - 8, scy + sdPx / 2 + 7, swPx + 16, 11);
+      }
 
       // เสาเข็มใต้ฐาน (ถ้ามี) + PC WIRE โผล่หัวเข็ม (สำหรับฐานเข็ม 2 ต้น แสดงรูปตัดตามแนวยาวให้เห็นเข็มครบทั้ง 2 ต้น)
+      const pileEmbedPx = fb
+        ? Math.max(18, Math.min(sdPx * 0.58, (fb.pileEmbedM / Math.max(0.20, d)) * sdPx))
+        : Math.min(sdPx * 0.45, 22);
       if (pCount > 0) {
         const pileColsX = pCount === 1 ? [0] : [-swPx * 0.28, swPx * 0.28];
         pileColsX.forEach(pxOff => {
           const pwSec = Math.max(22, pileDimM * scSec);
-          const embedPx = Math.min(sdPx * 0.45, 22);
+          const embedPx = pileEmbedPx;
           ctx.fillStyle = '#f1f5f9';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.2;
           ctx.fillRect(scx + pxOff - pwSec / 2, scy + sdPx / 2 - embedPx, pwSec, 88 + embedPx);
           ctx.strokeRect(scx + pxOff - pwSec / 2, scy + sdPx / 2 - embedPx, pwSec, 88 + embedPx);
-          // เส้นแนวดิ่งตัวไอของเสาเข็ม
+          // เส้นแนวดิ่งตัวไอ/สี่เหลี่ยมของเสาเข็ม
           ctx.strokeStyle = '#64748b';
           ctx.lineWidth = 0.8;
           ctx.beginPath();
@@ -10717,32 +10768,86 @@
           ctx.moveTo(scx + pxOff + pwSec * 0.18, scy + sdPx / 2 - embedPx);
           ctx.lineTo(scx + pxOff + pwSec * 0.18, scy + sdPx / 2 + 88);
           ctx.stroke();
-          // ลวดอัดแรง PC WIRE โผล่จากหัวเข็มฝังในคอนกรีตฐานราก
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 1.2;
-          [-pwSec * 0.28, pwSec * 0.28].forEach(wx => {
-            ctx.beginPath();
-            ctx.moveTo(scx + pxOff + wx, scy + sdPx / 2 - embedPx);
-            ctx.lineTo(scx + pxOff + wx, scy + sdPx / 2 - embedPx - 14);
-            ctx.stroke();
-          });
+          // ลวดอัดแรง PC WIRE โผล่จากหัวเข็มฝังในคอนกรีตฐานราก (ไม่ทับตะแกรงสำหรับ F1 กรงตะกร้อ)
+          if (!fb) {
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.2;
+            [-pwSec * 0.28, pwSec * 0.28].forEach(wx => {
+              ctx.beginPath();
+              ctx.moveTo(scx + pxOff + wx, scy + sdPx / 2 - embedPx);
+              ctx.lineTo(scx + pxOff + wx, scy + sdPx / 2 - embedPx - 14);
+              ctx.stroke();
+            });
+          }
         });
       }
 
-      // เหล็กเสริมหลักในรูปตัด (แยกตามชนิด F1 / F2 / Standard)
+      // เหล็กเสริมหลักในรูปตัด (แยกตามชนิด F1 กรงตะกร้อ / F2 / F3 / Standard)
       const hookPx = (det.isTwoPileCap || det.isThreePileCap)
         ? Math.max(18, sdPx - 28)
         : Math.min(22, Math.max(12, det.hook * scSec * 0.85));
-      const meshYSec = pCount > 0 ? (scy + sdPx / 2 - 22) : (scy + sdPx / 2 - 8);
+      const meshYSec = fb
+        ? (scy + sdPx / 2 - pileEmbedPx)
+        : (pCount > 0 ? (scy + sdPx / 2 - 22) : (scy + sdPx / 2 - 8));
       const topYSec = scy - sdPx / 2 + 8;
-      ctx.strokeStyle = isBW ? '#0f172a' : '#15803d';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(scx - swPx / 2 + 9, Math.max(topYSec + 2, meshYSec - hookPx));
-      ctx.lineTo(scx - swPx / 2 + 9, meshYSec);
-      ctx.lineTo(scx + swPx / 2 - 9, meshYSec);
-      ctx.lineTo(scx + swPx / 2 - 9, Math.max(topYSec + 2, meshYSec - hookPx));
-      ctx.stroke();
+      const botCovYSec = scy + sdPx / 2 - 8;
+      if (fb) {
+        const covXSec = Math.max(8, 0.075 * scSec);
+        const barXL = scx - swPx / 2 + covXSec;
+        const barXR = scx + swPx / 2 - covXSec;
+        const tipPx = Math.max(8, Math.min(18, fb.tipHook * scSec));
+        // 4-DB12 งอขึ้น (วางบนหัวเข็ม ดัดขึ้นถึงระยะหุ้มบน + พับปลายเข้าด้านใน)
+        ctx.strokeStyle = isBW ? '#0f172a' : '#15803d';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(barXL + tipPx, topYSec);
+        ctx.lineTo(barXL, topYSec);
+        ctx.lineTo(barXL, meshYSec);
+        ctx.lineTo(barXR, meshYSec);
+        ctx.lineTo(barXR, topYSec);
+        ctx.lineTo(barXR - tipPx, topYSec);
+        ctx.stroke();
+        // 3-DB12 งอลง (วางบนหัวเข็ม ดัดลงโอบรอบหัวเข็มถึงระยะหุ้มล่าง + พับปลายเข้าด้านใน)
+        ctx.strokeStyle = isBW ? '#475569' : '#0284c7';
+        ctx.lineWidth = 1.9;
+        ctx.setLineDash([4, 2]);
+        ctx.beginPath();
+        ctx.moveTo(barXL + 3 + tipPx, botCovYSec);
+        ctx.lineTo(barXL + 3, botCovYSec);
+        ctx.lineTo(barXL + 3, meshYSec + 2.5);
+        ctx.lineTo(barXR - 3, meshYSec + 2.5);
+        ctx.lineTo(barXR - 3, botCovYSec);
+        ctx.lineTo(barXR - 3 - tipPx, botCovYSec);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // จุดตัดเหล็กตะแกรง 7 เส้นตั้งฉากบนหัวเข็ม
+        ctx.fillStyle = isBW ? '#0f172a' : '#15803d';
+        const nDots = Math.min(9, fb.totalPerDir || 7);
+        for (let k = 0; k < nDots; k++) {
+          const dx = barXL + 4 + (k / Math.max(1, nDots - 1)) * (barXR - barXL - 8);
+          ctx.beginPath(); ctx.arc(dx, meshYSec - 2.5, 2.0, 0, Math.PI * 2); ctx.fill();
+        }
+        // เหล็กรัดรอบ 5-DB12 เต็มความกว้างกรง
+        ctx.strokeStyle = isBW ? '#0f172a' : '#dc2626';
+        ctx.lineWidth = 1.5;
+        const nRings = Math.max(3, fb.ringCount || 5);
+        for (let r = 0; r < nRings; r++) {
+          const ry = (topYSec + 4) + (r / Math.max(1, nRings - 1)) * (botCovYSec - topYSec - 8);
+          ctx.beginPath();
+          ctx.moveTo(barXL - 1, ry);
+          ctx.lineTo(barXR + 1, ry);
+          ctx.stroke();
+        }
+      } else {
+        ctx.strokeStyle = isBW ? '#0f172a' : '#15803d';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(scx - swPx / 2 + 9, Math.max(topYSec + 2, meshYSec - hookPx));
+        ctx.lineTo(scx - swPx / 2 + 9, meshYSec);
+        ctx.lineTo(scx + swPx / 2 - 9, meshYSec);
+        ctx.lineTo(scx + swPx / 2 - 9, Math.max(topYSec + 2, meshYSec - hookPx));
+        ctx.stroke();
+      }
       if (det.isThreePileCap) {
         // วาดตะแกรงเหล็ก 3 ชั้นซ้อนกัน (ทำมุม 60°) + ขางอขึ้น
         const lCols = isBW ? ['#334155', '#64748b'] : ['#0284c7', '#b45309'];
@@ -10791,22 +10896,19 @@
         ctx.fillText(`SEC B-B (${Math.min(w, l).toFixed(2)}×${d.toFixed(2)})`, bx, scy + sdPx / 2 + 16);
       }
 
-      // เหล็กยืนกรงข้างฐาน 8-DB12 (งอฉากบน-ล่างรอบฐาน) หรือตะแกรงบน
-      if (hasVertCage) {
+      // เหล็กยืนกรงข้างฐาน 8-DB12 (งอฉากบน-ล่างรอบฐาน) หรือตะแกรงบน (ไม่วาดซ้ำสำหรับ F1 กรงตะกร้อ)
+      if (!fb && hasVertCage) {
         const vxL = scx - swPx / 2 + 7, vxR = scx + swPx / 2 - 7;
         const vyT = scy - sdPx / 2 + 7, vyB = scy + sdPx / 2 - 7;
         const hkIn = 10;
         ctx.strokeStyle = isBW ? '#0f172a' : '#15803d';
         ctx.lineWidth = 1.8;
         ctx.beginPath();
-        // เส้นตั้งซ้าย + งอฉากบน-ล่าง
         ctx.moveTo(vxL + hkIn, vyT); ctx.lineTo(vxL, vyT); ctx.lineTo(vxL, vyB); ctx.lineTo(vxL + hkIn, vyB);
-        // เส้นตั้งกลางด้าน
         ctx.moveTo(scx, vyT); ctx.lineTo(scx, vyB);
-        // เส้นตั้งขวา + งอฉากบน-ล่าง
         ctx.moveTo(vxR - hkIn, vyT); ctx.lineTo(vxR, vyT); ctx.lineTo(vxR, vyB); ctx.lineTo(vxR - hkIn, vyB);
         ctx.stroke();
-      } else if (det.topBarSpec !== 'none') {
+      } else if (!fb && det.topBarSpec !== 'none') {
         ctx.strokeStyle = isBW ? '#334155' : '#0284c7';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
@@ -10817,8 +10919,8 @@
         ctx.stroke();
       }
 
-      // เหล็กรัดรอบข้างฐาน (2-RB9@0.10 ฯลฯ)
-      if (hasPerimeterTie) {
+      // เหล็กรัดรอบข้างฐาน (2-RB9@0.10 ฯลฯ — F1 กรงตะกร้าวาดไว้แล้วข้างบน)
+      if (!fb && hasPerimeterTie) {
         ctx.strokeStyle = isBW ? '#0f172a' : '#dc2626';
         ctx.lineWidth = 1.5;
         const nRings = Math.min(4, Math.max(2, det.tieRingsCount || 2));
@@ -10831,16 +10933,26 @@
         }
       }
 
-      // เหล็กยืนตอม่อลากจากฐานราก + งอฉาก 90° + ปลอกตอม่อ
+      // เหล็กยืนตอม่อลากจากฐานราก + งอฉาก 90° (F1 ฐานแคบพับเข้าด้านในสลับระดับเพื่อไม่ทะลุหุ้มข้าง 7.5 ซม.) + ปลอกตอม่อ
       ctx.strokeStyle = isBW ? '#0f172a' : '#dc2626';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(scx - scwPx / 2 - 8, meshYSec - 3);
-      ctx.lineTo(scx - scwPx / 2 + 4, meshYSec - 3);
-      ctx.lineTo(scx - scwPx / 2 + 4, scy - sdPx / 2 - 80);
-      ctx.moveTo(scx + scwPx / 2 + 8, meshYSec - 3);
-      ctx.lineTo(scx + scwPx / 2 - 4, meshYSec - 3);
-      ctx.lineTo(scx + scwPx / 2 - 4, scy - sdPx / 2 - 80);
+      if (fb) {
+        const inHook = Math.max(10, Math.min(scwPx * 0.78, 16));
+        ctx.moveTo(scx - scwPx / 2 + 4 + inHook, meshYSec - 4);
+        ctx.lineTo(scx - scwPx / 2 + 4, meshYSec - 4);
+        ctx.lineTo(scx - scwPx / 2 + 4, scy - sdPx / 2 - 80);
+        ctx.moveTo(scx + scwPx / 2 - 4 - inHook, meshYSec - 7);
+        ctx.lineTo(scx + scwPx / 2 - 4, meshYSec - 7);
+        ctx.lineTo(scx + scwPx / 2 - 4, scy - sdPx / 2 - 80);
+      } else {
+        ctx.moveTo(scx - scwPx / 2 - 8, meshYSec - 3);
+        ctx.lineTo(scx - scwPx / 2 + 4, meshYSec - 3);
+        ctx.lineTo(scx - scwPx / 2 + 4, scy - sdPx / 2 - 80);
+        ctx.moveTo(scx + scwPx / 2 + 8, meshYSec - 3);
+        ctx.lineTo(scx + scwPx / 2 - 4, meshYSec - 3);
+        ctx.lineTo(scx + scwPx / 2 - 4, scy - sdPx / 2 - 80);
+      }
       ctx.stroke();
 
       // ปลอกเสาตอม่อ
@@ -10853,28 +10965,44 @@
         ctx.stroke();
       }
 
-      // บอกขนาดความหนา D (แบ่งครึ่ง D/2 + D/2), คอนกรีตหยาบ 0.05, ทราย 0.10 ด้านซ้าย
+      // บอกขนาดความหนา D ด้านซ้าย (F1 กรงตะกร้อแบ่งตาม upperDepthM / pileEmbedM; ฐานอื่นแบ่ง D/2 + D/2)
       const sDim1 = scx - swPx / 2 - 14;
-      const sDim2 = scx - swPx / 2 - 30;
+      const sDim2 = scx - swPx / 2 - 48;
       ctx.strokeStyle = '#475569';
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 8.5px monospace';
       ctx.textAlign = 'right';
       ctx.beginPath();
-      ctx.moveTo(sDim1, scy - sdPx / 2); ctx.lineTo(sDim1, scy + sdPx / 2 + 18);
-      ctx.moveTo(sDim2, scy - sdPx / 2); ctx.lineTo(sDim2, scy + sdPx / 2);
-      [scy - sdPx / 2, scy, scy + sdPx / 2, scy + sdPx / 2 + 7, scy + sdPx / 2 + 18].forEach(ty => {
-        ctx.moveTo(sDim1 - 3, ty); ctx.lineTo(sDim1 + 3, ty);
-      });
-      [scy - sdPx / 2, scy + sdPx / 2].forEach(ty => {
-        ctx.moveTo(sDim2 - 3, ty); ctx.lineTo(sDim2 + 3, ty);
-      });
-      ctx.stroke();
-      ctx.fillText(`${(d / 2).toFixed(2)}`, sDim1 - 3, scy - sdPx / 4 + 3);
-      ctx.fillText(`${(d / 2).toFixed(2)}`, sDim1 - 3, scy + sdPx / 4 + 3);
-      ctx.fillText(`${d.toFixed(2)}`, sDim2 - 3, scy + 3);
-      ctx.fillText('0.05', sDim1 - 3, scy + sdPx / 2 + 6);
-      ctx.fillText('0.10', sDim1 - 3, scy + sdPx / 2 + 16);
+      if (fb) {
+        ctx.moveTo(sDim1, scy - sdPx / 2); ctx.lineTo(sDim1, scy + sdPx / 2 + 7);
+        ctx.moveTo(sDim2, scy - sdPx / 2); ctx.lineTo(sDim2, scy + sdPx / 2);
+        [scy - sdPx / 2, meshYSec, scy + sdPx / 2, scy + sdPx / 2 + 7].forEach(ty => {
+          ctx.moveTo(sDim1 - 3, ty); ctx.lineTo(sDim1 + 3, ty);
+        });
+        [scy - sdPx / 2, scy + sdPx / 2].forEach(ty => {
+          ctx.moveTo(sDim2 - 3, ty); ctx.lineTo(sDim2 + 3, ty);
+        });
+        ctx.stroke();
+        ctx.fillText(`${fb.upperDepthM.toFixed(2)}`, sDim1 - 3, ((scy - sdPx / 2) + meshYSec) / 2 + 3);
+        ctx.fillText(`${fb.pileEmbedM.toFixed(2)}`, sDim1 - 3, (meshYSec + (scy + sdPx / 2)) / 2 + 3);
+        ctx.fillText(`${d.toFixed(2)}`, sDim2 - 3, scy + 3);
+        ctx.fillText('0.05', sDim1 - 3, scy + sdPx / 2 + 7);
+      } else {
+        ctx.moveTo(sDim1, scy - sdPx / 2); ctx.lineTo(sDim1, scy + sdPx / 2 + 18);
+        ctx.moveTo(sDim2, scy - sdPx / 2); ctx.lineTo(sDim2, scy + sdPx / 2);
+        [scy - sdPx / 2, scy, scy + sdPx / 2, scy + sdPx / 2 + 7, scy + sdPx / 2 + 18].forEach(ty => {
+          ctx.moveTo(sDim1 - 3, ty); ctx.lineTo(sDim1 + 3, ty);
+        });
+        [scy - sdPx / 2, scy + sdPx / 2].forEach(ty => {
+          ctx.moveTo(sDim2 - 3, ty); ctx.lineTo(sDim2 + 3, ty);
+        });
+        ctx.stroke();
+        ctx.fillText(`${(d / 2).toFixed(2)}`, sDim1 - 3, scy - sdPx / 4 + 3);
+        ctx.fillText(`${(d / 2).toFixed(2)}`, sDim1 - 3, scy + sdPx / 4 + 3);
+        ctx.fillText(`${d.toFixed(2)}`, sDim2 - 3, scy + 3);
+        ctx.fillText('0.05', sDim1 - 3, scy + sdPx / 2 + 6);
+        ctx.fillText('0.10', sDim1 - 3, scy + sdPx / 2 + 16);
+      }
 
       // Callout ชี้รายละเอียดด้านขวาของรูปตัด
       const sCallX = scx + swPx / 2 + 24;
@@ -10891,31 +11019,41 @@
         ctx.textAlign = 'left';
         ctx.fillText(txt, sCallX + 4, yTo + 3);
       };
-      if (hasVertCage) {
-        drawSecLeader(scx + swPx / 2 - 7, scy - sdPx / 2 + 10, scy - sdPx / 2 - 8, `${vertBarLabel} mm. (เหล็กยืน)`);
+      if (fb) {
+        drawSecLeader(scx + scwPx / 2 - 4, scy - sdPx / 2 - 46, scy - sdPx / 2 - 46, `${pedDet.mainSpec} (เหล็กยืนตอม่อ ${ped.tag})`);
+        drawSecLeader(scx + swPx / 2 - 9, topYSec + 4, scy - sdPx / 2 - 10, `${fb.nUp}-${fb.barDia} mm. (งอขึ้น)`);
+        drawSecLeader(scx + swPx / 2 - 9, meshYSec, scy - 6, `${fb.totalPerDir}-${fb.barDia}# (4ขึ้น/3ลง) วางบนหัวเข็ม`);
+        drawSecLeader(scx + swPx / 2 - 12, botCovYSec - 4, scy + 10, `${fb.nDown}-${fb.barDia} mm. (งอลง) | รัดรอบ ${fb.ringCount}-${fb.ringDia}`);
+        drawSecLeader(scx + swPx / 2 + 6, scy + sdPx / 2 + 3, scy + sdPx / 2 + 26, 'คอนกรีตหยาบ หนา 0.05 ม. (ดินบดอัดแน่น)');
+        drawSecLeader(scx + 12, scy + sdPx / 2 + 42, scy + sdPx / 2 + 46,
+          `เสาเข็ม ${f.pileSize}x${f.pileLen || 21}m. 1 ต้น (ฝัง ${fb.pileEmbedM.toFixed(2)} ม., ≥ ${pileSafeLoad} ตัน)`);
       } else {
-        drawSecLeader(scx + scwPx / 2 - 4, scy - sdPx / 2 - 46, scy - sdPx / 2 - 46, `${pedDet.mainSpec} (เหล็กยืนตอม่อ)`);
-      }
-      if (pCount > 0) {
-        drawSecLeader(scx + 6, scy + sdPx / 2 - 32, scy - sdPx / 2 + 8, 'PC WIRE');
-      }
-      drawSecLeader(scx + swPx / 2 - 9, meshYSec, scy + 2,
-        det.isTwoPileCap
-          ? `ล่าง ${det.f2Beam.mainCount}-${det.f2Beam.mainDia} + ปลอก ${det.f2Beam.stirrupDia}@${det.f2Beam.stirrupSpace.toFixed(2)}`
-          : (det.isThreePileCap
-              ? `ตะแกรง 3 ชั้น 3×(${det.f3Tri.barsPerLayer}-${det.f3Tri.dia}@${det.f3Tri.space.toFixed(2)})`
-              : `${det.countBotX}+${det.countBotY}-${det.botBar} mm. (เหล็กตะแกรง)`));
-      if (hasPerimeterTie) {
-        drawSecLeader(scx + swPx / 2 - 7, scy + sdPx / 2 - 14, scy + 18, `${det.tieBarSpec} (รัดรอบ)`);
-      }
-      drawSecLeader(scx + swPx / 2 + 6, scy + sdPx / 2 + 3, scy + sdPx / 2 + 32, 'คอนกรีตหยาบ หนา 0.05 ม.');
-      drawSecLeader(scx + swPx / 2 + 6, scy + sdPx / 2 + 13, scy + sdPx / 2 + 46, 'ทรายหยาบอัดแน่น หนา 0.10 ม.');
-      if (pCount > 0) {
-        drawSecLeader(scx + 12, scy + sdPx / 2 + 42, scy + sdPx / 2 + 64,
-          `เสาเข็ม คอร. ตัวไอ ${pCount}-${f.pileSize}x${f.pileLen || 21}m. (รับได้ ≥ ${pileSafeLoad} ตัน/ต้น)`);
-      } else {
-        drawSecLeader(scx + 12, scy + sdPx / 2 + 24, scy + sdPx / 2 + 64,
-          `ฐานแผ่วางบนดินแน่น (qa ≥ ${soilQa} ตัน/ม²)`);
+        if (hasVertCage) {
+          drawSecLeader(scx + swPx / 2 - 7, scy - sdPx / 2 + 10, scy - sdPx / 2 - 8, `${vertBarLabel} mm. (เหล็กยืน)`);
+        } else {
+          drawSecLeader(scx + scwPx / 2 - 4, scy - sdPx / 2 - 46, scy - sdPx / 2 - 46, `${pedDet.mainSpec} (เหล็กยืนตอม่อ)`);
+        }
+        if (pCount > 0) {
+          drawSecLeader(scx + 6, scy + sdPx / 2 - 32, scy - sdPx / 2 + 8, 'PC WIRE');
+        }
+        drawSecLeader(scx + swPx / 2 - 9, meshYSec, scy + 2,
+          det.isTwoPileCap
+            ? `ล่าง ${det.f2Beam.mainCount}-${det.f2Beam.mainDia} + ปลอก ${det.f2Beam.stirrupDia}@${det.f2Beam.stirrupSpace.toFixed(2)}`
+            : (det.isThreePileCap
+                ? `ตะแกรง 3 ชั้น 3×(${det.f3Tri.barsPerLayer}-${det.f3Tri.dia}@${det.f3Tri.space.toFixed(2)})`
+                : `${det.countBotX}+${det.countBotY}-${det.botBar} mm. (เหล็กตะแกรง)`));
+        if (hasPerimeterTie) {
+          drawSecLeader(scx + swPx / 2 - 7, scy + sdPx / 2 - 14, scy + 18, `${det.tieBarSpec} (รัดรอบ)`);
+        }
+        drawSecLeader(scx + swPx / 2 + 6, scy + sdPx / 2 + 3, scy + sdPx / 2 + 32, 'คอนกรีตหยาบ หนา 0.05 ม.');
+        drawSecLeader(scx + swPx / 2 + 6, scy + sdPx / 2 + 13, scy + sdPx / 2 + 46, 'ทรายหยาบอัดแน่น หนา 0.10 ม.');
+        if (pCount > 0) {
+          drawSecLeader(scx + 12, scy + sdPx / 2 + 42, scy + sdPx / 2 + 64,
+            `เสาเข็ม ${pCount}-${f.pileSize}x${f.pileLen || 21}m. (รับได้ ≥ ${pileSafeLoad} ตัน/ต้น)`);
+        } else {
+          drawSecLeader(scx + 12, scy + sdPx / 2 + 24, scy + sdPx / 2 + 64,
+            `ฐานแผ่วางบนดินแน่น (qa ≥ ${soilQa} ตัน/ม²)`);
+        }
       }
 
       ctx.fillStyle = '#0f172a';
@@ -10956,11 +11094,32 @@
 
       const isoTopX = rightX + 185, isoTopY = topY + 86;
       const barGreen = isBW ? '#1e293b' : '#15803d';
+      const barBlue = isBW ? '#475569' : '#0284c7';
       const barRed = isBW ? '#0f172a' : '#dc2626';
       const pc = Math.max(0.09, cw * 0.42);
 
-      // ชิ้นส่วนที่ 1: เหล็กตะแกรงล่าง 5+5-DB12 (สีเขียว งอฉากขึ้น)
+      // ชิ้นส่วนที่ 1: เหล็กตะแกรง (ถ้า F1 กรงตะกร้อ วาดสลับ 4 งอขึ้น + 3 งอลง)
       const drawMeshIso = (ox, oy, zBase, hookDirSign) => {
+        if (fb) {
+          const nBars = Math.min(7, fb.totalPerDir || 7);
+          const hkUp = Math.min(0.22, hd * 0.85);
+          const hkDn = Math.min(0.16, hd * 0.65);
+          for (let k = 0; k < nBars; k++) {
+            const t = -1 + (2 * k) / Math.max(1, nBars - 1);
+            const isUp = (k % 2 === 0);
+            const dz = isUp ? hkUp : -hkDn;
+            const col = isUp ? barGreen : barBlue;
+            const yPos = t * hl;
+            drawIsoSeg(ox, oy, scIso, [-hw, yPos, zBase + dz], [-hw, yPos, zBase], col, 1.9);
+            drawIsoSeg(ox, oy, scIso, [-hw, yPos, zBase], [hw, yPos, zBase], col, 1.9);
+            drawIsoSeg(ox, oy, scIso, [hw, yPos, zBase], [hw, yPos, zBase + dz], col, 1.9);
+            const xPos = t * hw;
+            drawIsoSeg(ox, oy, scIso, [xPos, -hl, zBase + dz], [xPos, -hl, zBase], col, 1.9);
+            drawIsoSeg(ox, oy, scIso, [xPos, -hl, zBase], [xPos, hl, zBase], col, 1.9);
+            drawIsoSeg(ox, oy, scIso, [xPos, hl, zBase], [xPos, hl, zBase + dz], col, 1.9);
+          }
+          return;
+        }
         const nBars = 5;
         for (let k = 0; k < nBars; k++) {
           const t = -1 + (2 * k) / (nBars - 1);
@@ -10976,9 +11135,9 @@
         }
       };
 
-      // ชิ้นส่วนที่ 2: กรงเหล็กข้างฐาน = เหล็กยืน 8 เส้น (สีเขียว งอฉากบน-ล่าง) + เหล็กรัดรอบ 2-RB9@0.10 (สีแดง)
+      // ชิ้นส่วนที่ 2: กรงเหล็กข้างฐาน (F1 กรงตะกร้อ = เหล็กรัดรอบ 5-DB12; ฐานอื่น = 8-DB12 + รัดรอบ)
       const drawFootingCageIso = (ox, oy, zBot, zTop) => {
-        if (hasVertCage) {
+        if (!fb && hasVertCage) {
           const hkIn = 0.09;
           const vPts = [
             [-hw, -hl,  1,  1], [0, -hl, 0,  1], [hw, -hl, -1,  1],
@@ -10987,30 +11146,30 @@
           ];
           vPts.forEach(([vx, vy, sx, sy]) => {
             drawIsoSeg(ox, oy, scIso, [vx, vy, zBot], [vx, vy, zTop], barGreen, 2.1);
-            // งอฉากเข้าด้านในบนและล่าง
             const dx = sx !== 0 ? sx * hkIn : 0;
             const dy = sx === 0 ? sy * hkIn : 0;
             drawIsoSeg(ox, oy, scIso, [vx, vy, zTop], [vx + dx, vy + dy, zTop], barGreen, 2.0);
             drawIsoSeg(ox, oy, scIso, [vx, vy, zBot], [vx + dx, vy + dy, zBot], barGreen, 2.0);
           });
         }
-        if (hasPerimeterTie) {
-          const nRings = Math.min(4, Math.max(2, det.tieRingsCount || 3));
+        if (fb || hasPerimeterTie) {
+          const nRings = fb ? Math.max(3, fb.ringCount || 5) : Math.min(4, Math.max(2, det.tieRingsCount || 3));
           for (let r = 0; r < nRings; r++) {
-            const zz = zBot + 0.04 + (r / Math.max(1, nRings - 1)) * (zTop - zBot - 0.08);
-            drawIsoSeg(ox, oy, scIso, [-hw, -hl, zz], [hw, -hl, zz], barRed, 2.2);
-            drawIsoSeg(ox, oy, scIso, [hw, -hl, zz], [hw, hl, zz], barRed, 2.2);
-            drawIsoSeg(ox, oy, scIso, [hw, hl, zz], [-hw, hl, zz], barRed, 2.2);
-            drawIsoSeg(ox, oy, scIso, [-hw, hl, zz], [-hw, -hl, zz], barRed, 2.2);
+            const zz = zBot + 0.03 + (r / Math.max(1, nRings - 1)) * (zTop - zBot - 0.06);
+            drawIsoSeg(ox, oy, scIso, [-hw, -hl, zz], [hw, -hl, zz], barRed, 2.1);
+            drawIsoSeg(ox, oy, scIso, [hw, -hl, zz], [hw, hl, zz], barRed, 2.1);
+            drawIsoSeg(ox, oy, scIso, [hw, hl, zz], [-hw, hl, zz], barRed, 2.1);
+            drawIsoSeg(ox, oy, scIso, [-hw, hl, zz], [-hw, -hl, zz], barRed, 2.1);
           }
         }
       };
 
-      // ชุดเหล็กตอม่อ 4-DB12 (สีเขียว งอฉากที่ก้นฐาน) + ปลอกตอม่อ 1-RB6@0.15 (สีแดง)
+      // ชุดเหล็กตอม่อ 4-DB12 + ปลอกตอม่อ (สำหรับ F1 พับงอฉากเข้าด้านใน)
       const drawPedestalCageIso = (ox, oy, zFootBot, zTopEnd) => {
-        const lFoot = 0.12;
-        [[-pc, -pc, -1, -1], [pc, -pc, 1, -1], [pc, pc, 1, 1], [-pc, pc, -1, 1]].forEach(([cxp, cyp, sx, sy]) => {
-          drawIsoSeg(ox, oy, scIso, [cxp + sx * lFoot, cyp, zFootBot], [cxp, cyp, zFootBot], barGreen, 2.1);
+        const lFoot = fb ? 0.08 : 0.12;
+        const hookSign = fb ? -1 : 1;
+        [[-pc, -pc, -1, -1], [pc, -pc, 1, -1], [pc, pc, 1, 1], [-pc, pc, -1, 1]].forEach(([cxp, cyp, sx]) => {
+          drawIsoSeg(ox, oy, scIso, [cxp + hookSign * sx * lFoot, cyp, zFootBot], [cxp, cyp, zFootBot], barGreen, 2.1);
           drawIsoSeg(ox, oy, scIso, [cxp, cyp, zFootBot], [cxp, cyp, zTopEnd], barGreen, 2.1);
         });
         for (let zt = zFootBot + 0.18; zt <= zTopEnd - 0.08; zt += 0.20) {
@@ -11021,7 +11180,7 @@
         }
       };
 
-      // วาดชิ้นที่ 1 (ตะแกรงล่าง)
+      // วาดชิ้นที่ 1 (ตะแกรง)
       drawMeshIso(isoTopX, isoTopY, -0.05, 1);
 
       // เครื่องหมาย +
@@ -11030,9 +11189,9 @@
       ctx.textAlign = 'center';
       ctx.fillText('+', isoTopX, isoTopY + 56);
 
-      // วาดชิ้นที่ 2 (กรงเหล็กยืน 8-DB12 + รัดรอบ 2-RB9@0.10 หรือชุดเหล็กตอม่อสำหรับฐานแผ่)
+      // วาดชิ้นที่ 2 (เหล็กรัดรอบ 5-DB12 / กรงเหล็กยืน 8-DB12 / ชุดเหล็กตอม่อ)
       const isoMidY = isoTopY + 130;
-      if (hasVertCage || hasPerimeterTie) {
+      if (fb || hasVertCage || hasPerimeterTie) {
         drawFootingCageIso(isoTopX, isoMidY, -hd * 0.85, hd * 0.85);
       } else {
         drawPedestalCageIso(isoTopX, isoMidY + 14, -0.22, 0.52);
@@ -11043,15 +11202,15 @@
       ctx.font = 'bold 26px sans-serif';
       ctx.fillText('↓', isoTopX, isoMidY + 60);
 
-      // ส่วนล่างขวา: 3D ประกอบครบชุดในก้อนคอนกรีตฐานรากโปร่งแสง + ตอม่อ + เสาเข็มตัวไอ
+      // ส่วนล่างขวา: 3D ประกอบครบชุดในก้อนคอนกรีตฐานรากโปร่งแสง + ตอม่อ + เสาเข็ม
       const isoBotX = rightX + 185, isoBotY = isoMidY + 195;
 
-      // วาดเสาเข็มตัวไอ 3D ด้านล่าง (ถ้ามี) + PC WIRE
       if (pCount > 0) {
         const pIsoOffs = pCount === 1 ? [[0, 0]] : [[-hw * 0.45, 0], [hw * 0.45, 0]];
         pIsoOffs.forEach(([pxo, pyo]) => {
           const pwI = 0.11;
-          const zP0 = -hd - 0.85, zP1 = -hd + 0.12;
+          const zP0 = -hd - 0.85;
+          const zP1 = fb ? (-hd + Math.min(hd * 1.1, fb.pileEmbedM * 0.95)) : (-hd + 0.12);
           const ptsP = [
             [pxo - pwI, pyo - pwI, zP0], [pxo + pwI, pyo - pwI, zP0],
             [pxo + pwI, pyo + pwI, zP0], [pxo - pwI, pyo + pwI, zP0],
@@ -11070,22 +11229,24 @@
           ctx.lineTo(ptsP[6].x, ptsP[6].y); ctx.lineTo(ptsP[5].x, ptsP[5].y);
           ctx.closePath(); ctx.fill(); ctx.stroke();
 
-          // ร่องตัวไอ + ลวด PC WIRE โผล่หัวเข็ม
           drawIsoSeg(isoBotX, isoBotY, scIso, [pxo, pyo - pwI, zP0], [pxo, pyo - pwI, zP1], '#64748b', 0.9);
           drawIsoSeg(isoBotX, isoBotY, scIso, [pxo + pwI, pyo, zP0], [pxo + pwI, pyo, zP1], '#64748b', 0.9);
-          [[-0.05, -0.05], [0.05, -0.05], [0.05, 0.05], [-0.05, 0.05]].forEach(([wx, wy]) => {
-            drawIsoSeg(isoBotX, isoBotY, scIso, [pxo + wx, pyo + wy, zP1], [pxo + wx, pyo + wy, zP1 + 0.14], '#0f172a', 1.4);
-          });
+          if (!fb) {
+            [[-0.05, -0.05], [0.05, -0.05], [0.05, 0.05], [-0.05, 0.05]].forEach(([wx, wy]) => {
+              drawIsoSeg(isoBotX, isoBotY, scIso, [pxo + wx, pyo + wy, zP1], [pxo + wx, pyo + wy, zP1 + 0.14], '#0f172a', 1.4);
+            });
+          }
         });
       }
 
       // ประกอบตะแกรงเหล็ก + กรงเหล็กรอบฐาน + เหล็กตอม่อ
-      drawMeshIso(isoBotX, isoBotY, -hd * 0.62, 1);
-      if (det.topBarSpec && det.topBarSpec.includes('@')) drawMeshIso(isoBotX, isoBotY, hd * 0.65, -1);
+      const zMesh3D = fb ? (-hd + Math.min(hd * 1.1, fb.pileEmbedM * 0.95)) : (-hd * 0.62);
+      drawMeshIso(isoBotX, isoBotY, zMesh3D, 1);
+      if (!fb && det.topBarSpec && det.topBarSpec.includes('@')) drawMeshIso(isoBotX, isoBotY, hd * 0.65, -1);
       drawFootingCageIso(isoBotX, isoBotY, -hd * 0.85, hd * 0.85);
-      drawPedestalCageIso(isoBotX, isoBotY, -hd * 0.60, hd + 1.15);
+      drawPedestalCageIso(isoBotX, isoBotY, zMesh3D + 0.03, hd + 1.15);
 
-      // วาดกล่องคอนกรีตฐานรากแบบโปร่งแสง + ชั้นคอนกรีตหยาบ + ทรายหยาบอัดแน่น
+      // วาดกล่องคอนกรีตฐานรากแบบโปร่งแสง + ชั้นคอนกรีตหยาบ (+ ทรายหยาบอัดแน่นสำหรับฐานทั่วไป)
       const bW = hw + 0.06, bL = hl + 0.06, bD = hd + 0.06;
       const drawTranslucentBox = (z0, z1, fillStr, strokeStr) => {
         const boxPts = [
@@ -11104,9 +11265,9 @@
           ctx.stroke();
         });
       };
-      drawTranslucentBox(-bD - 0.14, -bD - 0.05, 'rgba(148, 163, 184, 0.28)', 'rgba(71, 85, 105, 0.65)'); // ทรายหยาบอัดแน่น
-      drawTranslucentBox(-bD - 0.05, -bD,        'rgba(203, 213, 225, 0.28)', 'rgba(71, 85, 105, 0.65)'); // คอนกรีตหยาบ
-      drawTranslucentBox(-bD,         bD,        'rgba(148, 163, 184, 0.14)', 'rgba(51, 65, 85, 0.65)');  // คอนกรีตฐานราก
+      if (!fb) drawTranslucentBox(-bD - 0.14, -bD - 0.05, 'rgba(148, 163, 184, 0.28)', 'rgba(71, 85, 105, 0.65)');
+      drawTranslucentBox(-bD - 0.05, -bD, 'rgba(203, 213, 225, 0.28)', 'rgba(71, 85, 105, 0.65)');
+      drawTranslucentBox(-bD, bD, 'rgba(148, 163, 184, 0.14)', 'rgba(51, 65, 85, 0.65)');
 
       // Callout ชี้ประกอบ 3D ด้านขวาสุด
       const rCallX = rightX + 318;
@@ -11128,24 +11289,29 @@
         }
       };
 
-      drawIsoCall(isoTopY - 12, `${det.countBotX}+${det.countBotY}-${det.botBar} mm. (เหล็กตะแกรง)`);
-      if (hasVertCage) {
+      drawIsoCall(isoTopY - 12, fb ? `${fb.totalPerDir}-${fb.barDia}# (${fb.nUp}ขึ้น/${fb.nDown}ลง) กรงตะกร้อ` : `${det.countBotX}+${det.countBotY}-${det.botBar} mm. (เหล็กตะแกรง)`);
+      if (fb) {
+        drawIsoCall(isoMidY - 4, `รัดรอบ ${fb.ringCount}-${fb.ringDia} mm. (ปลอกปิด 135°)`);
+      } else if (hasVertCage) {
         drawIsoCall(isoMidY - 14, `${vertBarLabel} mm. (เหล็กยืน)`);
         drawIsoCall(isoMidY + 12, `${det.tieBarSpec} (รัดรอบ)`);
       } else {
         drawIsoCall(isoMidY - 4, `${pedDet.mainSpec} + ${pedDet.tieSpec} (ชุดเหล็กตอม่อ)`);
       }
-      drawIsoCall(isoBotY - 116, `${pedDet.mainSpec} mm. (เหล็กยืนตอม่อ)`);
+      drawIsoCall(isoBotY - 116, `${pedDet.mainSpec} mm. (เหล็กยืนตอม่อ ${ped.tag})`);
       drawIsoCall(isoBotY - 88, `1-${pedDet.tieSpec} m. (เหล็กปลอก)`);
-      if (pCount > 0) drawIsoCall(isoBotY - 62, 'PC WIRE');
+      if (pCount > 0 && !fb) drawIsoCall(isoBotY - 62, 'PC WIRE');
       drawIsoCall(isoBotY - 40, `คอนกรีตฐานราก ${w.toFixed(2)}x${l.toFixed(2)}x${d.toFixed(2)} m.`, `นน.เหล็ก ≈ ${det.totalWeightKg.toFixed(1)} กก./ฐาน`);
-      drawIsoCall(isoBotY - 16, `${det.countBotX}+${det.countBotY}-${det.botBar} mm. (เหล็กตะแกรง)`);
-      if (hasVertCage) drawIsoCall(isoBotY + 2, `${vertBarLabel} mm. (เหล็กยืน)`);
-      if (hasPerimeterTie) drawIsoCall(isoBotY + 20, `${det.tieBarSpec} (รัดรอบ)`);
+      drawIsoCall(isoBotY - 16, fb ? `ตะกร้อ ${fb.totalPerDir}-${fb.barDia}# (${fb.nUp}ขึ้น/${fb.nDown}ลง)` : `${det.countBotX}+${det.countBotY}-${det.botBar} mm. (เหล็กตะแกรง)`);
+      if (fb) drawIsoCall(isoBotY + 4, `รัดรอบ ${fb.ringCount}-${fb.ringDia} | ฝังเข็ม ${fb.pileEmbedM.toFixed(2)} ม.`);
+      else {
+        if (hasVertCage) drawIsoCall(isoBotY + 2, `${vertBarLabel} mm. (เหล็กยืน)`);
+        if (hasPerimeterTie) drawIsoCall(isoBotY + 20, `${det.tieBarSpec} (รัดรอบ)`);
+      }
       drawIsoCall(isoBotY + 38, 'คอนกรีตหยาบ (หนา 0.05 ม.)');
-      drawIsoCall(isoBotY + 54, 'ทรายหยาบอัดแน่น (หนา 0.10 ม.)');
+      if (!fb) drawIsoCall(isoBotY + 54, 'ทรายหยาบอัดแน่น (หนา 0.10 ม.)');
       drawIsoCall(isoBotY + 84,
-        pCount > 0 ? `เสาเข็ม คอร. ตัวไอ ${pCount}-${f.pileSize}x${f.pileLen || 21}m.` : `ฐานแผ่ (qa ≥ ${soilQa} ตัน/ม²)`,
+        pCount > 0 ? `เสาเข็ม ${pCount}-${f.pileSize}x${f.pileLen || 21}m.` : `ฐานแผ่ (qa ≥ ${soilQa} ตัน/ม²)`,
         pCount > 0 ? `รับน้ำหนักบรรทุกปลอดภัยได้ ไม่น้อยกว่า ${pileSafeLoad.toFixed(1)} ตัน/ต้น` : `ตำแหน่งกริด: ${entry.positions.join(', ')}`
       );
 
@@ -17366,6 +17532,10 @@
       f.pileCount = parseInt(piles, 10) || 0;
       f.pileSize = pileSize || '';
       if (f.pileCount > 0 && !f.pileLen) f.pileLen = 21;
+      f.pileEmbed = f.pileCount === 1 ? (f.d >= 0.55 ? 0.25 : 0.15) : (f.pileCount >= 2 ? 0.10 : 0);
+      if (f.pileCount === 1) {
+        f.botBar = 'DB12'; f.topBar = 'none'; f.tieBar = '5-DB12';
+      }
       saveState(); updateAll(); renderFootingCtxBar();
     }
 
@@ -17530,13 +17700,14 @@
       // 1) FOOTING – PEDESTAL (FTG-PED)
       // =====================================================================
       if (type === 'FTG-PED') {
-        const f = input.footing || { tag: 'F1', w: 1.20, l: 1.20, d: 0.50, pileCount: 2, pileSize: 'I-0.22', botBar: 'DB12', botSpace: 0.15, topBar: 'none', tieBar: '2-RB9' };
-        const ped = input.pedestal || input.colBelow || { floor: 0, tag: 'PC1', size: '0.25x0.25', h: 1.20, mainBar: '4-DB16', tieBar: 'RB6@0.15' };
+        const f = input.footing || { tag: 'F1', w: 0.50, l: 0.50, d: 0.60, pileCount: 1, pileSize: 'S-0.22', pileEmbed: 0.25, botBar: 'DB12', botSpace: 0.10, topBar: 'none', tieBar: '5-DB12' };
+        const ped = input.pedestal || input.colBelow || { floor: 0, tag: 'PC1', size: '0.20x0.20', h: 1.20, mainBar: '4-DB12', tieBar: 'RB6@0.15' };
         const fDims = getFootingDims(f);
         const pDims = getColDims(ped);
         const fDet = computeFootingRebarDetail(f);
         const pDet = computeColumnRebarDetail(ped);
         const pCount = f.pileCount || 0;
+        const fb = fDet.f1Basket || null;
 
         const ftgWcm = Math.round(fDims.w * 100);
         const ftgLcm = Math.round(fDims.l * 100);
@@ -17544,9 +17715,9 @@
         const pedWcm = Math.round(pDims.w * 100);
         const pedLcm = Math.round(pDims.l * 100);
         const pedHcm = Math.round(pDims.h * 100);
-        const pileEmbedCm = pCount > 0 ? 10 : 0;
+        const pileEmbedCm = fb ? Math.round(fb.pileEmbedM * 100) : (pCount > 0 ? (fDet.pileEmbedCm || 10) : 0);
         const covSideCm = 7.5;
-        const covBotCm = pCount > 0 ? 17.5 : 7.5;
+        const covBotCm = fb ? pileEmbedCm : (pCount > 0 ? (pileEmbedCm + 7.5) : 7.5);
         const botBarDiaMm = BAR_DIA_MM[fDet.botBar || f.botBar || 'DB12'] || 12;
         const pedDiaMm = pDet.mDiaMm || 16;
         const tieInfo = _jdParseTieToken(ped.tieBar || 'RB6@0.15', 'RB6', 15);
@@ -17559,26 +17730,36 @@
           (0.075 * fyKsc / Math.sqrt(Math.max(100, fcKsc))) * pedDbCm,
           0.0044 * fyKsc * pedDbCm
         );
-        // Accurate 12*db hook calculation & physical side-cover clearance check (v10.70)
+        // Accurate 12*db hook calculation & physical side-cover clearance check
         const hook12dbCm = Number(((12 * pedDiaMm) / 10).toFixed(1));
         const pedHook90Cm = Math.max(15, Math.ceil(hook12dbCm));
         const colBarOffsetCm = Math.max(2, pedWcm / 2 - 3.0 - (tieInfo.mm / 10) - (pedDbCm / 2));
         const availOutwardHookCm = Number(Math.max(0, (ftgWcm / 2 - covSideCm) - colBarOffsetCm).toFixed(1));
         const bendHookInward = pedHook90Cm > availOutwardHookCm;
 
-        const availEmbedCm = Math.max(0, ftgDcm - covBotCm - (2 * botBarDiaMm) / 10);
+        // Available depth from top of footing down to top of bottom mat (for F1_CAGE: d - pileEmbed - 2*db_mat)
+        const availEmbedCm = Number(Math.max(0, ftgDcm - covBotCm - (2 * botBarDiaMm) / 10).toFixed(1));
         const holdTieCount = Math.max(2, Math.floor(Math.max(15, availEmbedCm - 5) / 15) + 1);
 
-        // Single-pile cap cage metadata (matches computeFootingRebarDetail)
-        const hasVertCage = (fDet.vertCageCount || 0) > 0;
+        // Cage metadata
+        const hasVertCage = !fb && (fDet.vertCageCount || 0) > 0;
         const vertCageSpec = hasVertCage ? `${fDet.vertCageCount}-${fDet.vertCageDia || 'DB12'}` : '';
-        const hasTopMesh = !!(f.topBar && f.topBar !== 'none' && String(f.topBar).includes('@'));
-        const hasPerimTies = !!(f.tieBar && f.tieBar !== 'none' && String(f.tieBar).includes('-'));
-        const perimTieSpec = hasPerimTies ? f.tieBar : '';
-        const perimTieCount = hasPerimTies ? Math.max(2, fDet.tieRingsCount || 2) : 0;
+        const hasTopMesh = !fb && !!(f.topBar && f.topBar !== 'none' && String(f.topBar).includes('@'));
+        const hasPerimTies = fb ? (fb.ringCount > 0) : !!(f.tieBar && f.tieBar !== 'none' && String(f.tieBar).includes('-'));
+        const perimTieSpec = fb ? (fb.ringCount > 0 ? `${fb.ringCount}-${fb.ringDia}` : 'none') : (hasPerimTies ? f.tieBar : '');
+        const perimTieCount = fb ? fb.ringCount : (hasPerimTies ? Math.max(2, fDet.tieRingsCount || 2) : 0);
 
         // Rule 1a: Pile embedment & Covering
-        if (pCount > 0) {
+        if (fb) {
+          addChk(
+            'มาตรฐานฐานเข็มเดี่ยว F1 (กรงตะกร้อ)',
+            'ระยะฝังหัวเข็มในกรงตะกร้อ & ระยะหุ้มคอนกรีต',
+            'ฝังหัวเข็ม 25 ซม. (0.25 ม.) | หุ้มข้าง/บน/ล่าง 7.5 ซม.',
+            `ฝัง ${pileEmbedCm} ซม. | เหนือหัวเข็ม ${Math.round(fb.upperDepthM * 100)} ซม. (รวม ${ftgDcm} ซม.) | หุ้ม ${covSideCm} ซม.`,
+            ftgDcm >= 50 ? 'OK' : 'WARN',
+            ftgDcm < 50 ? 'ฐานเข็มเดี่ยวกรงตะกร้อควรหนา ≥ 50–60 ซม. เพื่อให้มีระยะฝังหัวเข็มและระยะฝังแรงอัดตอม่อเพียงพอ' : ''
+          );
+        } else if (pCount > 0) {
           addChk(
             'ACI 318 / วสท. ฐานเข็ม',
             'ระยะฝังหัวเสาเข็ม & ระยะหุ้มเหล็ก',
@@ -17610,7 +17791,7 @@
           `ldc ≥ ${ldcPedCm.toFixed(1)} ซม. (0.075·db·fy/√f'c) | งอฉาก ${pedHook90Cm} ซม. (≥12db = ${hook12dbCm} ซม.)`,
           `ฝังสุทธิ ${availEmbedCm.toFixed(1)} ซม. | ${hookDirNote}`,
           ldcStatus,
-          availEmbedCm < ldcPedCm ? `ระยะฝังสุทธิ ${availEmbedCm.toFixed(1)} ซม. < ldc (${ldcPedCm.toFixed(1)} ซม.) — แนะนำเพิ่มความหนาฐานเป็น ≥ 40–45 ซม. (หรือ ≥ ${reqFtgThickCm} ซม.) หรือเปลี่ยนเหล็กหนวดกุ้งเป็น DB12 (เพิ่มจำนวนเส้น)` : ''
+          availEmbedCm < ldcPedCm ? `ระยะฝังสุทธิ ${availEmbedCm.toFixed(1)} ซม. < ldc (${ldcPedCm.toFixed(1)} ซม.) — แนะนำเพิ่มความหนาฐานเป็น ≥ ${reqFtgThickCm} ซม. หรือเปลี่ยนเหล็กหนวดกุ้งเป็น DB12 (เพิ่มจำนวนเส้น)` : ''
         );
 
         // Rule 1c: Minimum 2 holding ties inside footing
@@ -17623,16 +17804,19 @@
           holdTieCount < 2 ? 'ต้องเสริมเหล็กปลอกยึดเหล็กแกนตอม่อในฐานรากอย่างน้อย 2 ปลอกเพื่อกันเหล็กเอียงขณะเทคอนกรีต' : ''
         );
 
-        // Rule 1d: Single-pile concentric cap bursting/cage check vs Spread/Multi-pile flexural ld check
-        if (pCount === 1) {
-          const cageOk = hasPerimTies || perimTieCount >= 2;
+        // Rule 1d: Single-pile basket-cage check vs Spread/Multi-pile flexural ld check
+        if (fb) {
+          const clearBarGapCm = Number((fb.clearSpacingCm - (botBarDiaMm / 10)).toFixed(1));
+          const vibNote = clearBarGapCm < 5.0
+            ? `ระยะช่องว่างสุทธิระหว่างเหล็กตะแกรง ≈ ${clearBarGapCm} ซม. (< 5 ซม.) ควรใช้เครื่องจี้เขย่าคอนกรีตให้แน่นทั่วถึงรอบหัวเข็ม`
+            : '';
           addChk(
-            'วสท. / ACI 318 ฐานเข็มเดี่ยว (1 ต้น)',
-            `กรงเหล็กกันระเบิดหัวเข็ม & ตะแกรง U-bar (${fDet.botBar})`,
-            `ตะแกรงล่างงอฉาก 90° + เหล็กรัดรอบข้างฐาน${hasVertCage ? ' + เหล็กยืนกรง' : ''}`,
-            `${fDet.shortSpec} (ถ่ายแรงอัดตรงลงหัวเข็ม — ไม่มีแขนโมเมนต์ยื่นแบบฐานแผ่)`,
-            cageOk ? 'OK' : 'WARN',
-            !cageOk ? 'ฐานเข็มเดี่ยวควรใส่เหล็กรัดรอบข้างฐาน (เช่น 2-RB9@0.10) เพื่อกันคอนกรีตหัวเข็มแตกระเบิด (Bursting)' : ''
+            'วสท. / มาตรฐานกรงตะกร้อ F1',
+            `กรงเหล็กตะกร้อ & เหล็กรัดรอบหัวเข็ม (${fb.barDia})`,
+            `${fb.totalPerDir}-${fb.barDia}# (${fb.nUp} งอขึ้น / ${fb.nDown} งอลง) + รัดรอบ ≥ 3 วง`,
+            `${fb.totalPerDir}-${fb.barDia}# (${fb.nUp} ขึ้น/${fb.nDown} ลง) + รัดรอบ ${fb.ringCount}-${fb.ringDia} | c/c ≈ ${fb.clearSpacingCm} ซม. (${fDet.totalWeightKg.toFixed(2)} กก.)`,
+            fb.ringCount >= 2 ? 'OK' : 'WARN',
+            fb.ringCount < 2 ? 'ฐานเข็มเดี่ยวกรงตะกร้อต้องใส่เหล็กรัดรอบ (เช่น 5-DB12) เพื่อกันคอนกรีตหัวเข็มแตกระเบิด (Bursting)' : vibNote
           );
         } else {
           addChk(
@@ -17649,16 +17833,17 @@
         return {
           type,
           title: `ฐานราก ${f.tag || 'F1'} – เสาตอม่อ ${pedTagFinal}`,
-          subtitle: `${pCount > 0 ? `ฐานเข็ม ${pCount} ต้น (${f.pileSize || 'I-0.22'})` : 'ฐานแผ่'} ${fDims.w.toFixed(2)}×${fDims.l.toFixed(2)}×${fDims.d.toFixed(2)} ม. | ตอม่อ ${pedTagFinal} (${ped.size})`,
+          subtitle: `${pCount > 0 ? `ฐานเข็ม ${pCount} ต้น (${f.pileSize || 'S-0.22'})` : 'ฐานแผ่'} ${fDims.w.toFixed(2)}×${fDims.l.toFixed(2)}×${fDims.d.toFixed(2)} ม. | ตอม่อ ${pedTagFinal} (${ped.size})`,
           fcKsc, fyKsc, spliceClass: spliceCls, swayMode,
           dims: {
             ftgWcm, ftgLcm, ftgDcm, pedWcm, pedLcm, pedHcm,
             pileCount: pCount, pileSize: f.pileSize || '', pileEmbedCm,
             covSideCm, covBotCm, availEmbedCm, holdTieCount,
+            f1Basket: fb,
             hasTopMesh, hasVertCage, vertCageSpec,
             hasPerimTies, perimTieSpec, perimTieCount,
             availOutwardHookCm, bendHookInward,
-            botBarSpec: `${fDet.botBar || 'DB12'}@${Math.round((fDet.botSpace || 0.15) * 100)}`,
+            botBarSpec: fb ? `${fb.totalPerDir}-${fb.barDia}# (${fb.nUp}ขึ้น/${fb.nDown}ลง)` : `${fDet.botBar || 'DB12'}@${Math.round((fDet.botSpace || 0.15) * 100)}`,
             topBarSpec: f.topBar && f.topBar !== 'none' ? f.topBar : 'none',
             pedMainSpec: ped.mainBar || '4-DB16',
             pedTieSpec: ped.tieBar || 'RB6@0.15',
@@ -18140,7 +18325,7 @@
           ? { ...anyPedestal, i: f.i, j: f.j }
           : { floor: 0, tag: 'PC1', size: '0.25x0.25', h: DEFAULT_COL_H[0] || 1.2, mainBar: '4-DB16', tieBar: 'RB6@0.15' });
         const loc = `${getGridLabelY(f.j)}-${getGridLabelX(f.i)}`;
-        const sig = `FTG-PED|${f.tag}|${f.w}|${f.l}|${f.d}|${f.pileCount||0}|${f.botBar}|${f.botSpace||0.15}|${f.topBar||'none'}|${f.tieBar||'none'}|${ped.tag||'PC1'}|${ped.size}|${ped.mainBar}|${ped.tieBar}`;
+        const sig = `FTG-PED|${f.tag}|${f.w}|${f.l}|${f.d}|${f.pileCount||0}|${f.pileEmbed||''}|${f.botBar}|${f.botSpace||0.15}|${f.topBar||'none'}|${f.tieBar||'none'}|${ped.tag||'PC1'}|${ped.size}|${ped.mainBar}|${ped.tieBar}`;
         addInstance(sig, 'FTG-PED', _jdGroupLabelOf('FTG-PED'), loc, { type: 'FTG-PED', footing: f, pedestal: ped });
       });
 
@@ -18444,12 +18629,204 @@
     function renderFootingPedestalSVG(spec, styleMode = 'color') {
       const pal = _jdPalette(styleMode);
       const isFtgPed = spec.type === 'FTG-PED';
-      const W = isFtgPed ? 880 : 760;
-      const H = isFtgPed ? 590 : 560;
+      const isF1Basket = isFtgPed && !!(spec.dims && spec.dims.f1Basket);
+      const W = isF1Basket ? 900 : (isFtgPed ? 880 : 760);
+      const H = isF1Basket ? 610 : (isFtgPed ? 590 : 560);
       const frame = _jdSvgWrapHeader(W, H, pal, spec.title, `${spec.subtitle} | f'c=${spec.fcKsc} ksc, fy=${spec.fyKsc} ksc`, spec.status);
       const body = [];
 
-      if (isFtgPed) {
+      if (isF1Basket) {
+        // ===================================================================
+        // TRUE THAI STANDARD F1 BASKET-CAGE ("กรงตะกร้อ": 4 UP / 3 DOWN + 5-DB12 HOOPS)
+        // ===================================================================
+        const d = spec.dims;
+        const r = spec.rebar;
+        const fb = d.f1Basket;
+        const cx = W * 0.455;
+        const ftgWpx = Math.min(280, Math.max(210, d.ftgWcm * 4.2));
+        const ftgHpx = Math.min(210, Math.max(150, d.ftgDcm * 3.1));
+        const pedWpx = Math.max(72, Math.min(115, ftgWpx * (d.pedWcm / Math.max(d.ftgWcm, 45))));
+        const pedHpx = 116;
+
+        const ftgX = cx - ftgWpx / 2;
+        const ftgY = 204;
+        const bedY = ftgY + ftgHpx;
+        const pedX = cx - pedWpx / 2;
+        const pedY = ftgY - pedHpx;
+        const covSidePx = Math.min(30, Math.max(20, Math.round(ftgWpx * (d.covSideCm / Math.max(d.ftgWcm, 40)))));
+        const covTopPx = Math.max(18, Math.round(ftgHpx * (d.covSideCm / Math.max(d.ftgDcm, 45))));
+        const pileEmbedPx = Math.max(38, Math.min(ftgHpx - 62, Math.round(ftgHpx * (fb.pileEmbedM / Math.max(0.30, d.ftgDcm / 100)))));
+        const meshY = bedY - pileEmbedPx; // 7-DB12# mat rests directly on top of embedded pile head!
+        const cageLeftX = ftgX + covSidePx;
+        const cageRightX = ftgX + ftgWpx - covSidePx;
+        const cageTopY = ftgY + covTopPx;
+        const cageBotY = bedY - covTopPx;
+
+        // 1) Compacted Soil ("ดินเดิมบดอัดแน่น") + 5 cm Lean Concrete ("คอนกรีตหยาบ หนา 5 ซม.")
+        body.push(`<rect x="${(ftgX - 28).toFixed(1)}" y="${(bedY + 12).toFixed(1)}" width="${(ftgWpx + 56).toFixed(1)}" height="18" fill="${pal.soilFill}" stroke="${pal.concStroke}" stroke-width="0.9" stroke-dasharray="4,2"/>`);
+        body.push(`<rect x="${(ftgX - 18).toFixed(1)}" y="${bedY.toFixed(1)}" width="${(ftgWpx + 36).toFixed(1)}" height="12" fill="${pal.leanFill}" stroke="${pal.concStroke}" stroke-width="1"/>`);
+
+        // 2) Footing Concrete & Pedestal Concrete
+        body.push(svgConcrete(ftgX, ftgY, ftgWpx, ftgHpx, { fill: pal.concFill, stroke: pal.concStroke }));
+        body.push(svgConcrete(pedX, pedY, pedWpx, pedHpx, { fill: pal.concFill, stroke: pal.concStroke, cutTop: true, noBottom: true }));
+
+        // 3) Embedded Pile (S-0.22 / I-0.22) rising pileEmbedM (0.25 m) up into footing
+        const pileW = Math.max(46, Math.min(76, Math.round(ftgWpx * (0.22 / Math.max(0.40, d.ftgWcm / 100)))));
+        const pileBelowH = 72;
+        body.push(svgConcrete(cx - pileW / 2, meshY, pileW, pileEmbedPx + pileBelowH, {
+          fill: pal.pileFill, stroke: pal.concStroke, cutBottom: true, isPile: true, hatchOpacity: 0.35
+        }));
+        // Dashed section emphasis on embedded portion of pile head
+        body.push(`<rect x="${(cx - pileW / 2).toFixed(1)}" y="${meshY.toFixed(1)}" width="${pileW.toFixed(1)}" height="${pileEmbedPx.toFixed(1)}" fill="none" stroke="${pal.concStroke}" stroke-width="1.3" stroke-dasharray="5,3"/>`);
+
+        // 4) 4-DB12mm (งอขึ้น): U-bar bending UP inside 7.5 cm cover with short inward 90-deg tips at top corners
+        const tipPx = Math.max(16, Math.round(ftgWpx * (fb.tipHook / Math.max(0.40, d.ftgWcm / 100))));
+        const upCol = pal.rebarBot;
+        body.push(svgRebar([
+          [cageLeftX + tipPx, cageTopY],
+          [cageLeftX, cageTopY],
+          [cageLeftX, meshY],
+          [cageRightX, meshY],
+          [cageRightX, cageTopY],
+          [cageRightX - tipPx, cageTopY]
+        ], 12, upCol, { halo: true }));
+
+        // 5) 3-DB12mm (งอลง): Inverted U-bar bending DOWN around the embedded pile head with short inward 90-deg tips at bottom corners
+        const downCol = pal.bw ? '#334155' : '#0f766e';
+        const dIn = 5;
+        body.push(svgRebar([
+          [cageLeftX + dIn + tipPx, cageBotY],
+          [cageLeftX + dIn, cageBotY],
+          [cageLeftX + dIn, meshY + 4],
+          [cageRightX - dIn, meshY + 4],
+          [cageRightX - dIn, cageBotY],
+          [cageRightX - dIn - tipPx, cageBotY]
+        ], 12, downCol, { halo: true, dashed: pal.bw ? '6,3' : false }));
+
+        // Perpendicular 7-DB12mm.# bar dots sitting directly on top of the pile head mat
+        const nDots = Math.min(9, Math.max(5, fb.totalPerDir));
+        for (let k = 0; k < nDots; k++) {
+          const dx = cageLeftX + 12 + (k * Math.max(24, (cageRightX - cageLeftX) - 24)) / Math.max(1, nDots - 1);
+          const isUpDot = (k % 2 === 0);
+          body.push(`<circle cx="${dx.toFixed(1)}" cy="${(meshY - 4.5).toFixed(1)}" r="2.8" fill="${isUpDot ? upCol : downCol}" stroke="#ffffff" stroke-width="0.7"/>`);
+        }
+
+        // 6) Perimeter Confining Hoops (รัดรอบ 5-DB12mm) evenly spaced from top of cage to bottom of cage
+        const hoopCol = pal.bw ? '#0f172a' : '#d97706';
+        const hoopYs = [];
+        if (fb.ringCount > 0) {
+          const nHoops = Math.min(7, fb.ringCount);
+          const hTop = cageTopY + 10;
+          const hBot = cageBotY - 10;
+          for (let k = 0; k < nHoops; k++) {
+            const hy = hTop + (k * Math.max(24, hBot - hTop)) / Math.max(1, nHoops - 1);
+            hoopYs.push(hy);
+            body.push(svgStirrup(cageLeftX - 4, hy, (cageRightX - cageLeftX) + 8, 0, { color: hoopCol, strokeWidth: 2.0 }));
+            body.push(`<circle cx="${(cageLeftX - 3).toFixed(1)}" cy="${hy.toFixed(1)}" r="2.2" fill="${hoopCol}"/>`);
+            body.push(`<circle cx="${(cageRightX + 3).toFixed(1)}" cy="${hy.toFixed(1)}" r="2.2" fill="${hoopCol}"/>`);
+          }
+        }
+
+        // 7) Pedestal Main Bars descending onto mat + Inward staggered 90-deg hooks (never pierce 7.5 cm side cover!)
+        const barInset = 12;
+        const leftBarX = pedX + barInset;
+        const rightBarX = pedX + pedWpx - barInset;
+        const barSeatY = meshY - 9;
+        let hookRefX = cx;
+        let hookRefY = barSeatY;
+
+        if (d.bendHookInward) {
+          const inwardPx = Math.min(Math.max(pedWpx - 10, 44), (cageRightX - cageLeftX) * 0.56);
+          const leftEndX = Math.min(cageRightX - 10, leftBarX + inwardPx);
+          const rightEndX = Math.max(cageLeftX + 10, rightBarX - inwardPx);
+          const rightSeatY = barSeatY - 5.5;
+          body.push(svgRebar([[leftBarX, pedY + 8], [leftBarX, barSeatY], [leftEndX, barSeatY]], r.diaMm, pal.rebarMain, { halo: true }));
+          body.push(svgRebar([[rightBarX, pedY + 8], [rightBarX, rightSeatY], [rightEndX, rightSeatY]], r.diaMm, pal.rebarMain, { halo: true }));
+          hookRefX = (leftBarX + leftEndX) * 0.5;
+          hookRefY = barSeatY;
+        } else {
+          const maxOutPx = Math.max(16, leftBarX - (cageLeftX + 8));
+          const hookOutPx = Math.min(maxOutPx, 44);
+          body.push(svgRebar([[leftBarX, pedY + 8], [leftBarX, barSeatY], [leftBarX - hookOutPx, barSeatY]], r.diaMm, pal.rebarMain, { halo: true }));
+          body.push(svgRebar([[rightBarX, pedY + 8], [rightBarX, barSeatY], [rightBarX + hookOutPx, barSeatY]], r.diaMm, pal.rebarMain, { halo: true }));
+          hookRefX = leftBarX - hookOutPx * 0.5;
+          hookRefY = barSeatY;
+        }
+
+        // Pedestal ties above footing + >= 2 holding ties inside upper footing depth
+        for (let ty = pedY + 20; ty < ftgY - 8; ty += 22) {
+          body.push(svgStirrup(leftBarX - 2, ty, (rightBarX - leftBarX) + 4, 0, { color: pal.stirrup }));
+        }
+        const holdSpan = Math.max(24, barSeatY - ftgY - 22);
+        const holdStartY = ftgY + 14;
+        for (let k = 0; k < d.holdTieCount; k++) {
+          const ty = holdStartY + (k * holdSpan) / Math.max(1, d.holdTieCount - 1);
+          body.push(svgStirrup(leftBarX - 2, ty, (rightBarX - leftBarX) + 4, 0, { color: pal.stirrup, strokeWidth: 1.7 }));
+        }
+
+        // 8) Top & Left Dimension Lines (Staggered dedicated lanes — ZERO overlap!)
+        const ldcOk = d.availEmbedCm >= (r.ldcCm || 20);
+        const halfBm = (d.ftgWcm / 200).toFixed(2);
+        body.push(svgDimLine(pedX, pedY - 18, pedX + pedWpx, pedY - 18, `ตอม่อ ${d.pedTag} (${d.pedWcm} ซม.)`, { color: pal.dim }));
+        body.push(svgDimLine(ftgX, ftgY - 22, cx, ftgY - 22, `${halfBm}`, { color: pal.dim, fontSize: 9.2 }));
+        body.push(svgDimLine(cx, ftgY - 22, ftgX + ftgWpx, ftgY - 22, `${halfBm}`, { color: pal.dim, fontSize: 9.2 }));
+        body.push(svgDimLine(ftgX, ftgY - 44, ftgX + ftgWpx, ftgY - 44, `B = ${(d.ftgWcm/100).toFixed(2)} × ${(d.ftgLcm/100).toFixed(2)} ม.`, { color: pal.dim }));
+
+        // Lane 1 (Inner left): 0.35 ม. (upper) + 0.25 ม. (pile embedment)
+        const dimL1 = ftgX - 24;
+        body.push(`<line x1="${dimL1.toFixed(1)}" y1="${meshY.toFixed(1)}" x2="${ftgX.toFixed(1)}" y2="${meshY.toFixed(1)}" stroke="${pal.dim}" stroke-width="0.7" stroke-dasharray="3,2" opacity="0.65"/>`);
+        body.push(svgDimLine(dimL1, ftgY, dimL1, meshY, `${fb.upperDepthM.toFixed(2)} ม.`, { color: pal.dim, offsetX: -14, fontSize: 9.2 }));
+        body.push(svgDimLine(dimL1, meshY, dimL1, bedY, `${fb.pileEmbedM.toFixed(2)} ม.`, { color: pal.dim, offsetX: -14, fontSize: 9.2 }));
+
+        // Lane 2 (Mid left): 0.60 ม. (total footing depth)
+        const dimL2 = ftgX - 72;
+        body.push(`<line x1="${dimL2.toFixed(1)}" y1="${ftgY.toFixed(1)}" x2="${ftgX.toFixed(1)}" y2="${ftgY.toFixed(1)}" stroke="${pal.dim}" stroke-width="0.7" stroke-dasharray="3,2" opacity="0.5"/>`);
+        body.push(`<line x1="${dimL2.toFixed(1)}" y1="${bedY.toFixed(1)}" x2="${ftgX.toFixed(1)}" y2="${bedY.toFixed(1)}" stroke="${pal.dim}" stroke-width="0.7" stroke-dasharray="3,2" opacity="0.5"/>`);
+        body.push(svgDimLine(dimL2, ftgY, dimL2, bedY, `หนา ${(d.ftgDcm/100).toFixed(2)} ม.`, { color: pal.dim, offsetX: -15, fontSize: 9.5 }));
+
+        // Lane 3 (Far left): ldc compression embedment
+        const dimL3 = ftgX - 126;
+        body.push(`<line x1="${dimL3.toFixed(1)}" y1="${ftgY.toFixed(1)}" x2="${pedX.toFixed(1)}" y2="${ftgY.toFixed(1)}" stroke="${ldcOk ? pal.dim : pal.dimFail}" stroke-width="0.7" stroke-dasharray="3,3" opacity="0.55"/>`);
+        body.push(`<line x1="${dimL3.toFixed(1)}" y1="${barSeatY.toFixed(1)}" x2="${leftBarX.toFixed(1)}" y2="${barSeatY.toFixed(1)}" stroke="${ldcOk ? pal.dim : pal.dimFail}" stroke-width="0.7" stroke-dasharray="3,3" opacity="0.55"/>`);
+        body.push(svgDimLine(dimL3, ftgY, dimL3, barSeatY, `ldc ${d.availEmbedCm.toFixed(1)}/${r.ldcCm}${ldcOk ? ' ✓' : ' ✗'}`, { color: ldcOk ? pal.dim : pal.dimFail, offsetX: -15, fontSize: 9.0 }));
+
+        if (!ldcOk) {
+          body.push(`<rect x="${(cx - 142).toFixed(1)}" y="${(pedY - 54).toFixed(1)}" width="284" height="22" rx="5" fill="${pal.bw ? '#ffffff' : '#fee2e2'}" stroke="${pal.failCol}" stroke-width="1.4"/>`);
+          body.push(`<text x="${cx.toFixed(1)}" y="${(pedY - 39.5).toFixed(1)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="800" fill="${pal.failCol}">⚠ ระยะฝังแรงอัด ldc ไม่พอ — เพิ่มหนาฐาน/ลดเป็น DB12</text>`);
+        }
+
+        // Left upper cover note (well above all left dim lanes)
+        const covLblY = ftgY - 72;
+        body.push(`<circle cx="${(ftgX + covSidePx * 0.5).toFixed(1)}" cy="${(ftgY + 26).toFixed(1)}" r="2.5" fill="${pal.text}"/>`);
+        body.push(`<polyline points="${(ftgX + covSidePx * 0.5).toFixed(1)},${(ftgY + 26).toFixed(1)} ${(ftgX - 18).toFixed(1)},${covLblY.toFixed(1)} 150,${covLblY.toFixed(1)}" fill="none" stroke="${pal.text}" stroke-width="1"/>`);
+        body.push(`<rect x="20" y="${(covLblY - 11).toFixed(1)}" width="132" height="19" rx="3" fill="#ffffff" fill-opacity="0.96"/>`);
+        body.push(`<text x="24" y="${(covLblY + 2.5).toFixed(1)}" text-anchor="start" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="${pal.text}">หุ้มข้าง/บน/ล่าง 7.5 ซม.</text>`);
+
+        // 9) Right-Side Callouts (Wide padding, >= 28 px spacing, ZERO clipping!)
+        const rLeadX = ftgX + ftgWpx + 34;
+        body.push(_jdSvgCallout(rightBarX, pedY + 34, rLeadX, pedY + 26, `เหล็กตอม่อ ${d.pedTag}: ${d.pedMainSpec} + ปลอก ${d.pedTieSpec}`, pal.rebarMain));
+        body.push(_jdSvgCallout(cageRightX, cageTopY + 6, rLeadX, ftgY - 14, `${fb.nUp}-${fb.barDia}mm (งอขึ้น + ขาพับเข้าใน ${Math.round(fb.tipHook*100)} ซม.)`, upCol));
+        if (fb.ringCount > 0) {
+          body.push(_jdSvgCallout(cageRightX + 3, hoopYs[1] || (cageTopY + 34), rLeadX, ftgY + 22, `รัดรอบ ${fb.ringCount}-${fb.ringDia}mm (กรอบ ${d.ftgWcm - 15}×${d.ftgLcm - 15} ซม.)`, hoopCol));
+        }
+        body.push(_jdSvgCallout(cageRightX - 12, meshY, rLeadX, ftgY + 62, `${fb.totalPerDir}-${fb.barDia}mm.# (ตะแกรงวางบนหัวเข็ม)`, upCol));
+        body.push(_jdSvgCallout(cageRightX - dIn, cageBotY - 16, rLeadX, ftgY + 102, `${fb.nDown}-${fb.barDia}mm (งอลงรัดหัวเข็ม + ขาพับเข้าใน)`, downCol));
+        body.push(_jdSvgCallout(ftgX + ftgWpx + 8, bedY + 6, rLeadX, bedY - 10, `คอนกรีตหยาบ หนา 5 ซม.`, pal.subText));
+        body.push(_jdSvgCallout(ftgX + ftgWpx + 12, bedY + 21, rLeadX, bedY + 22, `ดินเดิมบดอัดแน่น`, pal.subText));
+        const safeLoadTxt = (typeof pileSafeLoad !== 'undefined' && pileSafeLoad > 0) ? ` (รับได้ ${pileSafeLoad} ตัน)` : '';
+        body.push(_jdSvgCallout(cx + pileW / 2, bedY + 46, rLeadX, bedY + 54, `เสาเข็ม ${d.pileSize || 'S-0.22'} จำนวน 1 ต้น ฝัง ${fb.pileEmbedM.toFixed(2)} ม.${safeLoadTxt}`, pal.text));
+
+        // 10) Pedestal Hook Callout Banner cleanly below pile cut
+        const hookBannerY = bedY + 104;
+        const hookTxt = d.bendHookInward
+          ? `งอฉากพับเข้าด้านใน ${r.hook90Cm} ซม. (≥12db = ${r.hook12dbCm} ซม.) — กันทะลุหุ้มข้าง ${d.covSideCm} ซม.`
+          : `งอฉากตอม่อ ${r.hook90Cm} ซม. (≥12db = ${r.hook12dbCm} ซม.) วางบนตะแกรงหัวเข็ม`;
+        const hbW = Math.min(W - 60, Math.max(360, hookTxt.length * 6.0 + 26));
+        body.push(`<polyline points="${hookRefX.toFixed(1)},${hookRefY.toFixed(1)} ${(cx - pileW / 2 - 22).toFixed(1)},${(bedY + 42).toFixed(1)} ${(cx - pileW / 2 - 22).toFixed(1)},${(hookBannerY - 12).toFixed(1)}" fill="none" stroke="${pal.rebarMain}" stroke-width="1" stroke-dasharray="3,2"/>`);
+        body.push(`<circle cx="${hookRefX.toFixed(1)}" cy="${hookRefY.toFixed(1)}" r="2.8" fill="${pal.rebarMain}"/>`);
+        body.push(`<rect x="${(cx - hbW / 2).toFixed(1)}" y="${(hookBannerY - 12).toFixed(1)}" width="${hbW.toFixed(1)}" height="23" rx="5" fill="#ffffff" stroke="${pal.rebarMain}" stroke-width="1.2"/>`);
+        body.push(`<text x="${cx.toFixed(1)}" y="${(hookBannerY + 3.5).toFixed(1)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="800" fill="${pal.rebarMain}">${_jdEscXml(hookTxt)}</text>`);
+      } else if (isFtgPed) {
         const d = spec.dims;
         const r = spec.rebar;
         const cx = W * 0.47;
@@ -18499,9 +18876,7 @@
         const cageTopY = ftgY + 16;
 
         // 1) Bottom U-bar / mesh rebar (with 90-deg bent-up legs strictly inside 7.5 cm side cover)
-        const hookUp = d.pileCount === 1
-          ? Math.max(36, meshY - cageTopY)
-          : Math.min(meshY - cageTopY, 46);
+        const hookUp = Math.min(meshY - cageTopY, 46);
         body.push(svgRebar([
           [cageLeftX, meshY - hookUp],
           [cageLeftX, meshY],
@@ -18516,7 +18891,7 @@
           body.push(`<circle cx="${dx.toFixed(1)}" cy="${(meshY - 5).toFixed(1)}" r="3.1" fill="${pal.rebarBot}" stroke="#ffffff" stroke-width="0.7"/>`);
         }
 
-        // 2) Vertical Cage Bars (e.g. 8-DB12 on F1 single-pile cap) vs Optional Top Mesh (DB12@0.20)
+        // 2) Vertical Cage Bars vs Optional Top Mesh (DB12@0.20)
         const cageBarCol = pal.bw ? '#334155' : '#0f766e';
         const perimTieCol = pal.bw ? '#0f172a' : '#d97706';
         if (d.hasVertCage) {
@@ -18525,13 +18900,6 @@
           const vHook = 14;
           body.push(svgRebar([[vL + vHook, cageTopY], [vL, cageTopY], [vL, meshY - 4], [vL + vHook, meshY - 4]], 12, cageBarCol, { halo: true }));
           body.push(svgRebar([[vR - vHook, cageTopY], [vR, cageTopY], [vR, meshY - 4], [vR - vHook, meshY - 4]], 12, cageBarCol, { halo: true }));
-          // Intermediate perimeter face cage bars (subtle elevation representation)
-          const faceL = cageLeftX + (cageRightX - cageLeftX) * 0.25;
-          const faceR = cageLeftX + (cageRightX - cageLeftX) * 0.75;
-          if (Math.abs(faceL - (pedX + 12)) > 8) {
-            body.push(svgRebar([[faceL, cageTopY + 2], [faceL, meshY - 4]], 10, cageBarCol, { dashed: '5,3' }));
-            body.push(svgRebar([[faceR, cageTopY + 2], [faceR, meshY - 4]], 10, cageBarCol, { dashed: '5,3' }));
-          }
         } else if (d.hasTopMesh) {
           const topMeshY = ftgY + 18;
           body.push(svgRebar([
@@ -18542,7 +18910,7 @@
           ], 12, pal.rebarLap, { dashed: '6,3' }));
         }
 
-        // 3) Full-Width Perimeter Confining Hoops / Ties around footing cage (e.g. 2-RB9@0.10)
+        // 3) Full-Width Perimeter Confining Hoops / Ties around footing cage
         const perimTieYs = [];
         if (d.hasPerimTies) {
           const nPerim = Math.max(2, Math.min(5, d.perimTieCount || 2));
@@ -18565,7 +18933,6 @@
         let hookRefY = barSeatY;
 
         if (d.bendHookInward) {
-          // Narrow footing (e.g. B=50 cm): bend pedestal 90-deg hooks INWARD with ~1.5 cm vertical stagger so left & right hooks never collide or pierce the 7.5 cm side cover
           const inwardPx = Math.min(Math.max(pedWpx - 10, 44), (cageRightX - cageLeftX) * 0.54);
           const leftEndX = Math.min(cageRightX - 10, leftBarX + inwardPx);
           const rightEndX = Math.max(cageLeftX + 10, rightBarX - inwardPx);
@@ -18575,7 +18942,6 @@
           hookRefX = (leftBarX + leftEndX) * 0.5;
           hookRefY = barSeatY;
         } else {
-          // Wide footing: bend outward strictly inside the 7.5 cm side cover line
           const maxOutPx = Math.max(18, leftBarX - (cageLeftX + 8));
           const hookOutPx = Math.min(maxOutPx, 46);
           body.push(svgRebar([[leftBarX, pedY + 8], [leftBarX, barSeatY], [leftBarX - hookOutPx, barSeatY]], r.diaMm, pal.rebarMain, { halo: true }));
@@ -18600,7 +18966,6 @@
         body.push(svgDimLine(ftgX, ftgY - 22, ftgX + ftgWpx, ftgY - 22, `B = ${d.ftgWcm} ซม.`, { color: pal.dim }));
         body.push(svgDimLine(pedX, pedY - 18, pedX + pedWpx, pedY - 18, `ตอม่อ ${d.pedTag} (${d.pedWcm} ซม.)`, { color: pal.dim }));
 
-        // Far-left lane for ldc vertical dimension (compact label fits cleanly within span)
         const ldcDimX = ftgX - 96;
         body.push(`<line x1="${ldcDimX.toFixed(1)}" y1="${ftgY.toFixed(1)}" x2="${pedX.toFixed(1)}" y2="${ftgY.toFixed(1)}" stroke="${ldcOk ? pal.dim : pal.dimFail}" stroke-width="0.7" stroke-dasharray="3,3" opacity="0.6"/>`);
         body.push(`<line x1="${ldcDimX.toFixed(1)}" y1="${barSeatY.toFixed(1)}" x2="${leftBarX.toFixed(1)}" y2="${barSeatY.toFixed(1)}" stroke="${ldcOk ? pal.dim : pal.dimFail}" stroke-width="0.7" stroke-dasharray="3,3" opacity="0.6"/>`);
@@ -18611,7 +18976,6 @@
           body.push(`<text x="${cx.toFixed(1)}" y="${(pedY - 39.5).toFixed(1)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="800" fill="${pal.failCol}">⚠ ระยะฝังแรงอัด ldc ไม่พอ — เพิ่มหนาฐาน/ลดเป็น DB12</text>`);
         }
 
-        // Hook length callout pill with white halo cleanly below footing (never collides with ldc or pile embedment)
         const hookBannerY = bedY + (d.pileCount > 0 ? 96 : 58);
         const hookTxt = d.bendHookInward
           ? `งอฉากพับเข้าด้านใน ${r.hook90Cm} ซม. (≥12db = ${r.hook12dbCm} ซม.) — กันทะลุหุ้มข้าง ${d.covSideCm} ซม.`
@@ -18622,7 +18986,6 @@
         body.push(`<rect x="${(cx - hbW / 2).toFixed(1)}" y="${(hookBannerY - 12).toFixed(1)}" width="${hbW.toFixed(1)}" height="23" rx="5" fill="#ffffff" stroke="${pal.rebarMain}" stroke-width="1.2"/>`);
         body.push(`<text x="${cx.toFixed(1)}" y="${(hookBannerY + 3.5).toFixed(1)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="800" fill="${pal.rebarMain}">${_jdEscXml(hookTxt)}</text>`);
 
-        // 7) Left-Side Callouts (Cleanly above ldc and below pile embedment — ZERO crossing/clipping!)
         const covLblY = ftgY - 48;
         body.push(`<circle cx="${(ftgX + covSidePx * 0.5).toFixed(1)}" cy="${(ftgY + 26).toFixed(1)}" r="2.6" fill="${pal.text}"/>`);
         body.push(`<polyline points="${(ftgX + covSidePx * 0.5).toFixed(1)},${(ftgY + 26).toFixed(1)} ${(ftgX - 24).toFixed(1)},${covLblY.toFixed(1)} 138,${covLblY.toFixed(1)}" fill="none" stroke="${pal.text}" stroke-width="1"/>`);
@@ -18634,7 +18997,6 @@
         body.push(`<rect x="20" y="${(bedY + 27).toFixed(1)}" width="212" height="19" rx="3" fill="#ffffff" fill-opacity="0.96"/>`);
         body.push(`<text x="24" y="${(bedY + 40.5).toFixed(1)}" text-anchor="start" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="${pal.subText}">คอนกรีตหยาบ 5 ซม. + ทรายหยาบ 5 ซม.</text>`);
 
-        // 8) Right-Side Callouts (drawn before thickness dim so thickness label halo renders crisply on top)
         const rLeadX = ftgX + ftgWpx + 78;
         body.push(_jdSvgCallout(rightBarX, pedY + 42, rLeadX, pedY + 34, `เหล็กตอม่อ ${d.pedTag}: ${d.pedMainSpec}`, pal.rebarMain));
         let nextRY = ftgY + 6;
@@ -18650,7 +19012,6 @@
         body.push(_jdSvgCallout(rightBarX + 2, holdStartY + 6, rLeadX, Math.max(nextRY, ftgY + 52), `ปลอกยึดตอม่อ ≥${d.holdTieCount} ปลอก (${d.pedTieSpec})`, pal.stirrup));
         const meshCalloutY = Math.max(nextRY + 34, meshY + 10);
         body.push(_jdSvgCallout(cageRightX - 10, meshY, rLeadX, meshCalloutY, `ตะแกรงล่าง ${d.botBarSpec} (หุ้ม ${d.covBotCm} ซม.)`, pal.rebarBot));
-        // Thickness dimension rendered last so its white halo pill sits cleanly above leader lines
         body.push(svgDimLine(ftgX + ftgWpx + 28, ftgY, ftgX + ftgWpx + 28, ftgY + ftgHpx, `หนา ${d.ftgDcm} ซม.`, { color: pal.dim, offsetX: 15 }));
       } else {
         // PED-GB-C1 vertical section: Pedestal + Ground Beam + F1 Col with Splice Zone & Crank Check

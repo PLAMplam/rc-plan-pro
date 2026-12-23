@@ -902,11 +902,22 @@ function csExtractPiecesFromModel() {
     });
   };
 
-  // Footings (Geo = clear span, Anch = 2*hook 12db, Lap = 0)
+  // Footings (F1_CAGE basket-cage vs standard mesh)
   footings.forEach(f => {
     const det = computeFootingRebarDetail(f);
-    pushPiece(`${f.tag} ล่าง-X`, det.botBarX, det.cutLenBotX, det.countBotX, det.cutLenBotX - 2 * det.hook, 2 * det.hook, 0);
-    pushPiece(`${f.tag} ล่าง-Y`, det.botBarY, det.cutLenBotY, det.countBotY, det.cutLenBotY - 2 * det.hook, 2 * det.hook, 0);
+    if (det.f1Basket) {
+      const fb = det.f1Basket;
+      pushPiece(`${f.tag} ตะกร้อ-งอขึ้น X`, fb.barDia, fb.cutLenUpX, fb.nUpX, fb.cutLenUpX - 2 * fb.tipHook, 2 * fb.tipHook, 0);
+      pushPiece(`${f.tag} ตะกร้อ-งอลง X`, fb.barDia, fb.cutLenDownX, fb.nDownX, fb.cutLenDownX - 2 * fb.tipHook, 2 * fb.tipHook, 0);
+      pushPiece(`${f.tag} ตะกร้อ-งอขึ้น Y`, fb.barDia, fb.cutLenUpY, fb.nUpY, fb.cutLenUpY - 2 * fb.tipHook, 2 * fb.tipHook, 0);
+      pushPiece(`${f.tag} ตะกร้อ-งอลง Y`, fb.barDia, fb.cutLenDownY, fb.nDownY, fb.cutLenDownY - 2 * fb.tipHook, 2 * fb.tipHook, 0);
+      if (fb.ringCount > 0) {
+        pushPiece(`${f.tag} รัดรอบตะกร้อ`, fb.ringDia, fb.ringPerim, fb.ringCount, fb.ringPerim - 0.20, 0.20, 0);
+      }
+    } else {
+      pushPiece(`${f.tag} ล่าง-X`, det.botBarX, det.cutLenBotX, det.countBotX, det.cutLenBotX - 2 * det.hook, 2 * det.hook, 0);
+      pushPiece(`${f.tag} ล่าง-Y`, det.botBarY, det.cutLenBotY, det.countBotY, det.cutLenBotY - 2 * det.hook, 2 * det.hook, 0);
+    }
   });
 
   // Columns (Geo = H, Anch = footEmbed, Lap = 1.3ld)
