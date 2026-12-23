@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <title>RC Plan Pro v10.66 — Interactive Rebar Bar Bending Studio (BS 8666 / ACI Shape Codes 00-51, Orientation Presets, 2D Detail & Interactive 3D Touch/Pinch Cage Preview, Cut Length & Weight)</title>
+  <title>RC Plan Pro v10.67 — Parametric RC Joint Details &amp; Interactive Rebar Bar Bending Studio (BS 8666 / ACI Shape Codes 00-51, 2D/3D CAD &amp; PWA)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @media print {
@@ -222,6 +222,33 @@
       border-color: rgba(255,255,255,0.35);
       color: #f8fafc;
     }
+    /* Parametric Joint Details Modal — Light Theme Support (v10.67) */
+    body.theme-light #jd-modal { background-color: #f1f5f9 !important; color: #0f172a !important; }
+    body.theme-light #jd-topbar,
+    body.theme-light #jd-mobile-bar,
+    body.theme-light #jd-left-pane,
+    body.theme-light #jd-right-pane,
+    body.theme-light #jd-summary-bar { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+    body.theme-light #jd-title { color: #0f172a !important; }
+    body.theme-light #jd-subtitle { color: #475569 !important; }
+    body.theme-light #jd-center-pane { background-color: #e2e8f0 !important; }
+    body.theme-light #jd-center-pane > div:first-child { background-color: #f8fafc !important; border-color: #cbd5e1 !important; }
+    body.theme-light #jd-mobile-select { background-color: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+    body.theme-light #jd-left-pane button { background-color: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+    body.theme-light #jd-left-pane button.ring-1 { background-color: #eff6ff !important; border-color: #2563eb !important; }
+    body.theme-light #jd-left-pane .text-sky-300 { color: #0369a1 !important; }
+    body.theme-light #jd-left-pane .bg-slate-700 { background-color: #e2e8f0 !important; color: #0f172a !important; }
+    body.theme-light #jd-params-bar > div > div { background-color: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+    body.theme-light #jd-summary-bar .bg-slate-800 { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+    body.theme-light #jd-checks-body .jd-chk-ok { background-color: #f0fdf4 !important; border-color: #86efac !important; color: #0f172a !important; }
+    body.theme-light #jd-checks-body .jd-chk-warn { background-color: #fffbeb !important; border-color: #fcd34d !important; color: #0f172a !important; }
+    body.theme-light #jd-checks-body .jd-chk-fail { background-color: #fff1f2 !important; border-color: #fda4af !important; color: #0f172a !important; }
+    body.theme-light #jd-checks-body .jd-chk-cell { background-color: rgba(255,255,255,0.75) !important; color: #0f172a !important; }
+    body.theme-light #jd-checks-body .jd-chk-advice { color: #b45309 !important; }
+    body.theme-light #jd-zoom-out,
+    body.theme-light #jd-zoom-in,
+    body.theme-light #jd-zoom-fit { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+    body.theme-light #jd-zoom-label { color: #0f172a !important; }
   </style>
 </head>
 <body class="theme-light bg-slate-100 text-slate-800 font-sans h-screen flex flex-col overflow-hidden">
@@ -230,7 +257,7 @@
   <header class="bg-slate-900 text-white px-3 py-1.5 flex items-center justify-between shadow-md shrink-0 gap-2 flex-wrap border-b border-slate-800 relative z-40">
     <div class="flex items-center gap-1.5 shrink-0">
       <button id="btn-toggle-left-sb" type="button" onclick="toggleSidebar('left')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผงควบคุมซ้าย (เครื่องมือ/โครงสร้าง)">◧ ซ้าย</button>
-      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.66</div>
+      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.67</div>
       <span id="stage-badge" class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-semibold px-2 py-0.5 rounded-full">ฐานราก/ตอม่อ</span>
       <button id="btn-toggle-right-sb" type="button" onclick="toggleSidebar('right')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผง BOQ ขวา">ขวา ◨</button>
     </div>
@@ -250,6 +277,7 @@
             <button id="btn-view-beamdetail" onclick="setViewMode('beamdetail'); closeAllNavMenus();" class="w-full text-left px-2.5 py-1.5 rounded-lg text-slate-200 hover:bg-slate-800 font-medium transition" title="แบบขยายหน้าตัดคาน">🪚 แบบขยายคาน</button>
             <button id="btn-view-stairdetail" onclick="setViewMode('stairdetail'); closeAllNavMenus();" class="w-full text-left px-2.5 py-1.5 rounded-lg text-slate-200 hover:bg-slate-800 font-medium transition" title="แบบขยายบันได">🪜 แบบขยายบันได</button>
             <button id="btn-view-roofdetail" onclick="setViewMode('roofdetail'); closeAllNavMenus();" class="w-full text-left px-2.5 py-1.5 rounded-lg text-slate-200 hover:bg-slate-800 font-medium transition" title="ออกแบบโครงหลังคาเหล็ก AISC-WSD">🏠 โครงหลังคาเหล็ก</button>
+            <button id="jd-nav-btn" onclick="openJointDetailsModal(); closeAllNavMenus();" class="w-full text-left px-2.5 py-1.5 rounded-lg text-sky-300 hover:bg-slate-800 font-bold transition" title="ดีเทลจุดต่อโครงสร้าง คสล. แบบพาราเมตริก (Pure SVG)">🔗 ดีเทลจุดต่อ (Joints)</button>
             <div class="border-t border-slate-800 my-1 pt-1 px-1.5 flex items-center justify-between gap-1">
               <span class="text-[10px] text-slate-400">ลายเส้น:</span>
               <div class="flex gap-1">
@@ -1930,6 +1958,73 @@
     </div>
   </div>
 
+  <!-- Parametric RC Joint Details Modal (Phase 1 - v10.67) -->
+  <div id="jd-modal" class="hidden fixed inset-0 z-[10003] bg-slate-950 text-slate-100 flex flex-col overflow-hidden" style="max-width:100vw;overflow-x:hidden;">
+    <!-- Top Bar -->
+    <div id="jd-topbar" class="bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0">
+      <div class="min-w-0">
+        <h2 id="jd-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 truncate">
+          <span>🔗 ดีเทลจุดต่อโครงสร้าง คสล. (Parametric Joint Details)</span>
+          <span class="hidden sm:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40">Pure SVG • v10.67</span>
+        </h2>
+        <p id="jd-subtitle" class="text-[10.5px] text-slate-400 truncate">ACI 318 / วสท. / มยผ. 1302 — ระยะล้วง ldh, งอฉาก 12db, ระยะทาบ, เขตปลอกถี่ lo/so</p>
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap shrink-0">
+        <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg p-0.5">
+          <button id="jd-btn-color" type="button" onclick="jdSetStyleMode('color')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-sky-500 text-slate-950 shadow-sm">สี</button>
+          <button id="jd-btn-bw" type="button" onclick="jdSetStyleMode('bw')" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white">B/W</button>
+        </div>
+        <button id="jd-btn-export" type="button" onclick="jdExportSVG()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">⬇ Export SVG</button>
+        <button id="jd-btn-rescan" type="button" onclick="jdRescanModel()" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition">🔄 สแกนใหม่</button>
+        <button id="jd-btn-close" type="button" onclick="closeJointDetailsModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold transition">✕ ปิด</button>
+      </div>
+    </div>
+
+    <!-- Mobile Joint Selector (< md) -->
+    <div id="jd-mobile-bar" class="md:hidden bg-slate-900/90 border-b border-slate-800 px-3 py-2 flex items-center gap-2 shrink-0" style="max-width:100%;box-sizing:border-box;">
+      <select id="jd-mobile-select" onchange="jdSelectJoint(this.value)" class="flex-1 min-w-0 bg-slate-800 border border-slate-700 text-slate-100 rounded-lg px-2 py-1.5 text-xs font-semibold" style="max-width:100%;width:100%;box-sizing:border-box;"></select>
+      <div id="jd-mobile-status" class="shrink-0"></div>
+    </div>
+
+    <!-- Responsive 3-Pane Body -->
+    <div class="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden overflow-x-hidden">
+      <!-- Left Pane: Detected Joints List (desktop/tablet) -->
+      <aside id="jd-left-pane" class="hidden md:flex md:w-72 lg:w-80 bg-slate-900 border-r border-slate-800 flex-col shrink-0 overflow-hidden">
+        <div class="px-3 py-2 border-b border-slate-800 flex items-center justify-between text-xs">
+          <span class="font-bold text-slate-200">รายการจุดต่อที่ตรวจพบ</span>
+          <span class="text-[10px] text-slate-400">จัดกลุ่มอัตโนมัติ</span>
+        </div>
+        <div id="jd-list" class="flex-1 overflow-y-auto p-2.5"></div>
+      </aside>
+
+      <!-- Center Pane: Pure SVG Viewport + Zoom/Pan Controls -->
+      <section id="jd-center-pane" class="flex-1 min-w-0 flex flex-col bg-slate-950 md:min-h-0">
+        <div class="px-3 py-1.5 bg-slate-900/80 border-b border-slate-800 flex items-center justify-between gap-2 text-xs shrink-0">
+          <span class="text-[11px] text-slate-400 truncate">ลากเพื่อเลื่อนภาพ • ล้อเมาส์หรือปุ่มเพื่อซูม</span>
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="jd-zoom-out" type="button" onclick="jdZoom(-0.2)" class="w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-black">−</button>
+            <span id="jd-zoom-label" class="font-mono text-[11px] text-slate-200 w-11 text-center">100%</span>
+            <button id="jd-zoom-in" type="button" onclick="jdZoom(0.2)" class="w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-black">+</button>
+            <button id="jd-zoom-fit" type="button" onclick="jdZoomFit()" class="px-2 h-7 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-[11px] font-bold">Fit</button>
+          </div>
+        </div>
+        <div id="jd-viewport" class="flex-1 min-h-[280px] md:min-h-0 overflow-hidden flex items-center justify-center p-2 sm:p-4 cursor-grab active:cursor-grabbing select-none" style="touch-action: none; max-width: 100%; overflow: hidden;">
+          <div id="jd-svg-wrap" class="bg-white rounded-xl shadow-2xl border border-slate-700 overflow-hidden w-full max-w-[760px] transition-transform duration-75" style="transform-origin: center center; width: 100%; max-width: 760px; box-sizing: border-box;"></div>
+        </div>
+        <div id="jd-summary-bar" class="px-3 py-2 bg-slate-900 border-t border-slate-800 text-slate-200 shrink-0"></div>
+      </section>
+
+      <!-- Right Pane: Engineering Checks & Parameters -->
+      <aside id="jd-right-pane" class="w-full md:w-80 lg:w-96 bg-slate-900 border-t md:border-t-0 md:border-l border-slate-800 flex flex-col shrink-0 md:overflow-hidden">
+        <div class="px-3 py-2 border-b border-slate-800 shrink-0">
+          <div class="text-xs font-bold text-slate-200 mb-1.5">📋 พารามิเตอร์ &amp; ผลการตรวจสอบวิศวกรรม</div>
+          <div id="jd-params-bar"></div>
+        </div>
+        <div id="jd-checks-body" class="flex-1 md:overflow-y-auto p-2.5 space-y-2 text-xs"></div>
+      </aside>
+    </div>
+  </div>
+
   <!-- Layer 1: Shared Global State, Constants & Pure Geometry Helpers -->
   <script>
     const canvas = document.getElementById('planCanvas');
@@ -2455,8 +2550,8 @@
     function getSerializableProjectData() {
       return {
         app: 'RC_PLAN_PRO',
-        version: '10.66',
-        schemaVersion: 166,
+        version: '10.67',
+        schemaVersion: 167,
         savedAt: new Date().toISOString(),
         designMethod, concreteGradeDPT, projectName, sheetNo, projectOwner, projectLocation, projectEngineer, projectLicense, gridX, gridY, LEVEL_Z, FLOOR_NAMES,
         footings, columns, beams, secondaryBeams, slabs, stairs,
@@ -6097,7 +6192,7 @@
         `รายละเอียดการสั่งซื้อเหล็กเสริม (เผื่อตัด 5%):`,
         rebarSummaryLines,
         ``,
-        `จัดทำโดย RC PLAN v10.66`
+        `จัดทำโดย RC PLAN v10.67`
       ].join('\n');
 
       const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(mailBody)}`;
@@ -6298,7 +6393,7 @@
 
         <div class="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
           <div class="bg-blue-950 text-white p-6">
-            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.66 (${designMethod})</div>
+            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.67 (${designMethod})</div>
             <h2 class="text-2xl font-black mt-1">รายการคำนวณโครงสร้างคอนกรีตเสริมเหล็ก (${designMethod === 'SDM' ? 'วิธีกำลัง SDM' : 'วิธีหน่วยแรงใช้งาน WSD'})</h2>
             <p class="text-blue-200 text-sm mt-1">โครงการ: <b>${projectName}</b> | แผ่นแบบอ้างอิง: <b>${sheetNo}</b> | วันที่จัดทำ: ${todayStr}</p>
           </div>
@@ -7626,7 +7721,7 @@
             </div>
 
             <div class="border-t border-slate-300 pt-3 flex justify-between text-[11px] text-slate-500">
-              <span>จัดทำด้วย RC PLAN v10.66 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
+              <span>จัดทำด้วย RC PLAN v10.67 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
               <span>โครงการ: ${projectName}</span>
             </div>
           </div>
@@ -11600,7 +11695,7 @@
 
       ctx.fillStyle = '#0f172a';
       ctx.font = '9.5px sans-serif';
-      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.66)', rx + 10, tbY + 99);
+      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.67)', rx + 10, tbY + 99);
       ctx.fillText(`วันที่พิมพ์: ${new Date().toLocaleDateString('th-TH')}`, rx + 10, tbY + 115);
 
       ctx.textAlign = 'center';
@@ -17291,6 +17386,1550 @@
       }
       setTool(tool);
     }
+
+
+    // =========================================================================
+    // === PARAMETRIC JOINT DETAILS (PHASE 1 - v10.67) ===
+    // =========================================================================
+    // Layer 1: Joint Rule Engine — calculateJointSpec(jointInput)
+    // Layer 2: Auto-Detector     — scanModelJoints()
+    // Layer 3: Pure SVG Renderer — svgConcrete, svgRebar, svgStirrup, svgDimLine,
+    //                              renderFootingPedestalSVG, renderBeamColumnSVG
+    // Layer 4: Modal Controller  — openJointDetailsModal, zoom/pan, B/W, Export SVG
+    // =========================================================================
+    const jdState = {
+      joints: [],
+      selectedIdx: 0,
+      styleMode: 'color', // 'color' | 'bw'
+      zoom: 1.0,
+      panX: 0,
+      panY: 0,
+      drag: null
+    };
+
+    function _jdParseBarToken(specStr, defN = 2, defDia = 'DB16') {
+      const s = String(specStr || '').trim();
+      if (!s || s === 'none') return { n: 0, dia: defDia, mm: BAR_DIA_MM[defDia] || 16 };
+      const m = s.match(/(\d+)\s*-\s*([A-Z]{2}\d+)/i);
+      if (m) {
+        const d = m[2].toUpperCase();
+        return { n: parseInt(m[1], 10) || defN, dia: d, mm: BAR_DIA_MM[d] || 16 };
+      }
+      const mDia = s.match(/([A-Z]{2}\d+)/i);
+      const d = mDia ? mDia[1].toUpperCase() : defDia;
+      return { n: defN, dia: d, mm: BAR_DIA_MM[d] || 16 };
+    }
+
+    function _jdParseTieToken(specStr, defDia = 'RB6', defSpCm = 15) {
+      const s = String(specStr || '').trim();
+      const m = s.match(/([A-Z]{2}\d+)\s*@\s*([\d.]+)/i);
+      if (m) {
+        const d = m[1].toUpperCase();
+        const raw = parseFloat(m[2]) || 0.15;
+        const spCm = raw < 1 ? raw * 100 : raw;
+        return { dia: d, mm: BAR_DIA_MM[d] || 6, spaceCm: Math.max(5, spCm) };
+      }
+      return { dia: defDia, mm: BAR_DIA_MM[defDia] || 6, spaceCm: defSpCm };
+    }
+
+    function _jdWorstStatus(checks) {
+      if (!Array.isArray(checks) || checks.length === 0) return 'OK';
+      if (checks.some(c => c.status === 'FAIL')) return 'FAIL';
+      if (checks.some(c => c.status === 'WARN')) return 'WARN';
+      return 'OK';
+    }
+
+    function _jdEscXml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // --- LAYER 1: JOINT RULE ENGINE ---
+    function calculateJointSpec(jointInput) {
+      const input = jointInput || {};
+      const type = input.type || 'BC-EXT';
+      const fcKsc = Number(input.fcKsc) || (typeof getActiveFcKsc === 'function' ? getActiveFcKsc() : 240);
+      const fyKsc = Number(input.fyKsc) || 4000;
+      const spliceCls = typeof colSpliceClass !== 'undefined' ? colSpliceClass : 'B';
+      const swayMode = typeof frameSwayMode !== 'undefined' ? frameSwayMode : 'nonsway';
+
+      // Standard ACI 318-19 Sec. 25.4.3 90-deg Hook Development Length ldh (ksc, cm)
+      const calcLdhCm = (diaMm) => {
+        const dbCm = (diaMm || 16) / 10;
+        return Math.max(15, 8 * dbCm, (0.075 * fyKsc / Math.sqrt(Math.max(100, fcKsc))) * dbCm);
+      };
+      const calcHook90Cm = (diaMm, minCm = 15) => Math.max(minCm, (12 * (diaMm || 16)) / 10);
+
+      const checks = [];
+      const addChk = (rule, item, req, actual, status, advice = '') => {
+        checks.push({ rule, item, req, actual, status, advice });
+      };
+
+      const eqInfo = (() => {
+        try { return typeof calculateSeismic2564 === 'function' ? calculateSeismic2564() : null; }
+        catch (_) { return null; }
+      })();
+
+      // =====================================================================
+      // 1) FOOTING – PEDESTAL (FTG-PED)
+      // =====================================================================
+      if (type === 'FTG-PED') {
+        const f = input.footing || { tag: 'F1', w: 1.20, l: 1.20, d: 0.50, pileCount: 2, pileSize: 'I-0.22', botBar: 'DB12', botSpace: 0.15, topBar: 'none', tieBar: '2-RB9' };
+        const ped = input.pedestal || input.colBelow || { floor: 0, tag: 'C0', size: '0.25x0.25', h: 1.20, mainBar: '4-DB16', tieBar: 'RB6@0.15' };
+        const fDims = getFootingDims(f);
+        const pDims = getColDims(ped);
+        const fDet = computeFootingRebarDetail(f);
+        const pDet = computeColumnRebarDetail(ped);
+        const pCount = f.pileCount || 0;
+
+        const ftgWcm = Math.round(fDims.w * 100);
+        const ftgLcm = Math.round(fDims.l * 100);
+        const ftgDcm = Math.round(fDims.d * 100);
+        const pedWcm = Math.round(pDims.w * 100);
+        const pedLcm = Math.round(pDims.l * 100);
+        const pedHcm = Math.round(pDims.h * 100);
+        const pileEmbedCm = pCount > 0 ? 10 : 0;
+        const covSideCm = 7.5;
+        const covBotCm = pCount > 0 ? 17.5 : 7.5;
+        const botBarDiaMm = BAR_DIA_MM[fDet.botBar || f.botBar || 'DB12'] || 12;
+        const pedDiaMm = pDet.mDiaMm || 16;
+        const tieInfo = _jdParseTieToken(ped.tieBar || 'RB6@0.15', 'RB6', 15);
+
+        const lapRes = calcTensionDevAndLapM(pedDiaMm, fcKsc, fyKsc, spliceCls);
+        const ldhPedCm = calcLdhCm(pedDiaMm);
+        const pedHook90Cm = calcHook90Cm(pedDiaMm, 20); // max(20 cm, 12*db) resting on bottom mesh
+        const availEmbedCm = Math.max(0, ftgDcm - covBotCm - (2 * botBarDiaMm) / 10);
+        const reqCompEmbedCm = Math.max(20, (0.075 * fyKsc / Math.sqrt(Math.max(100, fcKsc))) * (pedDiaMm / 10) * 0.75);
+        const holdTieCount = Math.max(2, Math.floor(Math.max(15, availEmbedCm - 5) / 15) + 1);
+
+        // Rule 1a: Pile embedment & Covering
+        if (pCount > 0) {
+          addChk(
+            'ACI 318 / วสท. ฐานเข็ม',
+            'ระยะฝังหัวเสาเข็ม & ระยะหุ้มเหล็ก',
+            'ฝังหัวเข็ม 10 ซม. | หุ้มข้าง 7.5 ซม. | หุ้มล่าง 17.5 ซม.',
+            `ฝัง ${pileEmbedCm} ซม. | ข้าง ${covSideCm} ซม. | ล่าง ${covBotCm} ซม.`,
+            ftgDcm >= 45 ? 'OK' : (ftgDcm >= 35 ? 'WARN' : 'FAIL'),
+            ftgDcm < 45 ? 'ฐานเข็มควรหนา ≥ 45–50 ซม. เพื่อรองรับระยะฝังหัวเข็ม 10 ซม. และแรงเฉือนทะลุ' : ''
+          );
+        } else {
+          addChk(
+            'มยผ. 1101-64 ตารางที่ 13',
+            'ระยะหุ้มคอนกรีตฐานแผ่ (สัมผัสดิน)',
+            'ข้าง ≥ 7.5 ซม. | ล่าง ≥ 7.5 ซม.',
+            `ข้าง ${covSideCm} ซม. | ล่าง ${covBotCm} ซม. (หนา ${ftgDcm} ซม.)`,
+            ftgDcm >= 30 ? 'OK' : 'WARN',
+            ftgDcm < 30 ? 'ความหนาฐานแผ่ควร ≥ 30 ซม. เพื่อให้มีระยะฝังเหล็กตอม่อและกำลังเฉือนเพียงพอ' : ''
+          );
+        }
+
+        // Rule 1b: Pedestal 90-deg hook & embedment depth
+        addChk(
+          'ACI 318 Sec. 25.4.9',
+          `ระยะงอฉาก 90° และความลึกฝังเหล็กตอม่อ (${pDet.mDia})`,
+          `งอฉาก ≥ ${pedHook90Cm.toFixed(0)} ซม. (max 20ซม.,12db) | ลึกฝัง ≥ ${reqCompEmbedCm.toFixed(1)} ซม.`,
+          `งอฉาก ${pedHook90Cm.toFixed(0)} ซม. วางบนตะแกรงล่าง | ลึกฝัง ${availEmbedCm.toFixed(1)} ซม.`,
+          availEmbedCm >= reqCompEmbedCm ? 'OK' : (availEmbedCm >= reqCompEmbedCm * 0.8 ? 'WARN' : 'FAIL'),
+          availEmbedCm < reqCompEmbedCm ? `ความหนาฐาน ${ftgDcm} ซม. ทำให้ระยะฝังแนวดิ่งเหลือน้อยกว่าเกณฑ์ แนะนำเพิ่มความหนาฐานเป็น ≥ ${Math.ceil((reqCompEmbedCm + covBotCm + 4) / 5) * 5} ซม. หรือลดขนาดเหล็กแกนตอม่อ` : ''
+        );
+
+        // Rule 1c: Minimum 2 holding ties inside footing
+        addChk(
+          'รายละเอียดเหล็กยึดในฐานราก',
+          'เหล็กปลอกยึดแนวแกนตอม่อภายในความหนาฐานราก',
+          'อย่างน้อย 2 ปลอกในความหนาฐาน',
+          `จัดให้ ${holdTieCount} ปลอก (${tieInfo.dia}) ภายในฐาน`,
+          holdTieCount >= 2 ? 'OK' : 'FAIL',
+          holdTieCount < 2 ? 'ต้องเสริมเหล็กปลอกยึดเหล็กแกนตอม่อในฐานรากอย่างน้อย 2 ปลอกเพื่อกันเหล็กเอียงขณะเทคอนกรีต' : ''
+        );
+
+        // Rule 1d: Footing bottom mesh development
+        addChk(
+          'วสท. / ตำราบทที่ 6',
+          `ระยะยึดเหนี่ยวเหล็กตะแกรงล่าง (${fDet.botBar})`,
+          `ld ≥ ${(fDet.ldReqM * 100).toFixed(1)} ซม. + งอฉาก ${(fDet.hook * 100).toFixed(0)} ซม.`,
+          `ระยะที่มี ${(fDet.availLdM * 100).toFixed(1)} ซม.`,
+          fDet.okLd ? 'OK' : 'WARN',
+          !fDet.okLd ? 'ควรดัดงอฉาก 90° ที่ปลายเหล็กตะแกรงล่างทุกเส้นเพื่อช่วยยึดเหนี่ยว (Standard Hook)' : ''
+        );
+
+        return {
+          type,
+          title: `ฐานราก ${f.tag || 'F1'} – เสาตอม่อ ${ped.tag || 'C0'}`,
+          subtitle: `${pCount > 0 ? `ฐานเข็ม ${pCount} ต้น (${f.pileSize || 'I-0.22'})` : 'ฐานแผ่'} ${fDims.w.toFixed(2)}×${fDims.l.toFixed(2)}×${fDims.d.toFixed(2)} ม. | ตอม่อ ${ped.size}`,
+          fcKsc, fyKsc, spliceClass: spliceCls, swayMode,
+          dims: {
+            ftgWcm, ftgLcm, ftgDcm, pedWcm, pedLcm, pedHcm,
+            pileCount: pCount, pileSize: f.pileSize || '', pileEmbedCm,
+            covSideCm, covBotCm, availEmbedCm, holdTieCount,
+            hasTopMesh: !!(f.topBar && f.topBar !== 'none'),
+            botBarSpec: `${fDet.botBar || 'DB12'}@${Math.round((fDet.botSpace || 0.15) * 100)}`,
+            topBarSpec: f.topBar && f.topBar !== 'none' ? f.topBar : 'none',
+            pedMainSpec: ped.mainBar || '4-DB16',
+            pedTieSpec: ped.tieBar || 'RB6@0.15',
+            ftgTag: f.tag || 'F1',
+            pedTag: ped.tag || 'C0'
+          },
+          rebar: {
+            diaMm: pedDiaMm,
+            ldCm: Number(lapRes.ldCm.toFixed(1)),
+            ldhCm: Number(ldhPedCm.toFixed(1)),
+            hook90Cm: Number(pedHook90Cm.toFixed(1)),
+            lapLenCm: Number(lapRes.lapCm.toFixed(1)),
+            spliceClassLabel: lapRes.classLabel,
+            loCm: Math.max(pedWcm, pedLcm, 45),
+            soCm: Math.min(8 * pedDiaMm / 10, 24 * tieInfo.mm / 10, Math.min(pedWcm, pedLcm) / 2, 15),
+            crankSlope: null
+          },
+          checks,
+          status: _jdWorstStatus(checks)
+        };
+      }
+
+      // =====================================================================
+      // 2) PEDESTAL – GROUND BEAM – COL F1 (PED-GB-C1)
+      // =====================================================================
+      if (type === 'PED-GB-C1') {
+        const ped = input.pedestal || input.colBelow || { floor: 0, tag: 'C0', size: '0.25x0.25', h: 1.20, mainBar: '4-DB16', tieBar: 'RB6@0.15' };
+        const col1 = input.colAbove || { floor: 1, tag: 'C1', size: '0.25x0.25', h: 3.20, mainBar: '4-DB16', tieBar: 'RB6@0.15' };
+        const gbList = Array.isArray(input.beams) && input.beams.length > 0
+          ? input.beams
+          : [{ floor: 1, tag: 'GB1', size: '0.20x0.40', length: 4.0, topBar: '2-DB16', botBar: '2-DB16', stirrup: 'RB6@0.15' }];
+        const repGb = gbList.reduce((best, b) => {
+          const [, bh] = (b.size || '0.20x0.40').split('x').map(Number);
+          const [, bhBest] = (best.size || '0.20x0.40').split('x').map(Number);
+          return (bh || 0) > (bhBest || 0) ? b : best;
+        }, gbList[0]);
+
+        const pedDims = getColDims(ped);
+        const col1Dims = getColDims(col1);
+        const [gbWm, gbHm] = (repGb.size || '0.20x0.40').split('x').map(Number);
+        const pedWcm = Math.round(pedDims.w * 100), pedLcm = Math.round(pedDims.l * 100);
+        const col1Wcm = Math.round(col1Dims.w * 100), col1Lcm = Math.round(col1Dims.l * 100);
+        const col1Hcm = Math.round(col1Dims.h * 100);
+        const gbWcm = Math.round((gbWm || 0.20) * 100);
+        const gbHcm = Math.round((gbHm || 0.40) * 100);
+
+        const pedDet = computeColumnRebarDetail(ped);
+        const col1Det = computeColumnRebarDetail(col1);
+        const gbDet = computeBeamRebarDetail(repGb);
+        const mainDiaMm = Math.max(pedDet.mDiaMm || 16, col1Det.mDiaMm || 16);
+        const tieInfo = _jdParseTieToken(col1.tieBar || 'RB6@0.15', 'RB6', 15);
+        const lapRes = calcTensionDevAndLapM(mainDiaMm, fcKsc, fyKsc, spliceCls);
+        const ldhCm = calcLdhCm(mainDiaMm);
+        const hook90Cm = calcHook90Cm(mainDiaMm, 15);
+
+        const clearHcm = Math.max(120, col1Hcm - gbHcm);
+        const loCm = Math.round(Math.max(col1Wcm, col1Lcm, clearHcm / 6, 45));
+        const soReqCm = Math.round(Math.min((8 * mainDiaMm) / 10, (24 * tieInfo.mm) / 10, Math.min(col1Wcm, col1Lcm) / 2, 15) * 10) / 10;
+        const availSpliceCm = Math.round((col1Det.availSpliceZone || Math.max(0.4, (col1Dims.h - 2 * (loCm / 100)))) * 100);
+        const lapCm = Number(lapRes.lapCm.toFixed(1));
+
+        // Offset crank slope check if column narrows from pedestal to F1
+        const dxCm = Math.max(Math.abs(pedWcm - col1Wcm), Math.abs(pedLcm - col1Lcm)) / 2;
+        const crankRunCm = Math.max(18, gbHcm - 8);
+        const crankSlopeRatio = dxCm > 0.1 ? (crankRunCm / dxCm) : Infinity; // e.g., >= 6 means <= 1:6
+        const useSeparateDowels = dxCm > 7.5 || (dxCm > 0.1 && crankSlopeRatio < 6.0);
+
+        // Rule 2a: Continuous bar through GB to mid-height splice zone
+        addChk(
+          'ACI 318 Sec. 25.5.2',
+          `ระยะต่อทาบเหล็กเสาช่วงกลางชั้น 1 (${lapRes.classLabel})`,
+          `lap = ${lapCm.toFixed(1)} ซม. ≤ ช่วงทาบได้ ${availSpliceCm} ซม.`,
+          `ทาบ ${lapCm.toFixed(1)} ซม. (${lapRes.lapRatioDb}db) | ว่าง ${availSpliceCm} ซม.`,
+          lapCm <= availSpliceCm ? 'OK' : (lapCm <= availSpliceCm * 1.25 ? 'WARN' : 'FAIL'),
+          lapCm > availSpliceCm ? `ระยะทาบ ${lapCm.toFixed(0)} ซม. ยาวเกินช่วงกลางเสาชั้น 1 แนะนำสลับจุดทาบ ≤50% (Class A: 1.0ld) หรือลดขนาดเหล็กแกน` : ''
+        );
+
+        // Rule 2b: Cranked offset slope <= 1:6
+        if (dxCm > 0.1) {
+          addChk(
+            'ACI 318 Sec. 10.7.4',
+            'ความลาดเอียงการดัดคอขวดเหล็กเสา (Offset Crank ≤ 1:6)',
+            'ความลาด ≤ 1:6 และเยื้อง ≤ 7.5 ซม.',
+            `เยื้อง ${dxCm.toFixed(1)} ซม. ในระยะ ${crankRunCm} ซม. (1:${crankSlopeRatio.toFixed(1)})`,
+            !useSeparateDowels ? 'OK' : 'FAIL',
+            useSeparateDowels ? 'หน้าตัดเสาลดขนาดชันเกิน 1:6 ห้ามดัดเหล็กคอขวด ให้ตัดเหล็กตอม่อและเสียบเหล็กเดือย (Separate Dowels) แทน' : ''
+          );
+        } else {
+          addChk(
+            'ACI 318 Sec. 10.7.4',
+            'ความต่อเนื่องแนวเหล็กแกนตอม่อ → เสาชั้น 1',
+            'ลากตรงต่อเนื่องผ่านคานคอดิน (ไม่ดัดคอขวด)',
+            `หน้าตัดเท่ากัน ${pedWcm}×${pedLcm} ซม. → ลากตรง 100%`,
+            'OK', ''
+          );
+        }
+
+        // Rule 2c: Confinement zone lo & tie spacing so
+        addChk(
+          'มยผ. 1302 / ACI 318',
+          `เขตปลอกถี่หัว-โคนเสา (lo) & ระยะปลอก (so)`,
+          `lo ≥ ${loCm} ซม. | so ≤ ${soReqCm.toFixed(1)} ซม.`,
+          `ปลอกใช้ ${tieInfo.dia}@${tieInfo.spaceCm.toFixed(0)} ซม.`,
+          tieInfo.spaceCm <= soReqCm + 0.5 ? 'OK' : 'WARN',
+          tieInfo.spaceCm > soReqCm + 0.5 ? `ในระยะ lo = ${loCm} ซม. เหนือคานคอดิน ควรรัดปลอกถี่ขึ้นเป็น ${tieInfo.dia}@${Math.floor(soReqCm)} ซม.` : ''
+        );
+
+        // Rule 2d: Ties inside GB joint
+        const jointTies = Math.max(2, Math.floor((gbHcm - 8) / Math.min(soReqCm, 12)));
+        addChk(
+          'ข้อต่อคานคอดิน–เสาตอม่อ',
+          'เหล็กปลอกเสาต่อเนื่องผ่านในเนื้อคานคอดิน (GB Core)',
+          'อย่างน้อย 2 ปลอกภายในความลึกคานคอดิน',
+          `จัดให้ ${jointTies} ปลอก (${tieInfo.dia}) ผ่านช่วงคานลึก ${gbHcm} ซม.`,
+          'OK', ''
+        );
+
+        return {
+          type,
+          title: `เสาตอม่อ ${ped.tag || 'C0'} – คานคอดิน ${repGb.tag || 'GB'} – เสาชั้น 1 ${col1.tag || 'C1'}`,
+          subtitle: `ตอม่อ ${ped.size} → คาน ${repGb.size} → เสา ${col1.size} | ${lapRes.classLabel}`,
+          fcKsc, fyKsc, spliceClass: spliceCls, swayMode,
+          dims: {
+            pedWcm, pedLcm, col1Wcm, col1Lcm, col1Hcm, gbWcm, gbHcm,
+            dxCm, crankRunCm, useSeparateDowels,
+            availSpliceCm, jointTies,
+            pedMainSpec: ped.mainBar || '4-DB16',
+            col1MainSpec: col1.mainBar || '4-DB16',
+            col1TieSpec: col1.tieBar || 'RB6@0.15',
+            gbTopSpec: repGb.topBar || '2-DB16',
+            gbBotSpec: repGb.botBar || '2-DB16',
+            gbStirSpec: repGb.stirrup || 'RB6@0.15',
+            gbTag: repGb.tag || 'GB1',
+            pedTag: ped.tag || 'C0',
+            col1Tag: col1.tag || 'C1',
+            hasBothSidesGB: gbList.length >= 2
+          },
+          rebar: {
+            diaMm: mainDiaMm,
+            ldCm: Number(lapRes.ldCm.toFixed(1)),
+            ldhCm: Number(ldhCm.toFixed(1)),
+            hook90Cm: Number(hook90Cm.toFixed(1)),
+            lapLenCm: lapCm,
+            spliceClassLabel: lapRes.classLabel,
+            loCm,
+            soCm: soReqCm,
+            crankSlope: dxCm > 0.1 ? `1:${crankSlopeRatio.toFixed(1)}` : 'ตรง (0)'
+          },
+          checks,
+          status: _jdWorstStatus(checks)
+        };
+      }
+
+      // =====================================================================
+      // 3) BEAM – COLUMN JOINTS (BC-INT, BC-EXT, BC-CORNER, BC-ROOF)
+      // =====================================================================
+      const colBelow = input.colBelow || { floor: 1, tag: 'C1', size: '0.25x0.25', h: 3.20, mainBar: '4-DB16', tieBar: 'RB6@0.15' };
+      const colAbove = (type === 'BC-ROOF') ? null : (input.colAbove || colBelow);
+      const beamList = Array.isArray(input.beams) && input.beams.length > 0
+        ? input.beams
+        : [{ floor: 2, tag: 'B1', size: '0.20x0.40', length: 4.0, topBar: '2-DB16', botBar: '3-DB16', stirrup: 'RB6@0.15' }];
+
+      const cRef = colBelow || colAbove;
+      const cDims = getColDims(cRef);
+      const cAboveDims = colAbove ? getColDims(colAbove) : cDims;
+      const colWcm = Math.round(cDims.w * 100);
+      const colLcm = Math.round(cDims.l * 100);
+      const colDepthCm = Math.min(colWcm, colLcm); // critical core depth in framing direction
+      const colWidthCm = Math.max(colWcm, colLcm);
+      const colHcm = Math.round((cDims.h || 3.20) * 100);
+
+      const cDetBelow = computeColumnRebarDetail(cRef);
+      const cDetAbove = colAbove ? computeColumnRebarDetail(colAbove) : null;
+      const colDiaMm = cDetBelow.mDiaMm || 16;
+      const colTieInfo = _jdParseTieToken(cRef.tieBar || 'RB6@0.15', 'RB6', 15);
+      const covColCm = 3.5;
+
+      // Analyze all beams framing into this joint
+      let maxBeamHcm = 40, minBeamWcm = 20, maxBeamWcm = 20;
+      let maxTopBar = { n: 2, dia: 'DB16', mm: 16 };
+      let maxBotBar = { n: 2, dia: 'DB16', mm: 16 };
+      let repBeam = beamList[0];
+      let sumMnbTonM = 0;
+      let hasXBeam = false, hasYBeam = false;
+
+      beamList.forEach(b => {
+        const [bwM, bhM] = (b.size || '0.20x0.40').split('x').map(Number);
+        const bwCm = Math.round((bwM || 0.20) * 100);
+        const bhCm = Math.round((bhM || 0.40) * 100);
+        if (bhCm >= maxBeamHcm) { maxBeamHcm = bhCm; repBeam = b; }
+        minBeamWcm = Math.min(minBeamWcm, bwCm);
+        maxBeamWcm = Math.max(maxBeamWcm, bwCm);
+        const tb = _jdParseBarToken(b.topBar, 2, 'DB16');
+        const bb = _jdParseBarToken(b.botBar, 2, 'DB16');
+        if (tb.mm > maxTopBar.mm || (tb.mm === maxTopBar.mm && tb.n > maxTopBar.n)) maxTopBar = tb;
+        if (bb.mm > maxBotBar.mm || (bb.mm === maxBotBar.mm && bb.n > maxBotBar.n)) maxBotBar = bb;
+        const bDet = computeBeamRebarDetail(b);
+        sumMnbTonM += Math.max(bDet.phiMnTop || 0, bDet.phiMnBot || 0);
+        if (b.start && b.end) {
+          if (Math.abs(b.end.i - b.start.i) >= Math.abs(b.end.j - b.start.j)) hasXBeam = true;
+          else hasYBeam = true;
+        }
+      });
+      const hasOrthoBeams = (hasXBeam && hasYBeam) || type === 'BC-CORNER' || type === 'BC-INT' || beamList.length >= 2;
+      const repBeamDet = computeBeamRebarDetail(repBeam);
+      const beamStirInfo = _jdParseTieToken(repBeam.stirrup || 'RB6@0.15', 'RB6', 15);
+
+      const ldhTopCm = calcLdhCm(maxTopBar.mm);
+      const ldhBotCm = calcLdhCm(maxBotBar.mm);
+      const ldhColRoofCm = calcLdhCm(colDiaMm);
+      const hookTopCm = calcHook90Cm(maxTopBar.mm, 15);
+      const hookBotCm = calcHook90Cm(maxBotBar.mm, 15);
+      const availLdhCm = Math.max(5, colDepthCm - covColCm - (colTieInfo.mm / 10));
+      const lapRes = calcTensionDevAndLapM(colDiaMm, fcKsc, fyKsc, spliceCls);
+
+      const clearHcm = Math.max(120, colHcm - maxBeamHcm);
+      const loCm = Math.round(Math.max(colWidthCm, clearHcm / 6, 45));
+      const soReqCm = Math.round(Math.min((8 * colDiaMm) / 10, (24 * colTieInfo.mm) / 10, colDepthCm / 2, 15) * 10) / 10;
+      const jointTiesCount = Math.max(2, Math.floor((maxBeamHcm - 8) / Math.max(7.5, Math.min(soReqCm, 12))) + 1);
+
+      const isTerminating = (type === 'BC-EXT' || type === 'BC-CORNER' || type === 'BC-ROOF');
+
+      // Rule 3a: Hook development length ldh (Exterior / Corner / Roof) or Continuous Bar 20*db (Interior)
+      if (isTerminating) {
+        const reqColForTop = Math.ceil(ldhTopCm + covColCm + colTieInfo.mm / 10);
+        addChk(
+          'ACI 318 Sec. 25.4.3',
+          `ระยะล้วงงอฉากเหล็กบนคานเข้าหัวเสา ldh (${maxTopBar.dia})`,
+          `avail ≥ ldh = ${ldhTopCm.toFixed(1)} ซม. (งอปลาย ${hookTopCm.toFixed(0)} ซม.)`,
+          `ระยะล้วงในเสา ${colDepthCm} ซม. = ${availLdhCm.toFixed(1)} ซม.`,
+          availLdhCm >= ldhTopCm ? 'OK' : 'FAIL',
+          availLdhCm < ldhTopCm ? `ระยะล้วง ${availLdhCm.toFixed(1)} ซม. ไม่พอสำหรับ ${maxTopBar.dia} (ต้องการ ${ldhTopCm.toFixed(1)} ซม.) → แนะนำลดขนาดเหล็กคาน (เช่น DB20→DB16/DB12) หรือขยายเสา ≥ ${reqColForTop} ซม.` : ''
+        );
+        const reqColForBot = Math.ceil(ldhBotCm + covColCm + colTieInfo.mm / 10);
+        addChk(
+          'ACI 318 Sec. 25.4.3',
+          `ระยะล้วงงอฉากเหล็กล่างคานเข้าหัวเสา ldh (${maxBotBar.dia})`,
+          `avail ≥ ldh = ${ldhBotCm.toFixed(1)} ซม. (งอปลาย ${hookBotCm.toFixed(0)} ซม.)`,
+          `ระยะล้วงในเสา ${colDepthCm} ซม. = ${availLdhCm.toFixed(1)} ซม.`,
+          availLdhCm >= ldhBotCm ? 'OK' : 'FAIL',
+          availLdhCm < ldhBotCm ? `ระยะล้วงเหล็กล่างไม่พอสำหรับ ${maxBotBar.dia} → แนะนำลดขนาดเหล็กหรือขยายเสา ≥ ${reqColForBot} ซม.` : ''
+        );
+      } else {
+        const req20dbCm = (20 * Math.max(maxTopBar.mm, maxBotBar.mm)) / 10;
+        addChk(
+          'ACI 318 Sec. 18.8.2.3',
+          `ความลึกเสาเทียบเหล็กคานต่อเนื่องผ่านหัวเสา (20db — ${maxTopBar.dia})`,
+          `h_col ≥ 20db = ${req20dbCm.toFixed(1)} ซม.`,
+          `h_col = ${colDepthCm} ซม.`,
+          colDepthCm >= req20dbCm ? 'OK' : 'WARN',
+          colDepthCm < req20dbCm ? `เสาลึก ${colDepthCm} ซม. น้อยกว่า 20db (${req20dbCm.toFixed(0)} ซม.) อาจเกิด Bond Slip ในข้อต่อเมื่อมีแผ่นดินไหว แนะนำขยายเสาหรือลดขนาดเหล็กคาน` : ''
+        );
+      }
+
+      // Roof special check: column bar 90-deg bend into roof beam
+      if (type === 'BC-ROOF') {
+        const availRoofVertCm = Math.max(10, maxBeamHcm - 5);
+        addChk(
+          'ข้อต่อหลังคา (Roof Cap)',
+          `เหล็กแกนเสางอฉาก 90° เข้าคานหลังคา (${cDetBelow.mDia})`,
+          `ความลึกคาน ≥ ldh = ${ldhColRoofCm.toFixed(1)} ซม.`,
+          `คานลึก ${maxBeamHcm} ซม. (ฝังได้ ${availRoofVertCm.toFixed(0)} ซม.)`,
+          availRoofVertCm >= ldhColRoofCm ? 'OK' : 'WARN',
+          availRoofVertCm < ldhColRoofCm ? `คานหลังคาลึก ${maxBeamHcm} ซม. น้อยกว่า ldh เหล็กเสา (${ldhColRoofCm.toFixed(1)} ซม.) แนะนำดัดปลายเหล็กเสางอฉากเข้าคาน ≥ ${calcHook90Cm(colDiaMm, 20).toFixed(0)} ซม.` : ''
+        );
+      }
+
+      // Rule 3b: Joint shear ties continuing through beam-column core
+      addChk(
+        'มยผ. 1302 / ACI 318 Sec. 18.8.4',
+        'เหล็กปลอกเสาต่อเนื่องผ่านแกนข้อต่อ (Joint Shear Ties)',
+        `รัดปลอกต่อเนื่องในข้อต่อ @${Math.round(soReqCm)} ซม. (อย่างน้อย 2–3 ปลอก)`,
+        `จัดให้ ${jointTiesCount} ปลอก (${colTieInfo.dia}) ผ่านช่วงคานลึก ${maxBeamHcm} ซม.`,
+        colTieInfo.spaceCm <= soReqCm + 0.5 ? 'OK' : 'WARN',
+        colTieInfo.spaceCm > soReqCm + 0.5 ? `ปลอกเสาปัจจุบัน @${colTieInfo.spaceCm.toFixed(0)} ซม. ห่างกว่าเกณฑ์เขตข้อต่อ (@${soReqCm.toFixed(0)} ซม.) ให้เพิ่มปลอกถี่ในข้อต่อและช่วง lo = ${loCm} ซม.` : ''
+      );
+
+      // Rule 3c: X/Y bar layer separation
+      const layerOffsetCm = Number(((Math.max(maxTopBar.mm, maxBotBar.mm) / 10) + 1.5).toFixed(1));
+      addChk(
+        'การแยกชั้นเหล็ก 2 แกน (X/Y Layering)',
+        'ระยะเหลื่อมระดับเหล็กคานแกน X และแกน Y ในจุดต่อ',
+        `แยกชั้น Δz ≈ ${layerOffsetCm} ซม. (คานหลักอยู่ชั้นนอก)`,
+        hasOrthoBeams ? `คานตั้งฉาก 2 ทิศทาง — แยกชั้น Δz = ${layerOffsetCm} ซม.` : 'คานแนวเดียว (ไม่มีจุดตัดแกนตั้งฉาก)',
+        (!hasOrthoBeams || maxBeamHcm >= 30) ? 'OK' : 'WARN',
+        (hasOrthoBeams && maxBeamHcm < 30) ? 'คานตื้นกว่า 30 ซม. การแยกชั้นเหล็ก X/Y จะทำให้แขนแรง d ลดลงมาก ควรเพิ่มความลึกคาน ≥ 35 ซม.' : ''
+      );
+
+      // Rule 3d: Beam width >= 0.75 * Column width
+      const widthRatio = minBeamWcm / Math.max(1, colWidthCm);
+      addChk(
+        'ACI 318 / วสท. สัดส่วนข้อต่อ',
+        'ความกว้างคานเทียบความกว้างเสา (b_beam ≥ 0.75·b_col)',
+        `≥ 0.75 (≥ ${(0.75 * colWidthCm).toFixed(1)} ซม.)`,
+        `b_beam = ${minBeamWcm} / b_col = ${colWidthCm} ซม. (${widthRatio.toFixed(2)})`,
+        widthRatio >= 0.75 ? 'OK' : 'WARN',
+        widthRatio < 0.75 ? `คานแคบกว่า 0.75 เท่าของเสา เหล็กแกนคานบางเส้นจะอยู่นอกแนวคาน ควรขยายความกว้างคานหรือจัดปลอกข้อต่อให้รัดครบ` : ''
+      );
+
+      // Rule 3e: SCWB ratio >= 1.20 (reusing column & beam rebar details + seismic context)
+      const calcColMnApprox = (cd, wCm, lCm) => {
+        if (!cd) return 0;
+        const asCm2 = (cd.mCount || 4) * (BAR_AREA_CM2[cd.mDia] || 2.011);
+        const dEff = Math.max(12, Math.min(wCm, lCm) - 4.5);
+        // Nominal flexural capacity with moderate axial compression (~0.15 Ag f'c)
+        return (0.5 * asCm2 * fyKsc * (dEff - 4.5) + 0.10 * fcKsc * wCm * lCm * (dEff * 0.35)) / 100000;
+      };
+      const mncBelow = calcColMnApprox(cDetBelow, colWcm, colLcm);
+      const mncAbove = cDetAbove ? calcColMnApprox(cDetAbove, Math.round(cAboveDims.w * 100), Math.round(cAboveDims.l * 100)) : 0;
+      const sumMnc = mncBelow + mncAbove;
+      // For framing in one plane, take up to 2 opposing beams (or max beam * framing factor)
+      const planeBeamsMnb = type === 'BC-INT'
+        ? Math.max(0.5, sumMnbTonM * 0.5)
+        : Math.max(0.5, Math.max(repBeamDet.phiMnTop || 1, repBeamDet.phiMnBot || 1) / 0.90);
+      const localScwb = sumMnc / Math.max(0.2, planeBeamsMnb);
+      const scwbVal = (type !== 'BC-ROOF') ? localScwb : (eqInfo ? eqInfo.scwbRatio : localScwb);
+      const isHighDuct = eqInfo && (eqInfo.R >= 8.0 || eqInfo.sdcCode === 'ง');
+      addChk(
+        'มยผ. 1302 (SCWB)',
+        'กลไกเสาแข็ง–คานอ่อน (ΣMnc / ΣMnb ≥ 1.20)',
+        '≥ 1.20',
+        type === 'BC-ROOF' ? 'ยกเว้นที่ระดับหลังคา (Top Story)' : `ΣMnc/ΣMnb = ${scwbVal.toFixed(2)}`,
+        type === 'BC-ROOF' ? 'OK' : (scwbVal >= 1.20 ? 'OK' : (isHighDuct ? 'FAIL' : 'WARN')),
+        (type !== 'BC-ROOF' && scwbVal < 1.20) ? 'อัตราส่วนกำลังดัดเสาต่อคานต่ำกว่า 1.20 แนะนำเพิ่มขนาดหน้าตัดหรือเหล็กแกนเสาเพื่อป้องกัน Soft Story' : ''
+      );
+
+      // Crank check if column above narrows compared to column below
+      const dxColCm = colAbove ? Math.max(Math.abs(colWcm - Math.round(cAboveDims.w * 100)), Math.abs(colLcm - Math.round(cAboveDims.l * 100))) / 2 : 0;
+      const crankRunCol = Math.max(18, maxBeamHcm - 8);
+      const crankSlopeCol = dxColCm > 0.1 ? (crankRunCol / dxColCm) : Infinity;
+      if (dxColCm > 0.1) {
+        addChk(
+          'ACI 318 Sec. 10.7.4',
+          'การลดหน้าตัดเสาผ่านข้อต่อ (Offset Crank ≤ 1:6)',
+          '≤ 1:6 และเยื้อง ≤ 7.5 ซม.',
+          `เยื้อง ${dxColCm.toFixed(1)} ซม. (1:${crankSlopeCol.toFixed(1)})`,
+          (dxColCm <= 7.5 && crankSlopeCol >= 6.0) ? 'OK' : 'FAIL',
+          (dxColCm > 7.5 || crankSlopeCol < 6.0) ? 'ความลาดชันดัดคอขวดเกิน 1:6 ให้ใช้เหล็กเดือยเสริมแยกแทนการดัดคอขวด' : ''
+        );
+      }
+
+      const typeLabelMap = {
+        'BC-INT': 'จุดต่อคาน–เสากลาง (Interior)',
+        'BC-EXT': 'จุดต่อคาน–เสาริม (Exterior)',
+        'BC-CORNER': 'จุดต่อคาน–เสามุม (Corner)',
+        'BC-ROOF': 'จุดต่อคาน–เสาหลังคา (Roof)'
+      };
+
+      return {
+        type,
+        title: `${typeLabelMap[type] || type} — เสา ${cRef.tag || 'C1'} + คาน ${repBeam.tag || 'B1'}`,
+        subtitle: `เสา ${cRef.size} (${cRef.mainBar}) | คาน ${repBeam.size} (บน ${maxTopBar.n}-${maxTopBar.dia}, ล่าง ${maxBotBar.n}-${maxBotBar.dia})`,
+        fcKsc, fyKsc, spliceClass: spliceCls, swayMode,
+        dims: {
+          colWcm, colLcm, colDepthCm, colWidthCm, colHcm,
+          colAboveWcm: Math.round(cAboveDims.w * 100),
+          colAboveLcm: Math.round(cAboveDims.l * 100),
+          beamWcm: maxBeamWcm, beamHcm: maxBeamHcm,
+          covColCm, covBeamCm: 3.0,
+          availLdhCm: Number(availLdhCm.toFixed(1)),
+          jointTiesCount, hasOrthoBeams, layerOffsetCm,
+          dxColCm,
+          colTag: cRef.tag || 'C1',
+          colAboveTag: colAbove ? (colAbove.tag || 'C2') : '',
+          beamTag: repBeam.tag || 'B1',
+          colMainSpec: cRef.mainBar || '4-DB16',
+          colTieSpec: cRef.tieBar || 'RB6@0.15',
+          beamTopSpec: `${maxTopBar.n}-${maxTopBar.dia}`,
+          beamBotSpec: `${maxBotBar.n}-${maxBotBar.dia}`,
+          beamStirSpec: repBeam.stirrup || 'RB6@0.15',
+          beamCount: beamList.length
+        },
+        rebar: {
+          topDiaMm: maxTopBar.mm,
+          botDiaMm: maxBotBar.mm,
+          colDiaMm,
+          ldCm: Number(lapRes.ldCm.toFixed(1)),
+          ldhCm: Number(Math.max(ldhTopCm, ldhBotCm).toFixed(1)),
+          ldhTopCm: Number(ldhTopCm.toFixed(1)),
+          ldhBotCm: Number(ldhBotCm.toFixed(1)),
+          ldhColRoofCm: Number(ldhColRoofCm.toFixed(1)),
+          hook90Cm: Number(hookTopCm.toFixed(1)),
+          hookBot90Cm: Number(hookBotCm.toFixed(1)),
+          lapLenCm: Number(lapRes.lapCm.toFixed(1)),
+          spliceClassLabel: lapRes.classLabel,
+          loCm,
+          soCm: soReqCm,
+          crankSlope: dxColCm > 0.1 ? `1:${crankSlopeCol.toFixed(1)}` : 'ตรง (0)'
+        },
+        checks,
+        status: _jdWorstStatus(checks)
+      };
+    }
+
+    // --- LAYER 2: AUTO-DETECTOR — scanModelJoints() ---
+    function scanModelJoints() {
+      const hasAnyModel = (footings.length > 0 || columns.length > 0 || beams.length > 0);
+      if (!hasAnyModel) {
+        const sample1Spec = calculateJointSpec({
+          type: 'FTG-PED',
+          footing: { tag: 'F1', w: 0.60, l: 1.10, d: 0.60, pileCount: 2, pileSize: 'I-0.22', botBar: 'DB16', botSpace: 0.15, topBar: 'DB12@0.20', tieBar: '2-RB9' },
+          pedestal: { floor: 0, tag: 'C0', size: '0.25x0.25', h: 1.20, mainBar: '4-DB16', tieBar: 'RB6@0.15' }
+        });
+        const sample2Spec = calculateJointSpec({
+          type: 'BC-EXT',
+          colBelow: { floor: 1, tag: 'C1', size: '0.25x0.25', h: 3.20, mainBar: '4-DB16', tieBar: 'RB6@0.15' },
+          colAbove: { floor: 2, tag: 'C2', size: '0.25x0.25', h: 3.20, mainBar: '4-DB16', tieBar: 'RB6@0.15' },
+          beams: [{ floor: 2, tag: 'B1', size: '0.20x0.40', length: 4.0, topBar: '2-DB16', botBar: '3-DB16', stirrup: 'RB6@0.15' }]
+        });
+        return [
+          { id: 'J1', code: 'FTG-PED', group: 'ฐานราก – ตอม่อ', title: `${sample1Spec.title} (ตัวอย่าง)`, count: 1, sampleLocations: 'ตัวอย่าง (ผังยังว่าง)', status: sample1Spec.status, isSample: true, spec: sample1Spec },
+          { id: 'J2', code: 'BC-EXT', group: 'จุดต่อคาน – เสา', title: `${sample2Spec.title} (ตัวอย่าง)`, count: 1, sampleLocations: 'ตัวอย่าง (ผังยังว่าง)', status: sample2Spec.status, isSample: true, spec: sample2Spec }
+        ];
+      }
+
+      const roofFl = getRoofFloor();
+      const colMap = new Map();
+      columns.forEach(c => colMap.set(`${c.floor}_${c.i}_${c.j}`, c));
+
+      const ftgMap = new Map();
+      footings.forEach(f => ftgMap.set(`${f.i}_${f.j}`, f));
+
+      // Map beams touching each (floor, i, j) node with direction flags
+      const nodeBeamsMap = new Map();
+      const pushNodeBeam = (fl, i, j, b, dir) => {
+        const k = `${fl}_${i}_${j}`;
+        if (!nodeBeamsMap.has(k)) nodeBeamsMap.set(k, { beams: [], dirs: new Set() });
+        const entry = nodeBeamsMap.get(k);
+        if (!entry.beams.includes(b)) entry.beams.push(b);
+        entry.dirs.add(dir);
+      };
+      beams.forEach(b => {
+        if (!b.start || !b.end) return;
+        const di = b.end.i - b.start.i;
+        const dj = b.end.j - b.start.j;
+        if (Math.abs(di) >= Math.abs(dj)) {
+          const dirS = di >= 0 ? '+X' : '-X';
+          const dirE = di >= 0 ? '-X' : '+X';
+          pushNodeBeam(b.floor, b.start.i, b.start.j, b, dirS);
+          pushNodeBeam(b.floor, b.end.i, b.end.j, b, dirE);
+        } else {
+          const dirS = dj >= 0 ? '+Y' : '-Y';
+          const dirE = dj >= 0 ? '-Y' : '+Y';
+          pushNodeBeam(b.floor, b.start.i, b.start.j, b, dirS);
+          pushNodeBeam(b.floor, b.end.i, b.end.j, b, dirE);
+        }
+      });
+
+      const buckets = new Map();
+      const addInstance = (sig, code, group, locLabel, jointInput) => {
+        if (!buckets.has(sig)) {
+          const spec = calculateJointSpec(jointInput);
+          buckets.set(sig, { code, group, spec, locs: [] });
+        }
+        buckets.get(sig).locs.push(locLabel);
+      };
+
+      // 1) FTG-PED
+      footings.forEach(f => {
+        const ped = colMap.get(`0_${f.i}_${f.j}`) || { floor: 0, tag: 'C0', size: '0.25x0.25', h: DEFAULT_COL_H[0] || 1.2, mainBar: '4-DB16', tieBar: 'RB6@0.15' };
+        const loc = `${getGridLabelY(f.j)}-${getGridLabelX(f.i)}`;
+        const sig = `FTG-PED|${f.tag}|${f.w}|${f.l}|${f.d}|${f.pileCount||0}|${f.botBar}|${ped.size}|${ped.mainBar}|${ped.tieBar}`;
+        addInstance(sig, 'FTG-PED', 'ฐานราก – ตอม่อ', loc, { type: 'FTG-PED', footing: f, pedestal: ped });
+      });
+
+      // 2) PED-GB-C1
+      columns.filter(c => c.floor === 0).forEach(ped => {
+        const c1 = colMap.get(`1_${ped.i}_${ped.j}`);
+        const gbEntry = nodeBeamsMap.get(`1_${ped.i}_${ped.j}`);
+        if (!c1 && !gbEntry) return;
+        const cAbove = c1 || { floor: 1, tag: 'C1', size: ped.size, h: DEFAULT_COL_H[1] || 3.2, mainBar: ped.mainBar, tieBar: ped.tieBar };
+        const gbs = gbEntry ? gbEntry.beams : [];
+        const repGb = gbs[0];
+        const loc = `${getGridLabelY(ped.j)}-${getGridLabelX(ped.i)}`;
+        const sig = `PED-GB-C1|${ped.size}|${ped.mainBar}|${cAbove.size}|${cAbove.mainBar}|${cAbove.tieBar}|${repGb ? repGb.size + '|' + repGb.topBar : 'none'}`;
+        addInstance(sig, 'PED-GB-C1', 'ตอม่อ – คานคอดิน – เสาชั้น 1', loc, { type: 'PED-GB-C1', pedestal: ped, colAbove: cAbove, beams: gbs });
+      });
+
+      // 3) BC-INT, BC-EXT, BC-CORNER, BC-ROOF across floors 1..roofFl
+      const maxXIdx = gridX.length;
+      const maxYIdx = gridY.length;
+      nodeBeamsMap.forEach((entry, key) => {
+        const [flStr, iStr, jStr] = key.split('_');
+        const fl = parseInt(flStr, 10);
+        const i = parseInt(iStr, 10);
+        const j = parseInt(jStr, 10);
+        if (fl < 1) return;
+
+        const colBelow = colMap.get(`${fl - 1}_${i}_${j}`) || null;
+        const colAbove = colMap.get(`${fl}_${i}_${j}`) || null;
+        if (!colBelow && !colAbove) return;
+
+        // Skip floor 1 GB if it's purely handled by PED-GB-C1? Keep floor >= 2 for BC-*,
+        // and if floor 1 has no pedestal (rare), still classify it as BC-*.
+        if (fl === 1 && colBelow && colBelow.floor === 0 && colAbove) return;
+
+        let code = 'BC-EXT';
+        if (fl >= roofFl || (!colAbove && colBelow)) {
+          code = 'BC-ROOF';
+        } else {
+          const dirs = entry.dirs;
+          const hasPosX = dirs.has('+X'), hasNegX = dirs.has('-X');
+          const hasPosY = dirs.has('+Y'), hasNegY = dirs.has('-Y');
+          const xCount = (hasPosX ? 1 : 0) + (hasNegX ? 1 : 0);
+          const yCount = (hasPosY ? 1 : 0) + (hasNegY ? 1 : 0);
+          const isGridCorner = (i === 0 || i === maxXIdx) && (j === 0 || j === maxYIdx);
+          if (xCount === 2 && yCount === 2) {
+            code = 'BC-INT';
+          } else if ((xCount === 1 && yCount === 1) || (isGridCorner && entry.beams.length <= 2)) {
+            code = 'BC-CORNER';
+          } else if (xCount + yCount >= 4) {
+            code = 'BC-INT';
+          } else {
+            code = 'BC-EXT';
+          }
+        }
+
+        const cRef = colBelow || colAbove;
+        const maxBm = entry.beams.reduce((best, b) => {
+          const [, bh] = (b.size || '0.20x0.40').split('x').map(Number);
+          const [, bhB] = (best.size || '0.20x0.40').split('x').map(Number);
+          return (bh || 0) > (bhB || 0) ? b : best;
+        }, entry.beams[0]);
+        const maxTopDia = entry.beams.reduce((m, b) => Math.max(m, _jdParseBarToken(b.topBar).mm), 0);
+        const maxBotDia = entry.beams.reduce((m, b) => Math.max(m, _jdParseBarToken(b.botBar).mm), 0);
+        const flLbl = fl === roofFl ? 'RF' : `F${fl}`;
+        const loc = `${flLbl}:${getGridLabelY(j)}-${getGridLabelX(i)}`;
+        const sig = `${code}|${cRef.size}|${cRef.mainBar}|${cRef.tieBar}|${colAbove ? colAbove.size : 'none'}|${maxBm.size}|${maxTopDia}|${maxBotDia}`;
+        addInstance(sig, code, 'จุดต่อคาน – เสา', loc, {
+          type: code,
+          colBelow: colBelow || colAbove,
+          colAbove: code === 'BC-ROOF' ? null : colAbove,
+          beams: entry.beams
+        });
+      });
+
+      const order = { 'FTG-PED': 1, 'PED-GB-C1': 2, 'BC-INT': 3, 'BC-EXT': 4, 'BC-CORNER': 5, 'BC-ROOF': 6 };
+      const list = Array.from(buckets.values()).sort((a, b) => (order[a.code] || 9) - (order[b.code] || 9));
+
+      return list.map((it, idx) => {
+        const shownLocs = it.locs.slice(0, 6).join(', ') + (it.locs.length > 6 ? ` (+${it.locs.length - 6})` : '');
+        return {
+          id: `J${idx + 1}`,
+          code: it.code,
+          group: it.group,
+          title: it.spec.title,
+          count: it.locs.length,
+          sampleLocations: shownLocs,
+          status: it.spec.status,
+          isSample: false,
+          spec: it.spec
+        };
+      });
+    }
+
+    // --- LAYER 3: PURE SVG PRIMITIVES & RENDERERS ---
+    function _jdPalette(styleMode) {
+      const bw = styleMode === 'bw';
+      return {
+        bw,
+        bg: '#ffffff',
+        concFill: bw ? '#f8fafc' : '#eef2f6',
+        concHatch: bw ? '#cbd5e1' : '#cbd5e1',
+        concStroke: '#0f172a',
+        pileFill: bw ? '#f1f5f9' : '#e2e8f0',
+        soilFill: bw ? '#f8fafc' : '#fef3c7',
+        leanFill: bw ? '#e2e8f0' : '#dbeafe',
+        rebarMain: bw ? '#0f172a' : '#dc2626',
+        rebarBot: bw ? '#0f172a' : '#1d4ed8',
+        rebarCol: bw ? '#0f172a' : '#0f766e',
+        rebarLap: bw ? '#334155' : '#ea580c',
+        stirrup: bw ? '#334155' : '#15803d',
+        dim: bw ? '#0f172a' : '#0369a1',
+        dimFail: bw ? '#0f172a' : '#dc2626',
+        zoneFill: bw ? 'rgba(15,23,42,0.06)' : 'rgba(245,158,11,0.12)',
+        zoneStroke: bw ? '#475569' : '#d97706',
+        text: '#0f172a',
+        subText: '#475569',
+        okCol: bw ? '#0f172a' : '#15803d',
+        warnCol: bw ? '#334155' : '#b45309',
+        failCol: bw ? '#0f172a' : '#dc2626'
+      };
+    }
+
+    function svgConcrete(x, y, w, h, opts = {}) {
+      const fill = opts.fill || '#eef2f6';
+      const stroke = opts.stroke || '#0f172a';
+      const sw = opts.strokeWidth || 1.8;
+      const hatchId = opts.hatchId || 'jd-conc-hatch';
+      const parts = [];
+
+      parts.push(`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${fill}" stroke="none"/>`);
+      if (opts.hatch !== false) {
+        parts.push(`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="url(#${hatchId})" opacity="${opts.hatchOpacity ?? 0.55}" stroke="none"/>`);
+      }
+
+      // Draw border edges (allowing wavy cut lines on specified sides)
+      const drawCutZigzag = (x1, y1, x2, y2) => {
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+        const dx = x2 - x1, dy = y2 - y1;
+        const len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len, uy = dy / len;
+        const nx = -uy, ny = ux;
+        const j = 7;
+        const pA = [mx - ux * 10, my - uy * 10];
+        const pB = [mx - ux * 4 + nx * j, my - uy * 4 + ny * j];
+        const pC = [mx + ux * 4 - nx * j, my + uy * 4 - ny * j];
+        const pD = [mx + ux * 10, my + uy * 10];
+        return `<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${pA[0].toFixed(1)} ${pA[1].toFixed(1)} L ${pB[0].toFixed(1)} ${pB[1].toFixed(1)} L ${pC[0].toFixed(1)} ${pC[1].toFixed(1)} L ${pD[0].toFixed(1)} ${pD[1].toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="${(sw * 0.85).toFixed(2)}" stroke-dasharray="4,2"/>`;
+      };
+
+      const drawEdge = (x1, y1, x2, y2, isCut, skip) => {
+        if (skip) return '';
+        if (isCut) return drawCutZigzag(x1, y1, x2, y2);
+        return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="square"/>`;
+      };
+
+      parts.push(drawEdge(x, y, x + w, y, !!opts.cutTop, !!opts.noTop));
+      parts.push(drawEdge(x, y + h, x + w, y + h, !!opts.cutBottom, !!opts.noBottom));
+      parts.push(drawEdge(x, y, x, y + h, !!opts.cutLeft, !!opts.noLeft));
+      parts.push(drawEdge(x + w, y, x + w, y + h, !!opts.cutRight, !!opts.noRight));
+
+      if (opts.isPile) {
+        parts.push(`<line x1="${(x + w * 0.25).toFixed(1)}" y1="${(y + 6).toFixed(1)}" x2="${(x + w * 0.25).toFixed(1)}" y2="${(y + h - 4).toFixed(1)}" stroke="${stroke}" stroke-width="0.9" stroke-dasharray="5,3" opacity="0.55"/>`);
+        parts.push(`<line x1="${(x + w * 0.75).toFixed(1)}" y1="${(y + 6).toFixed(1)}" x2="${(x + w * 0.75).toFixed(1)}" y2="${(y + h - 4).toFixed(1)}" stroke="${stroke}" stroke-width="0.9" stroke-dasharray="5,3" opacity="0.55"/>`);
+      }
+
+      return parts.join('\n');
+    }
+
+    function svgRebar(points, diaMm = 16, color = '#dc2626', opts = {}) {
+      if (!Array.isArray(points) || points.length < 2) return '';
+      const sw = opts.strokeWidth || Math.max(2.2, Math.min(5.2, (diaMm || 16) * 0.21));
+      const rBend = opts.bendRadius || Math.max(5, Math.min(14, (diaMm || 16) * 0.55));
+      let d = `M ${points[0][0].toFixed(1)} ${points[0][1].toFixed(1)}`;
+      for (let i = 1; i < points.length - 1; i++) {
+        const p0 = points[i - 1], p1 = points[i], p2 = points[i + 1];
+        const v1x = p0[0] - p1[0], v1y = p0[1] - p1[1];
+        const v2x = p2[0] - p1[0], v2y = p2[1] - p1[1];
+        const l1 = Math.hypot(v1x, v1y) || 1;
+        const l2 = Math.hypot(v2x, v2y) || 1;
+        const r = Math.min(rBend, l1 * 0.42, l2 * 0.42);
+        const ax = p1[0] + (v1x / l1) * r, ay = p1[1] + (v1y / l1) * r;
+        const bx = p1[0] + (v2x / l2) * r, by = p1[1] + (v2y / l2) * r;
+        d += ` L ${ax.toFixed(1)} ${ay.toFixed(1)} Q ${p1[0].toFixed(1)} ${p1[1].toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}`;
+      }
+      const last = points[points.length - 1];
+      d += ` L ${last[0].toFixed(1)} ${last[1].toFixed(1)}`;
+
+      const dash = opts.dashed ? ` stroke-dasharray="${opts.dashed === true ? '6,4' : opts.dashed}"` : '';
+      const casing = opts.halo ? `<path d="${d}" fill="none" stroke="#ffffff" stroke-width="${(sw + 2.2).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>` : '';
+      return `${casing}<path d="${d}" fill="none" stroke="${color}" stroke-width="${sw.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"${dash}/>`;
+    }
+
+    function svgStirrup(x, y, w, h, opts = {}) {
+      const color = opts.color || '#15803d';
+      const sw = opts.strokeWidth || 1.5;
+      const dash = opts.dashed ? ` stroke-dasharray="${opts.dashed === true ? '4,3' : opts.dashed}"` : '';
+      const parts = [];
+      if (opts.mode === 'closed') {
+        const r = opts.radius || 4;
+        parts.push(`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${r}" ry="${r}" fill="none" stroke="${color}" stroke-width="${sw}"${dash}/>`);
+        // 135-deg seismic hook ticks at top-left corner
+        parts.push(`<line x1="${(x + 2).toFixed(1)}" y1="${(y + 2).toFixed(1)}" x2="${(x + 9).toFixed(1)}" y2="${(y + 9).toFixed(1)}" stroke="${color}" stroke-width="${sw}" stroke-linecap="round"/>`);
+        parts.push(`<line x1="${(x + 5).toFixed(1)}" y1="${(y + 1).toFixed(1)}" x2="${(x + 11).toFixed(1)}" y2="${(y + 7).toFixed(1)}" stroke="${color}" stroke-width="${sw}" stroke-linecap="round"/>`);
+      } else if (opts.orientation === 'vertical') {
+        // Vertical stirrup bar seen in beam elevation
+        parts.push(`<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y + h).toFixed(1)}" stroke="${color}" stroke-width="${sw}" stroke-linecap="round"${dash}/>`);
+        parts.push(`<line x1="${(x - 3).toFixed(1)}" y1="${(y + 2).toFixed(1)}" x2="${(x + 3).toFixed(1)}" y2="${(y + 6).toFixed(1)}" stroke="${color}" stroke-width="${(sw * 0.9).toFixed(2)}" stroke-linecap="round"/>`);
+      } else {
+        // Horizontal column tie seen in vertical elevation (with 135-deg hook tick on right)
+        parts.push(`<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x + w).toFixed(1)}" y2="${y.toFixed(1)}" stroke="${color}" stroke-width="${sw}" stroke-linecap="round"${dash}/>`);
+        parts.push(`<line x1="${(x + w - 1).toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x + w - 6).toFixed(1)}" y2="${(y + 5).toFixed(1)}" stroke="${color}" stroke-width="${(sw * 0.95).toFixed(2)}" stroke-linecap="round"/>`);
+      }
+      return parts.join('\n');
+    }
+
+    function svgDimLine(x1, y1, x2, y2, label, opts = {}) {
+      const color = opts.color || '#0369a1';
+      const fontSize = opts.fontSize || 10.5;
+      const ext = opts.ext ?? 8;
+      const isHoriz = Math.abs(y2 - y1) <= Math.abs(x2 - x1);
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2;
+      const tick = 4.5;
+      const parts = [];
+
+      // Main dimension line
+      parts.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${color}" stroke-width="1.05"/>`);
+
+      // Architectural 45-deg tick marks & extension lines
+      if (isHoriz) {
+        parts.push(`<line x1="${x1.toFixed(1)}" y1="${(y1 - ext).toFixed(1)}" x2="${x1.toFixed(1)}" y2="${(y1 + ext).toFixed(1)}" stroke="${color}" stroke-width="0.75" opacity="0.7"/>`);
+        parts.push(`<line x1="${x2.toFixed(1)}" y1="${(y2 - ext).toFixed(1)}" x2="${x2.toFixed(1)}" y2="${(y2 + ext).toFixed(1)}" stroke="${color}" stroke-width="0.75" opacity="0.7"/>`);
+      } else {
+        parts.push(`<line x1="${(x1 - ext).toFixed(1)}" y1="${y1.toFixed(1)}" x2="${(x1 + ext).toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${color}" stroke-width="0.75" opacity="0.7"/>`);
+        parts.push(`<line x1="${(x2 - ext).toFixed(1)}" y1="${y2.toFixed(1)}" x2="${(x2 + ext).toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${color}" stroke-width="0.75" opacity="0.7"/>`);
+      }
+      // 45-degree architectural ticks at both ends
+      parts.push(`<line x1="${(x1 - tick).toFixed(1)}" y1="${(y1 + tick).toFixed(1)}" x2="${(x1 + tick).toFixed(1)}" y2="${(y1 - tick).toFixed(1)}" stroke="${color}" stroke-width="1.5"/>`);
+      parts.push(`<line x1="${(x2 - tick).toFixed(1)}" y1="${(y2 + tick).toFixed(1)}" x2="${(x2 + tick).toFixed(1)}" y2="${(y2 - tick).toFixed(1)}" stroke="${color}" stroke-width="1.5"/>`);
+
+      const txt = _jdEscXml(label);
+      const pillW = Math.max(32, String(label).length * (fontSize * 0.58) + 10);
+      const pillH = fontSize + 5;
+      if (isHoriz) {
+        const ty = my + (opts.offsetY ?? -8);
+        parts.push(`<rect x="${(mx - pillW / 2).toFixed(1)}" y="${(ty - pillH / 2).toFixed(1)}" width="${pillW.toFixed(1)}" height="${pillH.toFixed(1)}" rx="3" fill="#ffffff" fill-opacity="0.92"/>`);
+        parts.push(`<text x="${mx.toFixed(1)}" y="${(ty + 3.5).toFixed(1)}" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="${fontSize}" font-weight="700" fill="${color}">${txt}</text>`);
+      } else {
+        const tx = mx + (opts.offsetX ?? -12);
+        parts.push(`<g transform="translate(${tx.toFixed(1)}, ${my.toFixed(1)}) rotate(-90)">`);
+        parts.push(`<rect x="${(-pillW / 2).toFixed(1)}" y="${(-pillH / 2).toFixed(1)}" width="${pillW.toFixed(1)}" height="${pillH.toFixed(1)}" rx="3" fill="#ffffff" fill-opacity="0.92"/>`);
+        parts.push(`<text x="0" y="3.5" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="${fontSize}" font-weight="700" fill="${color}">${txt}</text>`);
+        parts.push(`</g>`);
+      }
+      return parts.join('\n');
+    }
+
+    function _jdSvgCallout(x1, y1, x2, y2, text, color = '#0f172a', align = 'start') {
+      const endX = align === 'end' ? x2 - 8 : x2 + 8;
+      return `
+        <circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="2.6" fill="${color}"/>
+        <polyline points="${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)} ${endX.toFixed(1)},${y2.toFixed(1)}" fill="none" stroke="${color}" stroke-width="1" stroke-linecap="round"/>
+        <text x="${(align === 'end' ? endX - 4 : endX + 4).toFixed(1)}" y="${(y2 + 3.5).toFixed(1)}" text-anchor="${align}" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="${color}">${_jdEscXml(text)}</text>`;
+    }
+
+    function _jdSvgWrapHeader(W, H, pal, title, subtitle, status) {
+      const stCol = status === 'FAIL' ? pal.failCol : (status === 'WARN' ? pal.warnCol : pal.okCol);
+      const stBg = pal.bw ? '#ffffff' : (status === 'FAIL' ? '#fee2e2' : (status === 'WARN' ? '#fef3c7' : '#dcfce7'));
+      const stTxt = status === 'FAIL' ? 'FAIL — ต้องปรับแบบ' : (status === 'WARN' ? 'WARN — ควรทบทวน' : 'OK — ผ่านเกณฑ์');
+      return {
+        defs: `<defs>
+          <pattern id="jd-conc-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="10" stroke="${pal.concHatch}" stroke-width="1.2"/>
+          </pattern>
+        </defs>
+        <rect x="0" y="0" width="${W}" height="${H}" fill="${pal.bg}"/>
+        <rect x="10" y="10" width="${W - 20}" height="${H - 20}" fill="none" stroke="${pal.concStroke}" stroke-width="1.6"/>`,
+        footer: `
+        <g transform="translate(10, ${H - 64})">
+          <rect x="0" y="0" width="${W - 20}" height="54" fill="${pal.bw ? '#ffffff' : '#f8fafc'}" stroke="${pal.concStroke}" stroke-width="1.4"/>
+          <text x="14" y="21" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="${pal.text}">${_jdEscXml(title)}</text>
+          <text x="14" y="40" font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="${pal.subText}">${_jdEscXml(subtitle)}</text>
+          <rect x="${W - 215}" y="11" width="180" height="32" rx="6" fill="${stBg}" stroke="${stCol}" stroke-width="1.4"/>
+          <text x="${W - 125}" y="31" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="${stCol}">${stTxt}</text>
+        </g>`
+      };
+    }
+
+    // --- RENDERER 1: FOOTING–PEDESTAL & PEDESTAL–GB–COL F1 ---
+    function renderFootingPedestalSVG(spec, styleMode = 'color') {
+      const pal = _jdPalette(styleMode);
+      const W = 760, H = 560;
+      const frame = _jdSvgWrapHeader(W, H, pal, spec.title, `${spec.subtitle} | f'c=${spec.fcKsc} ksc, fy=${spec.fyKsc} ksc`, spec.status);
+      const body = [];
+
+      if (spec.type === 'FTG-PED') {
+        const d = spec.dims;
+        const r = spec.rebar;
+        const cx = W * 0.48;
+        const ftgWpx = Math.min(340, Math.max(210, d.ftgWcm * 1.9));
+        const ftgHpx = Math.min(155, Math.max(90, d.ftgDcm * 2.1));
+        const pedWpx = Math.max(58, Math.min(125, ftgWpx * (d.pedWcm / Math.max(d.ftgWcm, 40))));
+        const pedHpx = 145;
+
+        const ftgX = cx - ftgWpx / 2;
+        const ftgY = 250;
+        const pedX = cx - pedWpx / 2;
+        const pedY = ftgY - pedHpx;
+        const covSidePx = 18;
+        const pileEmbedPx = d.pileCount > 0 ? Math.max(22, ftgHpx * (d.pileEmbedCm / Math.max(d.ftgDcm, 30))) : 0;
+        const covBotPx = d.pileCount > 0 ? (pileEmbedPx + 14) : 18;
+
+        // Bedding: Lean concrete + Compacted sand
+        const bedY = ftgY + ftgHpx;
+        body.push(`<rect x="${(ftgX - 18).toFixed(1)}" y="${bedY.toFixed(1)}" width="${(ftgWpx + 36).toFixed(1)}" height="12" fill="${pal.leanFill}" stroke="${pal.concStroke}" stroke-width="1"/>`);
+        body.push(`<rect x="${(ftgX - 24).toFixed(1)}" y="${(bedY + 12).toFixed(1)}" width="${(ftgWpx + 48).toFixed(1)}" height="14" fill="${pal.soilFill}" stroke="${pal.concStroke}" stroke-width="0.9" stroke-dasharray="4,2"/>`);
+
+        // Footing concrete & Pedestal concrete
+        body.push(svgConcrete(ftgX, ftgY, ftgWpx, ftgHpx, { fill: pal.concFill, stroke: pal.concStroke }));
+        body.push(svgConcrete(pedX, pedY, pedWpx, pedHpx, { fill: pal.concFill, stroke: pal.concStroke, cutTop: true, noBottom: true }));
+
+        // Pile head(s) if piled footing
+        if (d.pileCount > 0) {
+          const pileW = Math.min(46, Math.max(30, ftgWpx * 0.16));
+          const pileH = 72;
+          const pilePositions = d.pileCount === 1
+            ? [cx]
+            : [ftgX + ftgWpx * 0.24, ftgX + ftgWpx * 0.76];
+          pilePositions.forEach(px => {
+            body.push(svgConcrete(px - pileW / 2, ftgY + ftgHpx - pileEmbedPx, pileW, pileH + pileEmbedPx, {
+              fill: pal.pileFill, stroke: pal.concStroke, cutBottom: true, isPile: true, hatchOpacity: 0.35
+            }));
+          });
+          // Dimension for 10 cm pile embedment
+          body.push(svgDimLine(ftgX - 18, ftgY + ftgHpx - pileEmbedPx, ftgX - 18, ftgY + ftgHpx, `ฝังหัวเข็ม ${d.pileEmbedCm} ซม.`, { color: pal.dim, offsetX: -14, fontSize: 9.5 }));
+        }
+
+        // Bottom mesh rebar (with 90-deg hooks at both ends)
+        const meshY = ftgY + ftgHpx - covBotPx;
+        const hookUp = Math.min(ftgHpx - covBotPx - 14, 42);
+        body.push(svgRebar([
+          [ftgX + covSidePx, meshY - hookUp],
+          [ftgX + covSidePx, meshY],
+          [ftgX + ftgWpx - covSidePx, meshY],
+          [ftgX + ftgWpx - covSidePx, meshY - hookUp]
+        ], 14, pal.rebarBot, { halo: true }));
+        // Cross distribution bar dots sitting on bottom mesh
+        const dotCount = 7;
+        for (let k = 0; k < dotCount; k++) {
+          const dx = ftgX + covSidePx + 14 + (k * (ftgWpx - 2 * covSidePx - 28)) / (dotCount - 1);
+          body.push(`<circle cx="${dx.toFixed(1)}" cy="${(meshY - 5).toFixed(1)}" r="3.2" fill="${pal.rebarBot}" stroke="#ffffff" stroke-width="0.7"/>`);
+        }
+
+        // Optional Top Mesh
+        if (d.hasTopMesh) {
+          const topMeshY = ftgY + 18;
+          body.push(svgRebar([
+            [ftgX + covSidePx, topMeshY + 26],
+            [ftgX + covSidePx, topMeshY],
+            [ftgX + ftgWpx - covSidePx, topMeshY],
+            [ftgX + ftgWpx - covSidePx, topMeshY + 26]
+          ], 12, pal.rebarLap, { dashed: '6,3' }));
+        }
+
+        // Pedestal main bars extending down onto bottom mesh + 90-deg outward hooks (12*db >= 20 cm)
+        const barInset = 11;
+        const hookOutPx = Math.min((ftgWpx - pedWpx) * 0.42, 48);
+        const leftBarX = pedX + barInset;
+        const rightBarX = pedX + pedWpx - barInset;
+        const barSeatY = meshY - 8;
+        body.push(svgRebar([[leftBarX, pedY + 8], [leftBarX, barSeatY], [leftBarX - hookOutPx, barSeatY]], r.diaMm, pal.rebarMain, { halo: true }));
+        body.push(svgRebar([[rightBarX, pedY + 8], [rightBarX, barSeatY], [rightBarX + hookOutPx, barSeatY]], r.diaMm, pal.rebarMain, { halo: true }));
+
+        // Ties inside pedestal (above footing)
+        for (let ty = pedY + 24; ty < ftgY - 8; ty += 24) {
+          body.push(svgStirrup(leftBarX - 2, ty, (rightBarX - leftBarX) + 4, 0, { color: pal.stirrup }));
+        }
+        // Minimum 2 holding ties inside footing depth
+        const holdSpan = Math.max(24, barSeatY - ftgY - 18);
+        for (let k = 0; k < d.holdTieCount; k++) {
+          const ty = ftgY + 16 + (k * holdSpan) / Math.max(1, d.holdTieCount - 1);
+          body.push(svgStirrup(leftBarX - 2, ty, (rightBarX - leftBarX) + 4, 0, { color: pal.stirrup, strokeWidth: 1.7 }));
+        }
+
+        // Dimensions
+        body.push(svgDimLine(ftgX, ftgY - 22, ftgX + ftgWpx, ftgY - 22, `B = ${d.ftgWcm} ซม.`, { color: pal.dim }));
+        body.push(svgDimLine(pedX, pedY - 18, pedX + pedWpx, pedY - 18, `ตอม่อ ${d.pedWcm} ซม.`, { color: pal.dim }));
+        body.push(svgDimLine(ftgX + ftgWpx + 22, ftgY, ftgX + ftgWpx + 22, ftgY + ftgHpx, `หนา ${d.ftgDcm} ซม.`, { color: pal.dim, offsetX: 14 }));
+        body.push(svgDimLine(leftBarX - hookOutPx, barSeatY + 22, leftBarX, barSeatY + 22, `งอฉาก ${r.hook90Cm.toFixed(0)} ซม. (12db)`, { color: pal.rebarMain, offsetY: 12, fontSize: 9.5 }));
+
+        // Callouts
+        body.push(_jdSvgCallout(rightBarX, pedY + 46, pedX + pedWpx + 48, pedY + 34, `เหล็กตอม่อ ${d.pedMainSpec}`, pal.rebarMain));
+        body.push(_jdSvgCallout(rightBarX + 2, ftgY + 26, ftgX + ftgWpx + 46, ftgY + 24, `ปลอกยึดในฐาน ≥${d.holdTieCount} ปลอก (${d.pedTieSpec})`, pal.stirrup));
+        body.push(_jdSvgCallout(ftgX + ftgWpx - covSidePx - 14, meshY, ftgX + ftgWpx + 46, meshY - 6, `ตะแกรงล่าง ${d.botBarSpec} (หุ้ม ${d.covBotCm} ซม.)`, pal.rebarBot));
+        body.push(_jdSvgCallout(ftgX - 10, bedY + 12, ftgX - 42, bedY + 32, `คอนกรีตหยาบ 5 ซม. + ทรายหยาบ 5 ซม.`, pal.subText, 'end'));
+        body.push(_jdSvgCallout(ftgX + 8, ftgY + ftgHpx * 0.45, ftgX - 42, ftgY + ftgHpx * 0.35, `หุ้มข้าง ${d.covSideCm} ซม.`, pal.text, 'end'));
+      } else {
+        // PED-GB-C1 vertical section: Pedestal + Ground Beam + F1 Col with Splice Zone & Crank Check
+        const d = spec.dims;
+        const r = spec.rebar;
+        const cx = W * 0.48;
+        const col1Wpx = Math.max(66, Math.min(115, d.col1Wcm * 3.0));
+        const pedWpx = Math.max(66, Math.min(130, d.pedWcm * 3.0));
+        const gbHpx = Math.max(82, Math.min(115, d.gbHcm * 2.2));
+        const gbTopY = 278;
+        const gbBotY = gbTopY + gbHpx;
+        const colTopY = 38;
+        const pedBotY = 468;
+        const beamLeftX = 95;
+        const beamRightX = d.hasBothSidesGB ? (W - 115) : (cx + col1Wpx / 2);
+
+        const col1X = cx - col1Wpx / 2;
+        const pedX = cx - pedWpx / 2;
+
+        // Concrete outlines: Pedestal, GB, Column F1
+        body.push(svgConcrete(pedX, gbBotY, pedWpx, pedBotY - gbBotY, { fill: pal.concFill, stroke: pal.concStroke, cutBottom: true, noTop: true }));
+        body.push(svgConcrete(beamLeftX, gbTopY, beamRightX - beamLeftX, gbHpx, { fill: pal.concFill, stroke: pal.concStroke, cutLeft: true, cutRight: d.hasBothSidesGB }));
+        body.push(svgConcrete(col1X, colTopY, col1Wpx, gbTopY - colTopY, { fill: pal.concFill, stroke: pal.concStroke, cutTop: true, noBottom: true }));
+
+        // Confinement zone lo highlight above GB
+        const loPx = Math.min(82, Math.max(54, (gbTopY - colTopY) * 0.34));
+        const loTopY = gbTopY - loPx;
+        body.push(`<rect x="${col1X.toFixed(1)}" y="${loTopY.toFixed(1)}" width="${col1Wpx.toFixed(1)}" height="${loPx.toFixed(1)}" fill="${pal.zoneFill}" stroke="${pal.zoneStroke}" stroke-width="1" stroke-dasharray="4,3"/>`);
+
+        // Mid-height splice zone above lo
+        const spliceBotY = loTopY - 6;
+        const spliceTopY = Math.max(colTopY + 18, spliceBotY - 92);
+        body.push(`<rect x="${(col1X - 4).toFixed(1)}" y="${spliceTopY.toFixed(1)}" width="${(col1Wpx + 8).toFixed(1)}" height="${(spliceBotY - spliceTopY).toFixed(1)}" fill="${pal.bw ? 'rgba(15,23,42,0.04)' : 'rgba(234,88,12,0.10)'}" stroke="${pal.rebarLap}" stroke-width="1.1" stroke-dasharray="5,3"/>`);
+
+        // Ground Beam longitudinal bars (top & bottom) + stirrups
+        const gbTopBarY = gbTopY + 14;
+        const gbBotBarY = gbBotY - 14;
+        const gbEndX = d.hasBothSidesGB ? beamRightX - 8 : (col1X + col1Wpx - 14);
+        if (d.hasBothSidesGB) {
+          body.push(svgRebar([[beamLeftX + 8, gbTopBarY], [gbEndX, gbTopBarY]], 16, pal.rebarBot, { halo: true }));
+          body.push(svgRebar([[beamLeftX + 8, gbBotBarY], [gbEndX, gbBotBarY]], 16, pal.rebarBot, { halo: true }));
+        } else {
+          body.push(svgRebar([[beamLeftX + 8, gbTopBarY], [gbEndX, gbTopBarY], [gbEndX, gbTopBarY + 34]], 16, pal.rebarBot, { halo: true }));
+          body.push(svgRebar([[beamLeftX + 8, gbBotBarY], [gbEndX, gbBotBarY], [gbEndX, gbBotBarY - 34]], 16, pal.rebarBot, { halo: true }));
+        }
+        for (let sx = beamLeftX + 24; sx < col1X - 10; sx += 26) {
+          body.push(svgStirrup(sx, gbTopBarY - 2, 0, gbBotBarY - gbTopBarY + 4, { color: pal.stirrup, orientation: 'vertical' }));
+        }
+        if (d.hasBothSidesGB) {
+          for (let sx = col1X + col1Wpx + 14; sx < beamRightX - 18; sx += 26) {
+            body.push(svgStirrup(sx, gbTopBarY - 2, 0, gbBotBarY - gbTopBarY + 4, { color: pal.stirrup, orientation: 'vertical' }));
+          }
+        }
+
+        // Pedestal vertical bars passing through GB up to splice zone (with crank or separate dowels)
+        const inset = 11;
+        const pedLX = pedX + inset, pedRX = pedX + pedWpx - inset;
+        const colLX = col1X + inset, colRX = col1X + col1Wpx - inset;
+        if (d.useSeparateDowels) {
+          // Separate dowels (pedestal bars terminate in GB; new F1 starter bars embedded in GB)
+          body.push(svgRebar([[pedLX, pedBotY - 8], [pedLX, gbTopY + 12]], r.diaMm, pal.rebarCol, { halo: true }));
+          body.push(svgRebar([[pedRX, pedBotY - 8], [pedRX, gbTopY + 12]], r.diaMm, pal.rebarCol, { halo: true }));
+          body.push(svgRebar([[colLX, gbBotY - 12], [colLX, spliceTopY]], r.diaMm, pal.rebarMain, { halo: true }));
+          body.push(svgRebar([[colRX, gbBotY - 12], [colRX, spliceTopY]], r.diaMm, pal.rebarMain, { halo: true }));
+        } else {
+          // Continuous bars (cranked <= 1:6 inside GB if size reduces)
+          body.push(svgRebar([[pedLX, pedBotY - 8], [pedLX, gbBotY - 8], [colLX, gbTopY + 8], [colLX, spliceTopY]], r.diaMm, pal.rebarMain, { halo: true }));
+          body.push(svgRebar([[pedRX, pedBotY - 8], [pedRX, gbBotY - 8], [colRX, gbTopY + 8], [colRX, spliceTopY]], r.diaMm, pal.rebarMain, { halo: true }));
+        }
+
+        // Upper F1 column bars overlapping in mid-height splice zone
+        body.push(svgRebar([[colLX + 5, spliceBotY], [colLX + 5, colTopY + 8]], r.diaMm, pal.rebarLap, { halo: true }));
+        body.push(svgRebar([[colRX - 5, spliceBotY], [colRX - 5, colTopY + 8]], r.diaMm, pal.rebarLap, { halo: true }));
+
+        // Column ties: dense in lo, continuous in GB core, standard in pedestal & splice
+        for (let ty = gbTopY - 12; ty >= loTopY + 6; ty -= 14) {
+          body.push(svgStirrup(colLX - 2, ty, (colRX - colLX) + 4, 0, { color: pal.stirrup, strokeWidth: 1.7 }));
+        }
+        for (let k = 0; k < d.jointTies; k++) {
+          const ty = gbTopY + 18 + (k * (gbHpx - 36)) / Math.max(1, d.jointTies - 1);
+          body.push(svgStirrup(colLX - 2, ty, (colRX - colLX) + 4, 0, { color: pal.stirrup, strokeWidth: 1.6 }));
+        }
+        for (let ty = spliceBotY - 10; ty >= colTopY + 18; ty -= 22) {
+          body.push(svgStirrup(colLX - 2, ty, (colRX - colLX) + 4, 0, { color: pal.stirrup }));
+        }
+        for (let ty = gbBotY + 18; ty < pedBotY - 14; ty += 22) {
+          body.push(svgStirrup(pedLX - 2, ty, (pedRX - pedLX) + 4, 0, { color: pal.stirrup }));
+        }
+
+        // Dimensions
+        body.push(svgDimLine(col1X - 30, spliceTopY, col1X - 30, spliceBotY, `ทาบ ${r.lapLenCm} ซม. (${r.spliceClassLabel})`, { color: pal.rebarLap, offsetX: -14, fontSize: 9.5 }));
+        body.push(svgDimLine(col1X + col1Wpx + 26, loTopY, col1X + col1Wpx + 26, gbTopY, `lo=${r.loCm} ซม. (@${r.soCm})`, { color: pal.zoneStroke, offsetX: 14, fontSize: 9.5 }));
+        body.push(svgDimLine(beamLeftX - 24, gbTopY, beamLeftX - 24, gbBotY, `GB ลึก ${d.gbHcm} ซม.`, { color: pal.dim, offsetX: -14, fontSize: 9.5 }));
+        body.push(svgDimLine(pedX, pedBotY + 18, pedX + pedWpx, pedBotY + 18, `ตอม่อ ${d.pedWcm} ซม.`, { color: pal.dim, offsetY: 12 }));
+
+        // Callouts
+        body.push(_jdSvgCallout(colRX - 3, (spliceTopY + spliceBotY) / 2, col1X + col1Wpx + 65, spliceTopY + 20, `จุดทาบช่วงกลางเสาชั้น 1 (${d.col1MainSpec})`, pal.rebarLap));
+        body.push(_jdSvgCallout(colRX, gbTopY + gbHpx / 2, col1X + col1Wpx + 65, gbTopY + gbHpx / 2 - 22, d.useSeparateDowels ? `ห้ามดัดคอขวด (>1:6) ใช้เหล็กเดือยแยก` : `ลากเหล็กต่อเนื่องผ่าน GB (${r.crankSlope})`, d.useSeparateDowels ? pal.failCol : pal.rebarMain));
+        body.push(_jdSvgCallout(beamLeftX + 42, gbTopBarY, beamLeftX + 12, gbTopY - 30, `คานคอดิน ${d.gbTag} (${d.gbTopSpec}/${d.gbBotSpec})`, pal.rebarBot));
+      }
+
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;display:block;" class="block w-full h-auto">${frame.defs}${body.join('\n')}${frame.footer}</svg>`;
+    }
+
+    // --- RENDERER 2: BEAM–COLUMN JOINTS (BC-INT, BC-EXT, BC-CORNER, BC-ROOF) ---
+    function renderBeamColumnSVG(spec, styleMode = 'color') {
+      const pal = _jdPalette(styleMode);
+      const W = 760, H = 560;
+      const d = spec.dims;
+      const r = spec.rebar;
+      const frame = _jdSvgWrapHeader(W, H, pal, spec.title, `${spec.subtitle} | f'c=${spec.fcKsc} ksc, fy=${spec.fyKsc} ksc`, spec.status);
+      const body = [];
+
+      const isRoof = spec.type === 'BC-ROOF';
+      const isInt = spec.type === 'BC-INT';
+      const isTerminating = !isInt;
+
+      const colWpx = Math.max(78, Math.min(132, d.colDepthCm * 3.1));
+      const beamHpx = Math.max(96, Math.min(148, d.beamHcm * 2.5));
+      const cx = isInt ? W * 0.50 : W * 0.62;
+      const colX = cx - colWpx / 2;
+      const colRightX = colX + colWpx;
+
+      const beamTopY = isRoof ? 128 : 196;
+      const beamBotY = beamTopY + beamHpx;
+      const colTopY = isRoof ? beamTopY : 38;
+      const colBotY = 470;
+
+      const beamLeftX = 86;
+      const beamRightX = isInt ? (W - 86) : colRightX;
+
+      // 1) Concrete outlines (Column Below, Column Above if not Roof, Beam(s))
+      body.push(svgConcrete(colX, beamBotY, colWpx, colBotY - beamBotY, { fill: pal.concFill, stroke: pal.concStroke, cutBottom: true, noTop: true }));
+      if (!isRoof) {
+        body.push(svgConcrete(colX, colTopY, colWpx, beamTopY - colTopY, { fill: pal.concFill, stroke: pal.concStroke, cutTop: true, noBottom: true }));
+      }
+      body.push(svgConcrete(beamLeftX, beamTopY, beamRightX - beamLeftX, beamHpx, {
+        fill: pal.concFill, stroke: pal.concStroke, cutLeft: true, cutRight: isInt
+      }));
+
+      // 2) Confinement zones lo above & below joint
+      const loPx = Math.min(76, Math.max(48, (colBotY - beamBotY) * 0.48));
+      body.push(`<rect x="${colX.toFixed(1)}" y="${beamBotY.toFixed(1)}" width="${colWpx.toFixed(1)}" height="${loPx.toFixed(1)}" fill="${pal.zoneFill}" stroke="${pal.zoneStroke}" stroke-width="1" stroke-dasharray="4,3"/>`);
+      if (!isRoof) {
+        const loTopPx = Math.min(76, Math.max(48, (beamTopY - colTopY) * 0.48));
+        body.push(`<rect x="${colX.toFixed(1)}" y="${(beamTopY - loTopPx).toFixed(1)}" width="${colWpx.toFixed(1)}" height="${loTopPx.toFixed(1)}" fill="${pal.zoneFill}" stroke="${pal.zoneStroke}" stroke-width="1" stroke-dasharray="4,3"/>`);
+        body.push(svgDimLine(colRightX + 24, beamTopY - loTopPx, colRightX + 24, beamTopY, `lo=${r.loCm} ซม.`, { color: pal.zoneStroke, offsetX: 14, fontSize: 9.5 }));
+      }
+      body.push(svgDimLine(colRightX + 24, beamBotY, colRightX + 24, beamBotY + loPx, `lo=${r.loCm} ซม. (@${r.soCm})`, { color: pal.zoneStroke, offsetX: 14, fontSize: 9.5 }));
+
+      // 3) Column longitudinal bars
+      const colCovPx = 12;
+      const colLX = colX + colCovPx;
+      const colRX = colRightX - colCovPx;
+      if (isRoof) {
+        // Roof joint: Column bars bent 90-deg horizontally into roof beam
+        const roofHookLen = 78;
+        body.push(svgRebar([[colLX, colBotY - 10], [colLX, beamTopY + 14], [colLX - roofHookLen, beamTopY + 14]], r.colDiaMm, pal.rebarCol, { halo: true }));
+        body.push(svgRebar([[colRX, colBotY - 10], [colRX, beamTopY + 22], [colRX - roofHookLen - 16, beamTopY + 22]], r.colDiaMm, pal.rebarCol, { halo: true }));
+      } else {
+        body.push(svgRebar([[colLX, colBotY - 10], [colLX, colTopY + 10]], r.colDiaMm, pal.rebarCol, { halo: true }));
+        body.push(svgRebar([[colRX, colBotY - 10], [colRX, colTopY + 10]], r.colDiaMm, pal.rebarCol, { halo: true }));
+      }
+
+      // 4) Column confinement ties (above, below) + Joint shear ties continuing through core!
+      for (let ty = beamBotY + 12; ty <= beamBotY + loPx - 6; ty += 14) {
+        body.push(svgStirrup(colLX - 2, ty, (colRX - colLX) + 4, 0, { color: pal.stirrup, strokeWidth: 1.7 }));
+      }
+      for (let ty = beamBotY + loPx + 18; ty < colBotY - 14; ty += 24) {
+        body.push(svgStirrup(colLX - 2, ty, (colRX - colLX) + 4, 0, { color: pal.stirrup }));
+      }
+      if (!isRoof) {
+        for (let ty = beamTopY - 12; ty >= Math.max(colTopY + 14, beamTopY - loPx + 6); ty -= 14) {
+          body.push(svgStirrup(colLX - 2, ty, (colRX - colLX) + 4, 0, { color: pal.stirrup, strokeWidth: 1.7 }));
+        }
+        for (let ty = beamTopY - loPx - 18; ty > colTopY + 14; ty -= 24) {
+          body.push(svgStirrup(colLX - 2, ty, (colRX - colLX) + 4, 0, { color: pal.stirrup }));
+        }
+      }
+      // Joint core shear ties
+      for (let k = 0; k < d.jointTiesCount; k++) {
+        const ty = beamTopY + 22 + (k * (beamHpx - 44)) / Math.max(1, d.jointTiesCount - 1);
+        body.push(svgStirrup(colLX - 2, ty, (colRX - colLX) + 4, 0, { color: pal.stirrup, strokeWidth: 1.8 }));
+      }
+
+      // 5) Beam longitudinal bars (Top & Bottom) + Stirrups
+      const bTopY = beamTopY + 16;
+      const bBotY = beamBotY - 16;
+      const hookEndX = colRX - 6;
+      const hookDownPx = Math.min(beamHpx - 34, Math.max(42, (r.hook90Cm / Math.max(20, d.beamHcm)) * beamHpx));
+      const hookUpPx = Math.min(beamHpx - 34, Math.max(38, (r.hookBot90Cm / Math.max(20, d.beamHcm)) * beamHpx));
+
+      if (isInt) {
+        // Continuous top & bottom beam bars straight through interior joint
+        body.push(svgRebar([[beamLeftX + 10, bTopY], [beamRightX - 10, bTopY]], r.topDiaMm, pal.rebarMain, { halo: true }));
+        body.push(svgRebar([[beamLeftX + 10, bBotY], [beamRightX - 10, bBotY]], r.botDiaMm, pal.rebarBot, { halo: true }));
+      } else {
+        // Terminating beam: 90-deg standard hook anchored into column core
+        body.push(svgRebar([[beamLeftX + 10, bTopY], [hookEndX, bTopY], [hookEndX, bTopY + hookDownPx]], r.topDiaMm, pal.rebarMain, { halo: true }));
+        body.push(svgRebar([[beamLeftX + 10, bBotY], [hookEndX - 6, bBotY], [hookEndX - 6, bBotY - hookUpPx]], r.botDiaMm, pal.rebarBot, { halo: true }));
+      }
+
+      // Beam stirrups (dense near column face, standard away)
+      for (let sx = colX - 14; sx >= beamLeftX + 18; sx -= (colX - sx < 70 ? 18 : 28)) {
+        body.push(svgStirrup(sx, bTopY - 2, 0, bBotY - bTopY + 4, { color: pal.stirrup, orientation: 'vertical' }));
+      }
+      if (isInt) {
+        for (let sx = colRightX + 14; sx <= beamRightX - 18; sx += (sx - colRightX < 70 ? 18 : 28)) {
+          body.push(svgStirrup(sx, bTopY - 2, 0, bBotY - bTopY + 4, { color: pal.stirrup, orientation: 'vertical' }));
+        }
+      }
+
+      // 6) Orthogonal X/Y beam bar layer separation dots inside joint
+      if (d.hasOrthoBeams) {
+        const orthoTopY = bTopY + 13;
+        const orthoBotY = bBotY - 13;
+        const dotXs = [cx - 14, cx, cx + 14];
+        dotXs.forEach(dx => {
+          body.push(`<circle cx="${dx.toFixed(1)}" cy="${orthoTopY.toFixed(1)}" r="3.6" fill="${pal.rebarLap}" stroke="#ffffff" stroke-width="0.9"/>`);
+          body.push(`<circle cx="${dx.toFixed(1)}" cy="${orthoBotY.toFixed(1)}" r="3.6" fill="${pal.rebarLap}" stroke="#ffffff" stroke-width="0.9"/>`);
+        });
+        body.push(_jdSvgCallout(cx - 14, orthoTopY, beamLeftX + 105, beamTopY - 38, `แยกชั้นเหล็กแกน X/Y (Δz≈${d.layerOffsetCm} ซม.)`, pal.rebarLap, 'end'));
+      }
+
+      // 7) Key Engineering Dimensions
+      body.push(svgDimLine(beamLeftX - 24, beamTopY, beamLeftX - 24, beamBotY, `คานลึก ${d.beamHcm} ซม.`, { color: pal.dim, offsetX: -14 }));
+      body.push(svgDimLine(colX, colBotY + 18, colRightX, colBotY + 18, `เสา ${d.colDepthCm} ซม.`, { color: pal.dim, offsetY: 12 }));
+
+      if (isTerminating) {
+        const ldhOk = d.availLdhCm >= r.ldhTopCm;
+        const ldhCol = ldhOk ? pal.dim : pal.dimFail;
+        body.push(svgDimLine(colX, beamTopY - 22, hookEndX, beamTopY - 22, `ldh: มี ${d.availLdhCm} / ต้อง ${r.ldhTopCm} ซม.${ldhOk ? ' ✓' : ' ✗'}`, { color: ldhCol, offsetY: -10, fontSize: 10 }));
+        body.push(svgDimLine(colRightX + 24, bTopY, colRightX + 24, bTopY + hookDownPx, `งอปลาย ${r.hook90Cm.toFixed(0)} ซม. (12db)`, { color: pal.rebarMain, offsetX: 16, fontSize: 9.5 }));
+        if (!ldhOk) {
+          body.push(`<rect x="${(colX - 46).toFixed(1)}" y="${(beamTopY - 56).toFixed(1)}" width="196" height="22" rx="5" fill="${pal.bw ? '#ffffff' : '#fee2e2'}" stroke="${pal.failCol}" stroke-width="1.4"/>`);
+          body.push(`<text x="${(colX + 52).toFixed(1)}" y="${(beamTopY - 41.5).toFixed(1)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="${pal.failCol}">⚠ ระยะล้วง ldh ไม่พอ — ลดขนาดเหล็ก/ขยายเสา</text>`);
+        }
+      } else {
+        body.push(svgDimLine(colX, beamTopY - 22, colRightX, beamTopY - 22, `h_col=${d.colDepthCm} (20db=${(20 * r.topDiaMm / 10).toFixed(0)} ซม.)`, { color: pal.dim, offsetY: -10, fontSize: 9.5 }));
+      }
+
+      // 8) Callouts
+      body.push(_jdSvgCallout(beamLeftX + 34, bTopY, beamLeftX + 18, beamTopY - 16, `เหล็กบน ${d.beamTopSpec}`, pal.rebarMain));
+      body.push(_jdSvgCallout(beamLeftX + 34, bBotY, beamLeftX + 18, beamBotY + 26, `เหล็กล่าง ${d.beamBotSpec} | ปลอก ${d.beamStirSpec}`, pal.rebarBot));
+      body.push(_jdSvgCallout(colLX, beamBotY + 38, colX - 48, beamBotY + 62, `เหล็กเสา ${d.colMainSpec} | ปลอก ${d.colTieSpec}`, pal.rebarCol, 'end'));
+      body.push(_jdSvgCallout(colRX - 4, beamTopY + beamHpx * 0.52, colRightX + 44, beamTopY + beamHpx * 0.52 + 18, `ปลอกข้อต่อ ${d.jointTiesCount} ปลอกผ่านแกนเสา`, pal.stirrup));
+      if (isRoof) {
+        body.push(_jdSvgCallout(colLX - 38, beamTopY + 14, colX - 44, beamTopY - 48, `เหล็กเสางอฉากเข้าคานหลังคา`, pal.rebarCol, 'end'));
+      }
+
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;display:block;" class="block w-full h-auto">${frame.defs}${body.join('\n')}${frame.footer}</svg>`;
+    }
+
+    // --- LAYER 4: MODAL CONTROLLER (#jd-modal) ---
+    function openJointDetailsModal() {
+      const modal = document.getElementById('jd-modal');
+      if (!modal) return;
+      jdState.joints = scanModelJoints();
+      if (jdState.selectedIdx >= jdState.joints.length) jdState.selectedIdx = 0;
+      jdState.zoom = 1.0;
+      jdState.panX = 0;
+      jdState.panY = 0;
+      modal.classList.remove('hidden');
+      jdRenderAll();
+    }
+
+    function closeJointDetailsModal() {
+      const modal = document.getElementById('jd-modal');
+      if (modal) modal.classList.add('hidden');
+      jdState.drag = null;
+    }
+
+    function jdRescanModel() {
+      jdState.joints = scanModelJoints();
+      if (jdState.selectedIdx >= jdState.joints.length) jdState.selectedIdx = 0;
+      jdZoomFit();
+      jdRenderAll();
+    }
+
+    function jdSelectJoint(idx) {
+      const n = parseInt(idx, 10);
+      if (Number.isNaN(n) || n < 0 || n >= jdState.joints.length) return;
+      jdState.selectedIdx = n;
+      jdState.zoom = 1.0;
+      jdState.panX = 0;
+      jdState.panY = 0;
+      jdRenderAll();
+    }
+
+    function jdSetStyleMode(mode) {
+      jdState.styleMode = mode === 'bw' ? 'bw' : 'color';
+      jdRenderAll();
+    }
+
+    function jdZoom(delta) {
+      jdState.zoom = Math.max(0.5, Math.min(3.0, Number((jdState.zoom + delta).toFixed(2))));
+      jdApplySvgTransform();
+    }
+
+    function jdZoomFit() {
+      jdState.zoom = 1.0;
+      jdState.panX = 0;
+      jdState.panY = 0;
+      jdApplySvgTransform();
+    }
+
+    function jdApplySvgTransform() {
+      const wrap = document.getElementById('jd-svg-wrap');
+      const lbl = document.getElementById('jd-zoom-label');
+      if (wrap) {
+        wrap.style.transform = `translate(${jdState.panX.toFixed(1)}px, ${jdState.panY.toFixed(1)}px) scale(${jdState.zoom})`;
+      }
+      if (lbl) lbl.innerText = `${Math.round(jdState.zoom * 100)}%`;
+    }
+
+    function jdBuildCurrentSVG() {
+      const item = jdState.joints[jdState.selectedIdx];
+      if (!item || !item.spec) return '';
+      if (item.code === 'FTG-PED' || item.code === 'PED-GB-C1') {
+        return renderFootingPedestalSVG(item.spec, jdState.styleMode);
+      }
+      return renderBeamColumnSVG(item.spec, jdState.styleMode);
+    }
+
+    function jdExportSVG() {
+      const item = jdState.joints[jdState.selectedIdx];
+      const svgMarkup = jdBuildCurrentSVG();
+      if (!svgMarkup || !item) return;
+      const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const safeCode = (item.id + '_' + item.code).replace(/[^A-Za-z0-9_-]/g, '_');
+      a.href = url;
+      a.download = `RC_Joint_${safeCode}_${jdState.styleMode}.svg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function _jdBadgeHtml(status) {
+      if (status === 'FAIL') return '<span class="px-1.5 py-0.5 rounded text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-300">FAIL</span>';
+      if (status === 'WARN') return '<span class="px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300">WARN</span>';
+      return '<span class="px-1.5 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300">OK</span>';
+    }
+
+    function jdRenderAll() {
+      const joints = jdState.joints;
+      const cur = joints[jdState.selectedIdx] || joints[0];
+
+      // Toggle B/W & Color button highlight
+      const btnColor = document.getElementById('jd-btn-color');
+      const btnBw = document.getElementById('jd-btn-bw');
+      if (btnColor && btnBw) {
+        const isBw = jdState.styleMode === 'bw';
+        btnColor.className = !isBw
+          ? 'px-2.5 py-1 rounded-md text-xs font-bold bg-sky-500 text-slate-950 shadow-sm'
+          : 'px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white';
+        btnBw.className = isBw
+          ? 'px-2.5 py-1 rounded-md text-xs font-bold bg-white text-slate-950 shadow-sm'
+          : 'px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white';
+      }
+
+      // Mobile selector
+      const mobSel = document.getElementById('jd-mobile-select');
+      if (mobSel) {
+        mobSel.innerHTML = joints.map((j, idx) =>
+          `<option value="${idx}" ${idx === jdState.selectedIdx ? 'selected' : ''}>${j.id} [${j.code}] ×${j.count} (${j.status}) — ${j.title}</option>`
+        ).join('');
+      }
+      const mobSt = document.getElementById('jd-mobile-status');
+      if (mobSt && cur) mobSt.innerHTML = _jdBadgeHtml(cur.status);
+
+      // Left pane grouped list
+      const listEl = document.getElementById('jd-list');
+      if (listEl) {
+        const groups = {};
+        joints.forEach((j, idx) => {
+          if (!groups[j.group]) groups[j.group] = [];
+          groups[j.group].push({ j, idx });
+        });
+        listEl.innerHTML = Object.entries(groups).map(([gName, arr]) => `
+          <div class="mb-3">
+            <div class="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1.5 mb-1">${gName} (${arr.length})</div>
+            <div class="space-y-1">
+              ${arr.map(({ j, idx }) => {
+                const active = idx === jdState.selectedIdx;
+                return `<button type="button" onclick="jdSelectJoint(${idx})" class="w-full text-left p-2 rounded-lg border transition ${active ? 'bg-blue-600/20 border-blue-500 ring-1 ring-blue-400' : 'bg-slate-800/60 border-slate-700/80 hover:bg-slate-800'}">
+                  <div class="flex items-center justify-between gap-1.5">
+                    <span class="font-mono text-[11px] font-black text-sky-300">${j.id} • ${j.code}</span>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-200 font-bold">×${j.count}</span>
+                      ${_jdBadgeHtml(j.status)}
+                    </div>
+                  </div>
+                  <div class="text-[11px] font-semibold mt-1 leading-snug truncate jd-item-title">${j.title}</div>
+                  <div class="text-[10px] font-mono text-slate-400 mt-0.5 truncate">ตำแหน่ง: ${j.sampleLocations}</div>
+                </button>`;
+              }).join('')}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      if (!cur) return;
+
+      // Center SVG viewport
+      const wrap = document.getElementById('jd-svg-wrap');
+      if (wrap) {
+        wrap.innerHTML = jdBuildCurrentSVG();
+        jdApplySvgTransform();
+      }
+
+      // Summary bar under SVG
+      const sumBar = document.getElementById('jd-summary-bar');
+      if (sumBar) {
+        const sp = cur.spec;
+        const r = sp.rebar || {};
+        sumBar.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div class="font-bold">${cur.id} (${cur.code}) • พบ ${cur.count} ตำแหน่ง <span class="font-mono opacity-75">[${cur.sampleLocations}]</span></div>
+            <div class="flex flex-wrap gap-2 font-mono text-[10.5px]">
+              <span class="px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700">ld=${r.ldCm ?? '-'} ซม.</span>
+              <span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">ldh=${r.ldhCm ?? '-'} ซม.</span>
+              <span class="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 border border-slate-700">12db=${r.hook90Cm ?? '-'} ซม.</span>
+              <span class="px-2 py-0.5 rounded bg-slate-800 text-purple-300 border border-slate-700">lo=${r.loCm ?? '-'} / so=${r.soCm ?? '-'} ซม.</span>
+            </div>
+          </div>`;
+      }
+
+      // Right pane: parameter summary + check table
+      const paramsEl = document.getElementById('jd-params-bar');
+      if (paramsEl) {
+        const sp = cur.spec;
+        paramsEl.innerHTML = `
+          <div class="grid grid-cols-2 gap-1.5 text-[10.5px] font-mono">
+            <div class="px-2 py-1 rounded border border-slate-700/70 bg-slate-800/50">f'c = <b>${sp.fcKsc}</b> ksc</div>
+            <div class="px-2 py-1 rounded border border-slate-700/70 bg-slate-800/50">fy = <b>${sp.fyKsc.toLocaleString()}</b> ksc</div>
+            <div class="px-2 py-1 rounded border border-slate-700/70 bg-slate-800/50">Splice: <b>${sp.rebar?.spliceClassLabel || sp.spliceClass}</b></div>
+            <div class="px-2 py-1 rounded border border-slate-700/70 bg-slate-800/50">Frame: <b>${sp.swayMode === 'sway' ? 'Sway' : 'Non-Sway'}</b></div>
+          </div>`;
+      }
+
+      const chkBody = document.getElementById('jd-checks-body');
+      if (chkBody) {
+        chkBody.innerHTML = (cur.spec.checks || []).map(ch => `
+          <div class="p-2.5 rounded-lg border ${ch.status === 'FAIL' ? 'border-rose-500/70 bg-rose-950/30 jd-chk-fail' : (ch.status === 'WARN' ? 'border-amber-500/60 bg-amber-950/25 jd-chk-warn' : 'border-emerald-500/40 bg-emerald-950/15 jd-chk-ok')}">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-[10px] font-mono opacity-75">${ch.rule}</div>
+                <div class="text-[11.5px] font-bold leading-snug mt-0.5">${ch.item}</div>
+              </div>
+              <div class="shrink-0">${_jdBadgeHtml(ch.status)}</div>
+            </div>
+            <div class="mt-1.5 grid grid-cols-2 gap-1.5 text-[10.5px] font-mono">
+              <div class="bg-black/15 px-1.5 py-1 rounded jd-chk-cell"><span class="opacity-70">เกณฑ์:</span> ${ch.req}</div>
+              <div class="bg-black/15 px-1.5 py-1 rounded jd-chk-cell"><span class="opacity-70">ค่าจริง:</span> ${ch.actual}</div>
+            </div>
+            ${ch.advice ? `<div class="mt-1.5 text-[10.5px] leading-snug font-medium text-amber-300 jd-chk-advice">💡 ${ch.advice}</div>` : ''}
+          </div>
+        `).join('');
+      }
+    }
+
+    // Pan / Wheel Zoom & Escape Handler for #jd-modal
+    (function initJointDetailsEvents() {
+      const vp = document.getElementById('jd-viewport');
+      if (vp) {
+        vp.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          jdState.drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: jdState.panX, oy: jdState.panY };
+          try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+        });
+        vp.addEventListener('pointermove', (e) => {
+          if (!jdState.drag || jdState.drag.id !== e.pointerId) return;
+          jdState.panX = jdState.drag.ox + (e.clientX - jdState.drag.sx);
+          jdState.panY = jdState.drag.oy + (e.clientY - jdState.drag.sy);
+          jdApplySvgTransform();
+        });
+        const stopDrag = (e) => {
+          if (jdState.drag && jdState.drag.id === e.pointerId) jdState.drag = null;
+        };
+        vp.addEventListener('pointerup', stopDrag);
+        vp.addEventListener('pointercancel', stopDrag);
+        vp.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          jdZoom(e.deltaY < 0 ? 0.15 : -0.15);
+        }, { passive: false });
+      }
+
+      window.addEventListener('keydown', (e) => {
+        const modal = document.getElementById('jd-modal');
+        if (!modal || modal.classList.contains('hidden')) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          closeJointDetailsModal();
+        } else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+          const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+          if (tag !== 'input' && tag !== 'select' && tag !== 'textarea') {
+            // Prevent background CAD tool shortcuts while inspecting Joint Details modal
+            e.stopImmediatePropagation();
+          }
+        }
+      }, true);
+    })();
 
 
     // =========================================================================
