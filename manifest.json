@@ -1,7 +1,7 @@
 {
   "name": "RC Plan Pro",
   "short_name": "RC Plan Pro",
-  "description": "RC Plan Pro v10.72 — Reinforced Concrete Structural CAD, Quick Win UX (Footing Legend, Copy Image, Jump-to-Fail), 2D Overlays (δ/Col Load/Rebar), DeepSeek AI Structural Assistant, Seismic/Wind Load Combinations, D/C Check, Parametric Joint Details, SVG Sheet Layout Studio, Rebar BBS & ปร.4/ปร.5",
+  "description": "RC Plan Pro v10.73 — Reinforced Concrete Structural CAD, Rebar Shop Drawing (T-1 Exploded Bars, T-2 BBS, T-4 Joints), Quick Win UX, 2D Overlays (δ/Col Load/Rebar), DeepSeek AI, Seismic/Wind Load Combinations, D/C Check, Parametric Joint Details, SVG Sheet Layout Studio & ปร.4/ปร.5",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

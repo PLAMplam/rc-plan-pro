@@ -1801,7 +1801,14 @@ function slRenderSheetSVG(forPrint = false) {
       </g>`;
   });
 
-  const fullInner = gridSvg + frameSvg + itemsSvg;
+  const showDraft = !(typeof window !== 'undefined' && window.rcHideDraftStamp);
+  const draftStampSvg = showDraft
+    ? `<g pointer-events="none">
+        <rect x="${m + 3}" y="${H - m - 9.5}" width="118" height="6.8" rx="1.2" fill="#fff1f2" stroke="#dc2626" stroke-width="0.45"/>
+        <text x="${m + 5.5}" y="${H - m - 5.0}" font-size="2.7" font-weight="bold" fill="#b91c1c" font-family="system-ui, sans-serif">NOT FOR ISSUE — แบบช่วยออกแบบ ห้ามใช้ก่อสร้างจนกว่าวิศวกรจะลงนาม</text>
+      </g>`
+    : '';
+  const fullInner = gridSvg + frameSvg + itemsSvg + draftStampSvg;
   if (forPrint) {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm" style="display:block;background:#fff;">${fullInner}</svg>`;
   }
@@ -2658,7 +2665,7 @@ function renderPr4SheetHtml(est) {
       <div class="flex items-start justify-between border-b-2 border-slate-900 pb-2 mb-3">
         <div>
           <div class="text-base font-black">แบบแสดงรายการปริมาณงานและราคา</div>
-          <div class="text-xs text-slate-600">ส่วนงานโครงสร้างคอนกรีตเสริมเหล็ก (RC Plan Pro v10.72)</div>
+          <div class="text-xs text-slate-600">ส่วนงานโครงสร้างคอนกรีตเสริมเหล็ก (RC Plan Pro v10.73)</div>
         </div>
         <div class="text-right">
           <div class="text-sm font-black border-2 border-slate-900 px-3 py-0.5 inline-block">แบบ ปร. 4</div>
