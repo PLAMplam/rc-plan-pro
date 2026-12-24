@@ -10,11 +10,12 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <title>RC Plan Pro v10.71 — DeepSeek AI Structural Assistant, Parametric RC Joint Details &amp; 2D/3D CAD PWA</title>
+  <title>RC Plan Pro v10.72 — Quick Win UX (Footing Legend, Copy Image, Jump-to-Fail), 2D Overlays (δ/Col Load/Rebar), DeepSeek AI &amp; Parametric RC Joint Details PWA</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @media print {
       @page { size: A3 landscape; margin: 6mm; }
+      #fl-footing-legend, #jtf-popover, #cp-toast { display: none !important; }
       body:not(.printing-report):not(.printing-pr) * { visibility: hidden; }
       body:not(.printing-report):not(.printing-pr) #canvas-container,
       body:not(.printing-report):not(.printing-pr) #planCanvas {
@@ -164,17 +165,38 @@
       color: #334155 !important;
       border-bottom: 1px solid #cbd5e1 !important;
     }
-    body.theme-light #cad-overlay-bar button.bg-blue-600 {
+    body.theme-light #cad-overlay-bar #ov-btn-strip button.bg-blue-600 {
       background-color: #0f172a !important;
       color: #ffffff !important;
     }
-    body.theme-light #cad-overlay-bar button:not(.bg-blue-600) {
+    body.theme-light #cad-overlay-bar #ov-btn-strip button:not(.bg-blue-600) {
       color: #334155 !important;
       border: 1px solid transparent;
     }
-    body.theme-light #cad-overlay-bar button:not(.bg-blue-600):hover {
+    body.theme-light #cad-overlay-bar #ov-btn-strip button:not(.bg-blue-600):hover {
       background-color: #e2e8f0 !important;
       color: #0f172a !important;
+    }
+    body.theme-light #cad-overlay-bar button.jtf-pill-fail {
+      background-color: #ffe4e6 !important;
+      color: #be123c !important;
+      border: 1px solid #fda4af !important;
+    }
+    body.theme-light #cad-overlay-bar button.jtf-pill-fail:hover {
+      background-color: #fecdd3 !important;
+    }
+    body.theme-light #cad-overlay-bar button.jtf-pill-ok {
+      background-color: #d1fae5 !important;
+      color: #047857 !important;
+      border: 1px solid #6ee7b7 !important;
+    }
+    body.theme-light #cad-overlay-bar button.cp-action-btn {
+      background-color: #0d9488 !important;
+      color: #ffffff !important;
+      border: 1px solid #0f766e !important;
+    }
+    body.theme-light #cad-overlay-bar button.cp-action-btn:hover {
+      background-color: #0f766e !important;
     }
     body.theme-light #cad-overlay-bar #load-combo-select {
       background-color: #ffffff !important;
@@ -259,9 +281,16 @@
     body.theme-light #jd-zoom-in,
     body.theme-light #jd-zoom-fit { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
     body.theme-light #jd-zoom-label { color: #0f172a !important; }
-    /* Bulletproof Mobile Layout for #jd-modal (< 768px, works online & offline PWA) */
+    /* Bulletproof Mobile Layout for #jd-modal, #cad-overlay-bar & #sheet-layout-modal (< 768px) */
     @media (max-width: 767px) {
       html, body { max-width: 100vw !important; overflow-x: hidden !important; }
+      #cad-overlay-bar { max-width: 100vw !important; overflow-x: hidden !important; padding: 6px 8px !important; gap: 6px !important; }
+      #ov-btn-strip { max-width: 100% !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
+      #sheet-layout-modal { width: 100vw !important; max-width: 100vw !important; overflow-x: hidden !important; }
+      #sheet-layout-modal > div:first-child { flex-wrap: wrap !important; max-width: 100% !important; overflow-x: hidden !important; }
+      #sheet-layout-modal > div:nth-child(2) { flex-direction: column !important; overflow-y: auto !important; overflow-x: hidden !important; }
+      #sheet-layout-modal > div:nth-child(2) > aside { width: 100% !important; max-width: 100% !important; max-height: 220px !important; border-right: none !important; border-left: none !important; border-bottom: 1px solid #334155 !important; }
+      #fl-footing-legend { max-width: calc(100vw - 1rem) !important; }
       #jd-modal { width: 100vw !important; max-width: 100vw !important; overflow-x: hidden !important; }
       #jd-topbar { flex-direction: column !important; align-items: stretch !important; gap: 6px !important; padding: 8px 10px !important; max-width: 100% !important; overflow: hidden !important; }
       #jd-topbar > div { min-width: 0 !important; max-width: 100% !important; overflow: hidden !important; }
@@ -286,7 +315,7 @@
   <header class="bg-slate-900 text-white px-3 py-1.5 flex items-center justify-between shadow-md shrink-0 gap-2 flex-wrap border-b border-slate-800 relative z-40">
     <div class="flex items-center gap-1.5 shrink-0">
       <button id="btn-toggle-left-sb" type="button" onclick="toggleSidebar('left')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผงควบคุมซ้าย (เครื่องมือ/โครงสร้าง)">◧ ซ้าย</button>
-      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.71</div>
+      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.72</div>
       <span id="stage-badge" class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-semibold px-2 py-0.5 rounded-full">ฐานราก/ตอม่อ</span>
       <button id="btn-toggle-right-sb" type="button" onclick="toggleSidebar('right')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผง BOQ ขวา">ขวา ◨</button>
     </div>
@@ -1125,25 +1154,36 @@
     <!-- Center Workspace (Overlay Ribbon + Canvas + CAD Status Bar) -->
     <main id="canvas-container" class="flex-1 bg-slate-200/70 flex flex-col overflow-hidden relative">
 
-      <!-- 2D CAD Overlay Ribbon (เลียนแบบแถบสลับแสดงผล RC-FloorFEM) -->
-      <div id="cad-overlay-bar" class="bg-slate-900/95 text-white px-3 py-1.5 flex items-center justify-between gap-2 border-b border-slate-700 shrink-0 text-xs flex-wrap">
-        <div class="flex items-center gap-1 flex-wrap">
-          <span class="text-[10px] text-slate-400 font-semibold mr-1">แสดงผลบนผัง:</span>
-          <button id="ov-model" onclick="setPlanOverlay('model')" class="px-2.5 py-1 rounded-md bg-blue-600 text-white font-bold transition">โมเดล</button>
-          <button id="ov-beamload" onclick="setPlanOverlay('beamload')" class="px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition">🟧 น้ำหนักลงคาน (W kg/m)</button>
-          <button id="ov-tributary" onclick="setPlanOverlay('tributary')" class="px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition">🔀 ถ่ายแรงพื้น → คาน</button>
-          <button id="ov-loadpath" onclick="setPlanOverlay('loadpath')" class="px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition" title="ผังลำดับการถ่ายแรง Level 0-3, แนวผนัง และจุดเสี่ยง">🌳 ลำดับถ่ายแรง</button>
-          <button id="ov-bmd" onclick="setPlanOverlay('bmd')" class="px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition">📉 โมเมนต์ (BMD)</button>
-          <button id="ov-sfd" onclick="setPlanOverlay('sfd')" class="px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition">📊 แรงเฉือน (SFD)</button>
-          <button id="ov-footingload" onclick="setPlanOverlay('footingload')" class="px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition" title="แสดงป้ายน้ำหนักใช้งาน Ps และประลัย Pu ลงฐานราก">⚖️ น้ำหนักลงฐานราก</button>
-          <button id="ov-footingplan" onclick="setPlanOverlay('footingplan')" class="px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition" title="แสดงผังฐานราก เสาเข็ม สเปกเหล็ก และสถานะ OK / OVER">🧱 ผังฐานราก</button>
+      <!-- 2D CAD Overlay Ribbon (เลียนแบบแถบสลับแสดงผล RC-FloorFEM + v10.72 Overlays & Quick Wins) -->
+      <div id="cad-overlay-bar" class="bg-slate-900/95 text-white px-2.5 sm:px-3 py-1.5 flex flex-col gap-1.5 border-b border-slate-700 shrink-0 text-xs max-w-full">
+        <div id="ov-btn-strip" class="flex items-center gap-1 flex-nowrap md:flex-wrap overflow-x-auto md:overflow-visible min-w-0 w-full pb-0.5 md:pb-0">
+          <span class="text-[10px] text-slate-400 font-semibold mr-1 shrink-0 whitespace-nowrap">แสดงผล:</span>
+          <button id="ov-model" onclick="setPlanOverlay('model')" class="px-2.5 py-1 rounded-md bg-blue-600 text-white font-bold transition shrink-0 whitespace-nowrap">โมเดล</button>
+          <button id="ov-beamload" onclick="setPlanOverlay('beamload')" class="px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition shrink-0 whitespace-nowrap">🟧 น้ำหนักลงคาน (W kg/m)</button>
+          <button id="ov-tributary" onclick="setPlanOverlay('tributary')" class="px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition shrink-0 whitespace-nowrap">🔀 ถ่ายแรงพื้น → คาน</button>
+          <button id="ov-loadpath" onclick="setPlanOverlay('loadpath')" class="px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition shrink-0 whitespace-nowrap" title="ผังลำดับการถ่ายแรง Level 0-3, แนวผนัง และจุดเสี่ยง">🌳 ลำดับถ่ายแรง</button>
+          <button id="ov-bmd" onclick="setPlanOverlay('bmd')" class="px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition shrink-0 whitespace-nowrap">📉 โมเมนต์ (BMD)</button>
+          <button id="ov-sfd" onclick="setPlanOverlay('sfd')" class="px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition shrink-0 whitespace-nowrap">📊 แรงเฉือน (SFD)</button>
+          <button id="ov-deflect" onclick="setPlanOverlay('deflect')" class="px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition shrink-0 whitespace-nowrap" title="แสดงการแอ่นตัว SLS Elastic (δ mm และ L/ratio) บนคาน">📏 แอ่นตัว δ</button>
+          <button id="ov-colload" onclick="setPlanOverlay('colload')" class="px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition shrink-0 whitespace-nowrap" title="แสดงแรงลงเสา (Ps / Pu) และค่า D/C ของเสาแต่ละต้น">⬇️ แรงลงเสา</button>
+          <button id="ov-rebar" onclick="setPlanOverlay('rebar')" class="px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition shrink-0 whitespace-nowrap" title="แสดงป้ายเบอร์เหล็กเสริมคาน เสา พื้น และฐานรากบนผัง">🔩 เบอร์เหล็ก</button>
+          <button id="ov-footingload" onclick="setPlanOverlay('footingload')" class="px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition shrink-0 whitespace-nowrap" title="แสดงป้ายน้ำหนักใช้งาน Ps และประลัย Pu ลงฐานราก">⚖️ น้ำหนักลงฐานราก</button>
+          <button id="ov-footingplan" onclick="setPlanOverlay('footingplan')" class="px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition shrink-0 whitespace-nowrap" title="แสดงผังฐานราก เสาเข็ม สเปกเหล็ก และสถานะ OK / OVER">🧱 ผังฐานราก</button>
         </div>
-        <div class="flex items-center gap-1.5 text-[11px]">
-          <span class="text-slate-400">Load Case:</span>
-          <select id="load-combo-select" onchange="changeLoadCombo(this.value)" class="bg-slate-800 border border-slate-600 rounded px-2 py-0.5 font-mono text-amber-300 font-bold">
-            <option value="ULS">ULS (1.4DL + 1.7LL)</option>
-            <option value="SLS">SLS (1.0DL + 1.0LL)</option>
-          </select>
+        <div class="flex items-center justify-between gap-1.5 text-[11px] flex-wrap w-full">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="jtf-pill" type="button" onclick="toggleJumpToFailPopover(event)" class="hidden px-2.5 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1 shrink-0 whitespace-nowrap" title="คลิกเพื่อดูและกระโดดไปยังจุดที่ไม่ผ่านเกณฑ์"></button>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap ml-auto">
+            <div class="flex items-center gap-1 shrink-0">
+              <span class="text-slate-400 hidden sm:inline">Load Case:</span>
+              <select id="load-combo-select" onchange="changeLoadCombo(this.value)" class="bg-slate-800 border border-slate-600 rounded px-2 py-0.5 font-mono text-amber-300 font-bold">
+                <option value="ULS">ULS (1.4DL + 1.7LL)</option>
+                <option value="SLS">SLS (1.0DL + 1.0LL)</option>
+              </select>
+            </div>
+            <button id="cp-btn-canvas" type="button" onclick="copyMainCanvasImage()" class="cp-action-btn px-2 py-1 rounded-md bg-teal-600 hover:bg-teal-500 text-white font-bold transition shrink-0 whitespace-nowrap" title="คัดลอกภาพผัง/โมเดลปัจจุบันเป็น PNG ความละเอียดสูง">📋 คัดลอกภาพ</button>
+          </div>
         </div>
       </div>
 
@@ -1299,6 +1339,21 @@
         <div class="flex-1 flex items-center justify-center p-2.5 overflow-auto relative">
         <canvas id="planCanvas" width="1180" height="780" class="bg-white rounded-xl shadow-lg border border-slate-300 max-w-full max-h-full"></canvas>
 
+        <!-- Color-Coded Footing Plan Floating Legend Card (v10.72) -->
+        <div id="fl-footing-legend" class="hidden absolute bottom-2 left-2 sm:bottom-3 sm:left-3 z-20 bg-white/95 backdrop-blur border border-slate-300 rounded-xl shadow-lg px-2.5 py-2 w-[238px] max-w-[calc(100%-1rem)] text-slate-800 print:hidden">
+          <div onclick="toggleFootingLegendCard()" class="flex items-center justify-between gap-2 cursor-pointer select-none">
+            <span class="text-[11px] font-black text-slate-900 flex items-center gap-1">🧱 สีตามเบอร์ฐานราก</span>
+            <button id="fl-legend-toggle" type="button" class="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] flex items-center justify-center" aria-label="พับ/ขยาย Legend ฐานราก">▾</button>
+          </div>
+          <div id="fl-legend-body" class="mt-1.5 pt-1.5 border-t border-slate-200 space-y-0.5 max-h-[34vh] overflow-y-auto"></div>
+        </div>
+
+        <!-- Jump-to-Fail Popover (fixed positioning — never clipped on mobile) -->
+        <div id="jtf-popover" class="hidden fixed z-[10040] bg-white border border-rose-300 rounded-xl shadow-2xl text-slate-800 max-w-[calc(100vw-1rem)]"></div>
+
+        <!-- Global Copy Image Toast -->
+        <div id="cp-toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[10060] px-3.5 py-2 rounded-xl shadow-2xl border text-xs font-bold pointer-events-none max-w-[92vw] text-center"></div>
+
         <!-- 3D Color, Rebar Cage, Hip Roof, 3D BMD/SFD & Peak Member Panel (GO Structure Style) -->
         <div id="dc-3d-overlay" class="hidden absolute top-2 right-2 sm:top-4 sm:right-4 bg-white/95 backdrop-blur border border-slate-300 rounded-xl shadow-lg p-2 sm:p-2.5 text-xs space-y-2 w-[265px] max-w-[calc(100vw-1rem)] max-h-[82vh] overflow-y-auto overflow-x-hidden transition-all z-20">
           <div id="dc-3d-overlay-hdr" onclick="toggle3DOverlayPanel()" class="flex items-center justify-between border-b border-slate-200 pb-1 cursor-pointer select-none group" title="คลิกเพื่อพับเก็บ/ขยายแผงควบคุม 3D">
@@ -1320,6 +1375,7 @@
               <button id="btn-3d-view-side" type="button" onclick="set3DCameraPreset('side')" class="px-1 py-1 rounded bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 font-semibold text-[10px] transition" title="รูปด้านข้าง (แกน Y-Z)">Side</button>
               <button id="btn-3d-view-top" type="button" onclick="set3DCameraPreset('top')" class="px-1 py-1 rounded bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 font-semibold text-[10px] transition" title="มุมมองด้านบน (Top Plan)">Top</button>
             </div>
+            <button id="cp-btn-canvas-3d" type="button" onclick="copyMainCanvasImage()" class="w-full py-1 px-2 rounded-md bg-teal-600 hover:bg-teal-500 text-white font-bold text-[10.5px] transition mt-1" title="คัดลอกภาพโมเดล 3D เป็น PNG">📋 คัดลอกภาพ 3D</button>
           </div>
           <div class="flex gap-1">
             <button id="btn-3d-concrete" onclick="set3DColorMode('concrete')" class="flex-1 px-2 py-1 rounded bg-slate-800 text-white font-semibold">ผิวคอนกรีต</button>
@@ -1626,6 +1682,7 @@
         <button onclick="slSaveLayoutJSON()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-300 px-2 py-1 rounded-lg font-bold transition">💾 Save JSON</button>
         <button onclick="document.getElementById('sl-load-json-input').click()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300 px-2 py-1 rounded-lg font-bold transition">📂 Load</button>
         <input id="sl-load-json-input" type="file" accept=".json,application/json" onchange="slLoadLayoutJSON(event)" class="hidden" />
+        <button id="cp-btn-sheet" type="button" onclick="copyActiveSheetImage()" class="bg-teal-600 hover:bg-teal-500 text-white px-2.5 py-1 rounded-lg font-bold transition" title="คัดลอกภาพแผ่นแบบปัจจุบันเป็น PNG ความละเอียดสูง">📋 คัดลอกภาพ (<span id="cp-btn-sheet-no">S-01</span>)</button>
         <button onclick="slExportPDF()" class="bg-blue-600 hover:bg-blue-500 text-white px-2.5 py-1 rounded-lg font-black transition">🖨️ Export PDF</button>
         <button onclick="closeSheetLayoutStudioModal()" class="bg-rose-600/90 hover:bg-rose-500 text-white px-2.5 py-1 rounded-lg font-bold transition">✕ ปิด</button>
       </div>
@@ -1997,14 +2054,14 @@
     </div>
   </div>
 
-  <!-- Parametric RC Joint Details Modal (Phase 1 + Phase 2 + Phase 3 - v10.71) -->
+  <!-- Parametric RC Joint Details Modal (Phase 1 + Phase 2 + Phase 3 - v10.72) -->
   <div id="jd-modal" class="hidden fixed inset-0 z-[10003] bg-slate-950 text-slate-100 flex flex-col overflow-hidden" style="max-width:100vw;overflow-x:hidden;">
     <!-- Top Bar -->
     <div id="jd-topbar" class="bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0">
       <div class="min-w-0">
         <h2 id="jd-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 flex-wrap">
           <span class="truncate">🔗 ดีเทลจุดต่อโครงสร้าง คสล.</span>
-          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">Pure SVG • v10.71</span>
+          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">Pure SVG • v10.72</span>
         </h2>
         <p id="jd-subtitle" class="text-[10.5px] text-slate-400 truncate">ACI 318 / วสท. / มยผ. 1302 — ฐานราก, คาน–เสา, คานซอย–คานหลัก (Hanger Bar) &amp; พื้น–คาน</p>
       </div>
@@ -2016,6 +2073,7 @@
         <button id="jd-btn-send-a3" type="button" onclick="jdSendCurrentJointToA3L()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition" title="ส่งจุดต่อที่เลือกอยู่ลงแผ่นแบบ A3L ปัจจุบัน">📐 ส่งลงแผ่น A3L</button>
         <button id="jd-btn-send-all-a3" type="button" onclick="jdSendAllJointsToA3L()" class="px-2.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold transition" title="จัดวางจุดต่อจริงทั้งหมดลงแผ่นแบบ A3L (S-JD1, S-JD2, ...) อัตโนมัติ">🗂️ ส่งทุกจุดต่อ A3L</button>
         <button id="jd-btn-export" type="button" onclick="jdExportSVG()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">⬇ Export SVG</button>
+        <button id="cp-btn-joint" type="button" onclick="copyCurrentJointImage()" class="px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition" title="คัดลอกภาพดีเทลจุดต่อเป็น PNG ความละเอียด 2×">📋 คัดลอกภาพ</button>
         <button id="jd-btn-rescan" type="button" onclick="jdRescanModel()" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition">🔄 สแกนใหม่</button>
         <button id="jd-btn-close" type="button" onclick="closeJointDetailsModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold transition">✕ ปิด</button>
       </div>
@@ -2476,16 +2534,17 @@
 
     function setPlanOverlay(ov) {
       planOverlay = ov;
-      const ids = ['model', 'beamload', 'tributary', 'loadpath', 'bmd', 'sfd', 'footingload', 'footingplan'];
+      const ids = ['model', 'beamload', 'tributary', 'loadpath', 'bmd', 'sfd', 'deflect', 'colload', 'rebar', 'footingload', 'footingplan'];
       ids.forEach(k => {
         const el = document.getElementById('ov-' + k);
         if (!el) return;
         el.className = k === ov
-          ? 'px-2.5 py-1 rounded-md bg-blue-600 text-white font-bold transition'
-          : 'px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition';
+          ? 'px-2.5 py-1 rounded-md bg-blue-600 text-white font-bold transition shrink-0 whitespace-nowrap'
+          : 'px-2.5 py-1 rounded-md text-slate-300 hover:bg-slate-800 font-medium transition shrink-0 whitespace-nowrap';
       });
       if (viewMode !== '2d' && viewMode !== 'dc') setViewMode('2d');
       else draw();
+      if (typeof updateFootingLegendCard === 'function') updateFootingLegendCard();
     }
 
     function changeLoadCombo(val) {
@@ -2601,8 +2660,8 @@
     function getSerializableProjectData() {
       return {
         app: 'RC_PLAN_PRO',
-        version: '10.71',
-        schemaVersion: 170,
+        version: '10.72',
+        schemaVersion: 172,
         savedAt: new Date().toISOString(),
         designMethod, concreteGradeDPT, projectName, sheetNo, projectOwner, projectLocation, projectEngineer, projectLicense, gridX, gridY, LEVEL_Z, FLOOR_NAMES,
         footings, columns, beams, secondaryBeams, slabs, stairs,
@@ -4958,7 +5017,9 @@
       updateBeamDetailSelector();
       updateStairDetailSelector();
       runEngineeringChecks();
+      if (typeof updateJumpToFailPill === 'function') updateJumpToFailPill();
       draw();
+      if (typeof updateFootingLegendCard === 'function') updateFootingLegendCard();
     }
 
 
@@ -6282,7 +6343,7 @@
         `รายละเอียดการสั่งซื้อเหล็กเสริม (เผื่อตัด 5%):`,
         rebarSummaryLines,
         ``,
-        `จัดทำโดย RC PLAN v10.71`
+        `จัดทำโดย RC PLAN v10.72`
       ].join('\n');
 
       const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(mailBody)}`;
@@ -6483,7 +6544,7 @@
 
         <div class="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
           <div class="bg-blue-950 text-white p-6">
-            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.71 (${designMethod})</div>
+            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.72 (${designMethod})</div>
             <h2 class="text-2xl font-black mt-1">รายการคำนวณโครงสร้างคอนกรีตเสริมเหล็ก (${designMethod === 'SDM' ? 'วิธีกำลัง SDM' : 'วิธีหน่วยแรงใช้งาน WSD'})</h2>
             <p class="text-blue-200 text-sm mt-1">โครงการ: <b>${projectName}</b> | แผ่นแบบอ้างอิง: <b>${sheetNo}</b> | วันที่จัดทำ: ${todayStr}</p>
           </div>
@@ -7813,7 +7874,7 @@
             ${typeof buildReportJointDetailsSectionHtml === 'function' ? buildReportJointDetailsSectionHtml() : ''}
 
             <div class="border-t border-slate-300 pt-3 flex justify-between text-[11px] text-slate-500">
-              <span>จัดทำด้วย RC PLAN v10.71 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
+              <span>จัดทำด้วย RC PLAN v10.72 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
               <span>โครงการ: ${projectName}</span>
             </div>
           </div>
@@ -8967,24 +9028,45 @@
                             s.mode === 'precast' ? 'PRECAST' :
                             (effectiveMode === '1way' ? `1-WAY (${ratio.toFixed(2)})` : `2-WAY (${ratio.toFixed(2)})`);
 
-          ctx.fillStyle = isDCView ? '#475569' : (isBW ? '#0f172a' : s.textCol);
-          ctx.font = 'bold 10.5px sans-serif';
-          ctx.textAlign = 'center';
-          const thickText = s.mode === 'roof' ? '' : ` t=${(s.thick * 100).toFixed(0)}ซม.`;
-          ctx.fillText(`${s.tag} [${modeLabel}]${thickText} ${formatElev(s.elevOffset)}`, x0 + wPx / 2, y0 + hPx / 2 - 6);
+          if (activeOv === 'rebar' && s.mode !== 'roof') {
+            const line1 = `${s.tag} (t=${(s.thick * 100).toFixed(0)}ซม.)`;
+            const line2 = sDet.mainSpec || sDet.shortSpec;
+            ctx.save();
+            ctx.font = 'bold 9px monospace';
+            const tw = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width) + 12;
+            const cxS = x0 + wPx / 2, cyS = y0 + hPx / 2;
+            ctx.fillStyle = 'rgba(255,255,255,0.95)';
+            ctx.strokeStyle = '#059669';
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.roundRect(cxS - tw / 2, cyS - 13, tw, 26, 4); ctx.fill(); ctx.stroke();
+            ctx.textAlign = 'center';
+            ctx.font = 'bold 8.5px sans-serif';
+            ctx.fillStyle = '#0f172a';
+            ctx.fillText(line1, cxS, cyS - 2.5);
+            ctx.font = 'bold 9px monospace';
+            ctx.fillStyle = '#065f46';
+            ctx.fillText(line2, cxS, cyS + 9);
+            ctx.restore();
+          } else {
+            ctx.fillStyle = isDCView ? '#475569' : (isBW ? '#0f172a' : s.textCol);
+            ctx.font = 'bold 10.5px sans-serif';
+            ctx.textAlign = 'center';
+            const thickText = s.mode === 'roof' ? '' : ` t=${(s.thick * 100).toFixed(0)}ซม.`;
+            ctx.fillText(`${s.tag} [${modeLabel}]${thickText} ${formatElev(s.elevOffset)}`, x0 + wPx / 2, y0 + hPx / 2 - 6);
 
-          if (s.mode !== 'roof') {
-            ctx.font = '9.5px monospace';
-            ctx.fillStyle = isBW ? '#1e293b' : '#047857';
-            ctx.fillText(sDet.shortSpec, x0 + wPx / 2, y0 + hPx / 2 + 6);
-          }
+            if (s.mode !== 'roof') {
+              ctx.font = '9.5px monospace';
+              ctx.fillStyle = isBW ? '#1e293b' : '#047857';
+              ctx.fillText(sDet.shortSpec, x0 + wPx / 2, y0 + hPx / 2 + 6);
+            }
 
-          if (showLoadTransfer && s.mode !== 'roof' && !isDCView) {
-            const dl = (s.thick * 2400) + loadSDL;
-            const totalW = Math.round(dl + loadLL);
-            ctx.font = '9px monospace';
-            ctx.fillStyle = '#475569';
-            ctx.fillText(`DL+LL=${totalW} kg/m²`, x0 + wPx / 2, y0 + hPx / 2 + 18);
+            if (showLoadTransfer && s.mode !== 'roof' && !isDCView && activeOv !== 'colload') {
+              const dl = (s.thick * 2400) + loadSDL;
+              const totalW = Math.round(dl + loadLL);
+              ctx.font = '9px monospace';
+              ctx.fillStyle = '#475569';
+              ctx.fillText(`DL+LL=${totalW} kg/m²`, x0 + wPx / 2, y0 + hPx / 2 + 18);
+            }
           }
         });
 
@@ -9014,10 +9096,27 @@
         beams.filter(b => b.floor === currentFloor).forEach(b => {
           const [bw] = b.size.split('x').map(Number);
           const bDet = computeBeamRebarDetail(b);
-          const bInfo = takedown.beamDCMap.get(b) || { dc: 0, activeWKgM: 0, muNegTonM: 0, muPosTonM: 0, vuMaxTon: 0 };
+          const bInfo = takedown.beamDCMap.get(b) || { dc: 0, activeWKgM: 0, muNegTonM: 0, muPosTonM: 0, vuMaxTon: 0, deltaMm: 0 };
           const x1 = xs[b.start.i], y1 = ys[b.start.j], x2 = xs[b.end.i], y2 = ys[b.end.j];
           const isVert = Math.abs(x2 - x1) < 2;
           const lpMeta = lpInfo ? lpInfo.beamMeta.get(b) : null;
+
+          // Deflection status calculation for 'deflect' overlay
+          let deflColor = null, deflBg = '#dcfce7', deflFg = '#166534', deflLabel = '';
+          if (activeOv === 'deflect') {
+            const deltaMm = Number.isFinite(bInfo.deltaMm) ? Math.max(0, bInfo.deltaMm) : 0;
+            const spanM = Math.max(0.5, b.length || Math.hypot((x2 - x1) / scale, (y2 - y1) / scale));
+            const spanMm = spanM * 1000;
+            const spanRatio = deltaMm > 0.01 ? Math.round(spanMm / deltaMm) : 9999;
+            if (deltaMm <= spanMm / 360) {
+              deflColor = '#16a34a'; deflBg = '#dcfce7'; deflFg = '#166534';
+            } else if (deltaMm <= spanMm / 240) {
+              deflColor = '#d97706'; deflBg = '#fef3c7'; deflFg = '#92400e';
+            } else {
+              deflColor = '#dc2626'; deflBg = '#fee2e2'; deflFg = '#991b1b';
+            }
+            deflLabel = `δ:${deltaMm.toFixed(1)}mm (L/${spanRatio})`;
+          }
 
           if (lpMeta) {
             ctx.save();
@@ -9038,8 +9137,8 @@
             }
             ctx.restore();
           } else {
-            ctx.strokeStyle = isDCView ? getDCColor(bInfo.dc) : (isBW ? '#0f172a' : (b.color || '#2563eb'));
-            ctx.lineWidth = isDCView ? Math.max(7, bw * scale + 2) : Math.max(4, bw * scale);
+            ctx.strokeStyle = isDCView ? getDCColor(bInfo.dc) : (deflColor ? deflColor : (activeOv === 'colload' ? '#94a3b8' : (isBW ? '#0f172a' : (b.color || '#2563eb'))));
+            ctx.lineWidth = (isDCView || deflColor) ? Math.max(6, bw * scale + 1.5) : Math.max(4, bw * scale);
             ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
           }
 
@@ -9073,6 +9172,22 @@
             ctx.font = 'bold 9.5px sans-serif';
             ctx.fillText(`${b.tag}`, mx, my - 11);
             drawBeamBadgePill(`Vu:${bInfo.vuMaxTon.toFixed(2)} ตัน`, mx, my + 2, isVert, '#fce7f3', '#831843');
+          } else if (activeOv === 'deflect') {
+            if (!isVert) {
+              ctx.fillStyle = '#0f172a';
+              ctx.font = 'bold 8.5px sans-serif';
+              ctx.fillText(`${b.tag}`, mx, my - 10);
+            }
+            drawBeamBadgePill(deflLabel, mx, my + 1, isVert, deflBg, deflFg);
+          } else if (activeOv === 'rebar') {
+            const tCompact = String(bDet.topSpec || '2-DB16').replace('-', '');
+            const bCompact = String(bDet.botSpec || '3-DB16').replace('-', '');
+            const sCompact = String(bDet.stirrupSpec || 'RB6@0.15');
+            drawBeamBadgePill(`${b.tag} ${tCompact}/${bCompact} · ${sCompact}`, mx, my, isVert, 'rgba(255,255,255,0.96)', '#1e3a8a');
+          } else if (activeOv === 'colload') {
+            ctx.fillStyle = '#64748b';
+            ctx.font = 'bold 8.5px sans-serif';
+            ctx.fillText(`${b.tag}`, mx, my - 6);
           } else {
             ctx.fillStyle = isBW ? '#0f172a' : '#1e3a8a';
             ctx.font = 'bold 10px sans-serif';
@@ -9097,6 +9212,9 @@
           const wp = w * scale, lp = l * scale;
           const isPass = !fc.isOver && fc.allRulesOk;
           const isSelF = (typeof selectedFootingIdx !== 'undefined' && selectedFootingIdx === fIdx);
+          const tagCol = (typeof getFootingTagColor === 'function')
+            ? getFootingTagColor(f.tag)
+            : { stroke: '#2563eb', fill: 'rgba(37, 99, 235, 0.11)', hex: '#2563eb' };
 
           window._footingHitBoxes.push({
             idx: fIdx,
@@ -9106,17 +9224,24 @@
             y1: gy + Math.max(wp / 2, lp / 2, 26) + 34
           });
 
-          const drawFootingRect2D = () => {
+          const drawFootingRect2D = (drawFailHalo = false) => {
             ctx.save();
             ctx.translate(gx, gy);
             if (rotRad) ctx.rotate(rotRad);
             ctx.fillRect(-wp / 2, -lp / 2, wp, lp);
             ctx.strokeRect(-wp / 2, -lp / 2, wp, lp);
+            if (drawFailHalo) {
+              ctx.strokeStyle = '#dc2626';
+              ctx.lineWidth = 2.2;
+              ctx.setLineDash([5, 3]);
+              ctx.strokeRect(-wp / 2 - 4, -lp / 2 - 4, wp + 8, lp + 8);
+              ctx.setLineDash([]);
+            }
             if (isSelF) {
               ctx.strokeStyle = '#0284c7';
               ctx.lineWidth = 2.6;
               ctx.setLineDash([4, 2]);
-              ctx.strokeRect(-wp / 2 - 4, -lp / 2 - 4, wp + 8, lp + 8);
+              ctx.strokeRect(-wp / 2 - 6, -lp / 2 - 6, wp + 12, lp + 12);
               ctx.setLineDash([]);
             }
             ctx.restore();
@@ -9126,10 +9251,10 @@
 
           if (activeOv === 'footingplan') {
             ctx.save();
-            ctx.strokeStyle = isSelF ? '#0284c7' : (isPass ? '#475569' : '#dc2626');
-            ctx.lineWidth = isSelF ? 2.4 : (isPass ? 1.5 : 2.2);
-            ctx.fillStyle = isSelF ? 'rgba(56, 189, 248, 0.28)' : (isPass ? 'rgba(241, 245, 249, 0.45)' : 'rgba(254, 202, 202, 0.45)');
-            drawFootingRect2D();
+            ctx.strokeStyle = isSelF ? '#0284c7' : tagCol.stroke;
+            ctx.lineWidth = isSelF ? 2.6 : 2.3;
+            ctx.fillStyle = isSelF ? 'rgba(56, 189, 248, 0.25)' : tagCol.fill;
+            drawFootingRect2D(!isPass);
 
             const pDiaMatch = (f.pileSize || 'I-0.22').match(/(\d+(\.\d+)?)/);
             const pileDim = pDiaMatch ? parseFloat(pDiaMatch[1]) : 0.22;
@@ -9150,7 +9275,7 @@
             ctx.restore();
 
             ctx.textAlign = 'center';
-            ctx.fillStyle = '#0f172a';
+            ctx.fillStyle = tagCol.stroke;
             ctx.font = 'bold 10px sans-serif';
             ctx.fillText(`${f.tag}${(f.rotDeg || 0) ? ` (${f.rotDeg}°)` : ''}`, gx, gy + lblOffY);
             ctx.font = '8.5px monospace';
@@ -9159,23 +9284,24 @@
             ctx.font = 'bold 8.5px monospace';
             ctx.fillStyle = isPass ? '#059669' : '#dc2626';
             const spCm = Math.round(det.botSpace * 100);
-            ctx.fillText(`${det.botBar}@${spCm} · ${isPass ? 'OK' : 'OVER'}`, gx, gy + lblOffY + 20);
+            const specBrief = det.f1Basket ? `ตะกร้อ ${det.f1Basket.totalPerDir}-${det.f1Basket.barDia}#` : `${det.botBar}@${spCm}`;
+            ctx.fillText(`${specBrief} · ${isPass ? 'OK' : (fc.isOver ? 'OVER' : 'FAIL')}`, gx, gy + lblOffY + 20);
             ctx.restore();
           } else if (activeOv === 'footingload') {
             ctx.save();
-            ctx.strokeStyle = isSelF ? '#0284c7' : '#64748b';
-            ctx.fillStyle = isSelF ? 'rgba(56, 189, 248, 0.20)' : 'transparent';
+            ctx.strokeStyle = isSelF ? '#0284c7' : tagCol.stroke;
+            ctx.fillStyle = isSelF ? 'rgba(56, 189, 248, 0.20)' : tagCol.fill;
             ctx.setLineDash([4, 3]);
-            drawFootingRect2D();
+            drawFootingRect2D(!isPass);
             ctx.setLineDash([]);
             const badgeTxt = `Ps=${fc.totalLoadTon.toFixed(1)}t | Pu=${fc.puFactoredTon.toFixed(1)}t`;
             drawBeamBadgePill(badgeTxt, gx, gy + Math.max(18, lblOffY), false, '#1e293b', '#fde68a');
             ctx.restore();
           } else {
-            ctx.strokeStyle = isSelF ? '#0284c7' : (isDCView ? getDCColor(fc.ratio) : (fc.isOver ? '#dc2626' : (isBW ? '#0f172a' : '#b45309')));
-            ctx.lineWidth = isSelF || isDCView || fc.isOver ? 2.6 : 1.8;
-            ctx.fillStyle = isSelF ? 'rgba(56, 189, 248, 0.25)' : (isDCView ? getDCColor(fc.ratio, 0.28) : (fc.isOver ? 'rgba(254, 202, 202, 0.55)' : (isBW ? '#ffffff' : 'rgba(254, 243, 199, 0.6)')));
-            drawFootingRect2D();
+            ctx.strokeStyle = isSelF ? '#0284c7' : (isDCView ? getDCColor(fc.ratio) : (isBW ? '#0f172a' : tagCol.stroke));
+            ctx.lineWidth = isSelF || isDCView || !isPass ? 2.5 : 2.1;
+            ctx.fillStyle = isSelF ? 'rgba(56, 189, 248, 0.25)' : (isDCView ? getDCColor(fc.ratio, 0.28) : (isBW ? '#ffffff' : tagCol.fill));
+            drawFootingRect2D(!isPass && !isDCView);
 
             ctx.save();
             ctx.translate(gx, gy);
@@ -9188,18 +9314,31 @@
             });
             ctx.restore();
 
-            ctx.fillStyle = fc.isOver ? '#b91c1c' : '#0f172a';
-            ctx.font = 'bold 10.5px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(`${f.tag} (${w.toFixed(2)}x${l.toFixed(2)})${(f.rotDeg || 0) ? ` ${f.rotDeg}°` : ''}`, gx, gy + lblOffY);
+            if (activeOv === 'rebar') {
+              ctx.fillStyle = tagCol.stroke;
+              ctx.font = 'bold 10px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText(`${f.tag} (${w.toFixed(2)}×${l.toFixed(2)}×${d.toFixed(2)})`, gx, gy + lblOffY);
+              drawBeamBadgePill(det.shortSpec, gx, gy + lblOffY + 13, false, 'rgba(255,255,255,0.95)', '#0f172a');
+            } else if (activeOv === 'colload') {
+              ctx.fillStyle = tagCol.stroke;
+              ctx.font = 'bold 9.5px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText(`${f.tag}`, gx, gy + lblOffY);
+            } else {
+              ctx.fillStyle = !isPass ? '#b91c1c' : '#0f172a';
+              ctx.font = 'bold 10.5px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText(`${f.tag} (${w.toFixed(2)}x${l.toFixed(2)})${(f.rotDeg || 0) ? ` ${f.rotDeg}°` : ''}`, gx, gy + lblOffY);
 
-            ctx.font = '9px monospace';
-            ctx.fillStyle = isBW ? '#334155' : '#0369a1';
-            ctx.fillText(det.shortSpec, gx, gy + lblOffY + 10);
+              ctx.font = '9px monospace';
+              ctx.fillStyle = isBW ? '#334155' : '#0369a1';
+              ctx.fillText(det.shortSpec, gx, gy + lblOffY + 10);
 
-            ctx.font = 'bold 9.5px monospace';
-            ctx.fillStyle = fc.isOver ? '#dc2626' : '#047857';
-            ctx.fillText(`D/C=${fc.ratio.toFixed(2)} | P=${fc.totalLoadTon.toFixed(1)}/${fc.capacityTon.toFixed(0)}t`, gx, gy + lblOffY + 20);
+              ctx.font = 'bold 9.5px monospace';
+              ctx.fillStyle = !isPass ? '#dc2626' : '#047857';
+              ctx.fillText(`D/C=${fc.ratio.toFixed(2)} | P=${fc.totalLoadTon.toFixed(1)}/${fc.capacityTon.toFixed(0)}t`, gx, gy + lblOffY + 20);
+            }
           }
         });
       }
@@ -9209,11 +9348,12 @@
           const { w, l } = getColDims(c);
           const sl = analyzeColumnSlenderness(c);
           const cDet = computeColumnRebarDetail(c);
-          const colDC = takedown.colDCMap[`${c.floor}_${c.i}_${c.j}`] || 0;
+          const colKey = `${c.floor}_${c.i}_${c.j}`;
+          const colDC = takedown.colDCMap[colKey] || 0;
           const gx = xs[c.i], gy = ys[c.j];
           const wp = Math.max(10, w * scale), lp = Math.max(10, l * scale);
 
-          ctx.fillStyle = isDCView ? getDCColor(colDC) : (sl.isSlender || cDet.isLapTooLong ? '#dc2626' : '#0f172a');
+          ctx.fillStyle = (isDCView || activeOv === 'colload') ? getDCColor(colDC) : (sl.isSlender || cDet.isLapTooLong ? '#dc2626' : '#0f172a');
           ctx.fillRect(gx - wp / 2, gy - lp / 2, wp, lp);
           ctx.strokeStyle = '#0f172a';
           ctx.lineWidth = 1;
@@ -9221,13 +9361,58 @@
 
           ctx.font = 'bold 9.5px sans-serif';
           ctx.textAlign = 'left';
-          const axialTon = takedown.colAxialTon[`${c.floor}_${c.i}_${c.j}`] || 0;
+          const axialTon = takedown.colAxialTon[colKey] || 0;
           if (isDCView) {
             ctx.fillStyle = colDC > 1 ? '#dc2626' : '#0f172a';
             ctx.fillText(`D/C=${colDC.toFixed(2)}`, gx + wp / 2 + 4, gy - 2);
             ctx.font = '8.5px monospace';
             ctx.fillStyle = '#475569';
             ctx.fillText(`Pu=${(axialTon * 1.45).toFixed(1)}t`, gx + wp / 2 + 4, gy + 8);
+          } else if (activeOv === 'colload') {
+            const pDL = (takedown.colAxialDLTon && takedown.colAxialDLTon[colKey]) || 0;
+            const pLL = (takedown.colAxialLLTon && takedown.colAxialLLTon[colKey]) || 0;
+            const pServ = axialTon || (pDL + pLL);
+            const pUlt = (pDL > 0 || pLL > 0) ? (1.4 * pDL + 1.7 * pLL) : (pServ * 1.45);
+            const loadTxt = loadCombo === 'SLS' ? `Ps:${pServ.toFixed(1)}t` : `Pu:${pUlt.toFixed(1)}t`;
+            const dcCol = getDCColor(colDC);
+            const pillTxt = `${loadTxt} · ${colDC.toFixed(2)}`;
+            ctx.save();
+            ctx.font = 'bold 9px monospace';
+            const tw = ctx.measureText(pillTxt).width + 16;
+            const px = gx + wp / 2 + 5;
+            const py = gy - lp / 2 - 15;
+            ctx.fillStyle = 'rgba(255,255,255,0.95)';
+            ctx.strokeStyle = dcCol;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.roundRect(px, py, tw, 16, 4); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = dcCol;
+            ctx.beginPath(); ctx.arc(px + 6.5, py + 8, 3.2, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = colDC > 1.0 ? '#b91c1c' : '#0f172a';
+            ctx.textAlign = 'left';
+            ctx.fillText(pillTxt, px + 12, py + 11);
+            ctx.font = 'bold 8.5px sans-serif';
+            ctx.fillStyle = '#334155';
+            ctx.fillText(c.tag, gx + wp / 2 + 5, gy + 6);
+            ctx.restore();
+          } else if (activeOv === 'rebar') {
+            const rebTxt = `${c.tag}: ${cDet.mainSpec} · ${cDet.tieSpec}`;
+            ctx.save();
+            ctx.font = 'bold 8.2px monospace';
+            const tw = ctx.measureText(rebTxt).width + 8;
+            const px = gx + wp / 2 + 6;
+            const py = gy + lp / 2 + 5;
+            ctx.fillStyle = 'rgba(255,255,255,0.95)';
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 0.9;
+            ctx.beginPath(); ctx.roundRect(px, py, tw, 14, 3); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#0f172a';
+            ctx.textAlign = 'left';
+            ctx.fillText(rebTxt, px + 4, py + 10);
+            ctx.restore();
+          } else if (activeOv === 'deflect' || activeOv === 'footingplan' || activeOv === 'footingload') {
+            ctx.fillStyle = '#334155';
+            ctx.font = 'bold 8.5px sans-serif';
+            ctx.fillText(c.tag, gx + wp / 2 + 4, gy - lp / 2 + 3);
           } else {
             ctx.fillText(`${c.tag} (${cDet.shortSpec})${sl.isSlender ? ' [เสายาว!]' : ''}`, gx + wp / 2 + 4, gy - 3);
             ctx.font = '8.5px monospace';
@@ -9237,6 +9422,23 @@
             ctx.fillText(`kLu/r=${sl.slenderness.toFixed(1)}${loadLabel}${pedTag}`, gx + wp / 2 + 4, gy + 7);
           }
         });
+      }
+
+      if (activeOv === 'deflect' && !isDCView) {
+        const noteTxt = 'SLS Elastic (คานต่อเนื่องโดยประมาณ) • เกณฑ์ L/360 (เขียว ≤ L/360 | ส้ม ≤ L/240 | แดง > L/240)';
+        ctx.save();
+        ctx.font = 'bold 9.5px sans-serif';
+        const nw = ctx.measureText(noteTxt).width + 18;
+        const nx = canvas.width - nw - 16;
+        const ny = canvas.height - 32;
+        ctx.fillStyle = 'rgba(255,255,255,0.95)';
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.roundRect(nx, ny, nw, 22, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#334155';
+        ctx.textAlign = 'left';
+        ctx.fillText(noteTxt, nx + 9, ny + 14.5);
+        ctx.restore();
       }
 
       if (isDCView) {
@@ -9314,6 +9516,9 @@
           ctx.textAlign = 'left';
           ctx.fillText(tagTxt, secBeamHover.px + 15, secBeamHover.py - 7);
           ctx.restore();
+        }
+        if (typeof drawCanvasHighlightPulse === 'function') {
+          drawCanvasHighlightPulse(xs, ys, scale);
         }
       }
     }
@@ -11914,7 +12119,7 @@
 
       ctx.fillStyle = '#0f172a';
       ctx.font = '9.5px sans-serif';
-      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.71)', rx + 10, tbY + 99);
+      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.72)', rx + 10, tbY + 99);
       ctx.fillText(`วันที่พิมพ์: ${new Date().toLocaleDateString('th-TH')}`, rx + 10, tbY + 115);
 
       ctx.textAlign = 'center';
@@ -14404,6 +14609,7 @@
         if (beamlineSubMode === 'frame') drawFullHeightFrame();
         else drawBeamLine();
       } else draw2D();
+      if (typeof updateFootingLegendCard === 'function') updateFootingLegendCard();
     }
 
   
@@ -21061,6 +21267,524 @@
           <div id="rpt-jd-svg-appendix">${rptJdBuildMiniSvgGridHtml(_rptJdSvgMode)}</div>
         </div>`;
     }
+
+
+    // === QUICK WIN UX & 2D CAD OVERLAYS (v10.72) ===
+
+    // --- 1A. Color-Coded Footing Tag Palette & Floating Legend Card ---
+    function getFootingTagColor(tag) {
+      const key = String(tag || 'F1').trim().toUpperCase();
+      const map = {
+        F1:  { stroke: '#2563eb', fill: 'rgba(37, 99, 235, 0.11)',  hex: '#2563eb' },
+        SF1: { stroke: '#2563eb', fill: 'rgba(37, 99, 235, 0.11)',  hex: '#2563eb' },
+        F2:  { stroke: '#7c3aed', fill: 'rgba(124, 58, 237, 0.11)', hex: '#7c3aed' },
+        SF2: { stroke: '#7c3aed', fill: 'rgba(124, 58, 237, 0.11)', hex: '#7c3aed' },
+        F3:  { stroke: '#0d9488', fill: 'rgba(13, 148, 136, 0.11)', hex: '#0d9488' },
+        SF3: { stroke: '#0d9488', fill: 'rgba(13, 148, 136, 0.11)', hex: '#0d9488' },
+        F4:  { stroke: '#d97706', fill: 'rgba(217, 119, 6, 0.11)',  hex: '#d97706' },
+        SF4: { stroke: '#d97706', fill: 'rgba(217, 119, 6, 0.11)',  hex: '#d97706' },
+        F1S: { stroke: '#db2777', fill: 'rgba(219, 39, 119, 0.11)', hex: '#db2777' },
+        SF5: { stroke: '#db2777', fill: 'rgba(219, 39, 119, 0.11)', hex: '#db2777' }
+      };
+      if (map[key]) return map[key];
+      const fallback = [
+        { stroke: '#0284c7', fill: 'rgba(2, 132, 199, 0.11)',  hex: '#0284c7' },
+        { stroke: '#059669', fill: 'rgba(5, 150, 105, 0.11)',  hex: '#059669' },
+        { stroke: '#9333ea', fill: 'rgba(147, 51, 234, 0.11)', hex: '#9333ea' },
+        { stroke: '#ea580c', fill: 'rgba(234, 88, 12, 0.11)',  hex: '#ea580c' },
+        { stroke: '#4f46e5', fill: 'rgba(79, 70, 229, 0.11)',  hex: '#4f46e5' },
+        { stroke: '#be123c', fill: 'rgba(190, 18, 60, 0.11)',  hex: '#be123c' }
+      ];
+      let hash = 0;
+      for (let i = 0; i < key.length; i++) hash = ((hash << 5) - hash) + key.charCodeAt(i);
+      return fallback[Math.abs(hash) % fallback.length];
+    }
+
+    let _flLegendCollapsed = (typeof window !== 'undefined' && window.innerWidth < 768);
+    function toggleFootingLegendCard() {
+      _flLegendCollapsed = !_flLegendCollapsed;
+      updateFootingLegendCard();
+    }
+
+    function updateFootingLegendCard() {
+      const card = document.getElementById('fl-footing-legend');
+      const body = document.getElementById('fl-legend-body');
+      const tog = document.getElementById('fl-legend-toggle');
+      if (!card || !body) return;
+      const shouldShow = (viewMode === '2d') && (planOverlay === 'footingplan' || currentFloor === 0) && Array.isArray(footings) && footings.length > 0;
+      card.classList.toggle('hidden', !shouldShow);
+      if (!shouldShow) return;
+
+      const groups = new Map();
+      footings.forEach(f => {
+        const { w, l, d } = getFootingDims(f);
+        const pCnt = parseInt(f.pileCount, 10) || 0;
+        const sizeStr = `${w.toFixed(2)}×${l.toFixed(2)}×${d.toFixed(2)}`;
+        const key = `${f.tag}|${sizeStr}|${pCnt}|${f.pileSize || ''}`;
+        if (!groups.has(key)) {
+          groups.set(key, {
+            tag: f.tag,
+            sizeStr,
+            pCnt,
+            pileHint: pCnt > 0 ? `${pCnt} เข็ม ${f.pileSize || ''}`.trim() : 'ฐานแผ่',
+            color: getFootingTagColor(f.tag),
+            count: 0
+          });
+        }
+        groups.get(key).count += 1;
+      });
+
+      const items = Array.from(groups.values()).sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }));
+      body.innerHTML = items.map(it => `
+        <div class="flex items-center justify-between gap-2 text-[10.5px] leading-tight py-0.5">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="w-3 h-3 rounded-sm shrink-0 border" style="background:${it.color.fill};border-color:${it.color.stroke};border-width:2px;"></span>
+            <span class="font-black shrink-0" style="color:${it.color.stroke};">${it.tag}</span>
+            <span class="font-mono text-[9.5px] text-slate-600 truncate">${it.sizeStr} · ${it.pileHint}</span>
+          </div>
+          <span class="font-mono font-bold text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-800 shrink-0">×${it.count}</span>
+        </div>
+      `).join('');
+
+      body.classList.toggle('hidden', !!_flLegendCollapsed);
+      if (tog) tog.innerText = _flLegendCollapsed ? '▸' : '▾';
+    }
+
+    // --- 1B. One-Click Copy Image to Clipboard (with PNG Download Fallback) ---
+    let _cpToastTimer = null;
+    function showCopyToast(msg, isWarn = false) {
+      const el = document.getElementById('cp-toast');
+      if (!el) return;
+      el.innerText = msg;
+      el.className = isWarn
+        ? 'fixed bottom-4 left-1/2 -translate-x-1/2 z-[10060] px-3.5 py-2 rounded-xl shadow-2xl border text-xs font-bold pointer-events-none max-w-[92vw] text-center bg-amber-950/95 border-amber-500/70 text-amber-100'
+        : 'fixed bottom-4 left-1/2 -translate-x-1/2 z-[10060] px-3.5 py-2 rounded-xl shadow-2xl border text-xs font-bold pointer-events-none max-w-[92vw] text-center bg-emerald-950/95 border-emerald-500/70 text-emerald-100';
+      el.classList.remove('hidden');
+      if (_cpToastTimer) clearTimeout(_cpToastTimer);
+      _cpToastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2700);
+    }
+
+    async function copyImageToClipboard(blob, fallbackFilename = 'RC_Plan_Pro.png', successMsg = '📋 คัดลอกภาพไปยังคลิปบอร์ดแล้ว') {
+      if (!blob) {
+        showCopyToast('ไม่สามารถสร้างภาพ PNG ได้', true);
+        return { method: 'error' };
+      }
+      const triggerDownload = () => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fallbackFilename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showCopyToast('เบราว์เซอร์ไม่รองรับการคัดลอกภาพโดยตรง — ดาวน์โหลดไฟล์ .PNG ให้แทนแล้ว', true);
+        return { method: 'download', filename: fallbackFilename, size: blob.size };
+      };
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof ClipboardItem !== 'undefined' && window.isSecureContext) {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          showCopyToast(successMsg, false);
+          return { method: 'clipboard', size: blob.size };
+        }
+        return triggerDownload();
+      } catch (err) {
+        return triggerDownload();
+      }
+    }
+
+    function svgMarkupToPngBlob(svgMarkup, widthPx, heightPx, bgColor = '#ffffff') {
+      return new Promise((resolve, reject) => {
+        try {
+          let markup = String(svgMarkup || '').trim();
+          if (!markup) return reject(new Error('Empty SVG markup'));
+          if (!/xmlns=/.test(markup)) {
+            markup = markup.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+          }
+          // Replace width/height on root <svg> so browser rasterizes at crisp target pixel dimensions
+          markup = markup.replace(/<svg([^>]*)>/i, (m, attrs) => {
+            const cleanAttrs = attrs
+              .replace(/\swidth\s*=\s*["'][^"']*["']/gi, '')
+              .replace(/\sheight\s*=\s*["'][^"']*["']/gi, '');
+            return `<svg${cleanAttrs} width="${widthPx}" height="${heightPx}">`;
+          });
+          const svgBlob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(svgBlob);
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const off = document.createElement('canvas');
+              off.width = widthPx;
+              off.height = heightPx;
+              const octx = off.getContext('2d');
+              octx.fillStyle = bgColor || '#ffffff';
+              octx.fillRect(0, 0, widthPx, heightPx);
+              octx.drawImage(img, 0, 0, widthPx, heightPx);
+              URL.revokeObjectURL(url);
+              off.toBlob(b => {
+                if (b) resolve(b);
+                else reject(new Error('toBlob returned null'));
+              }, 'image/png');
+            } catch (e) {
+              URL.revokeObjectURL(url);
+              reject(e);
+            }
+          };
+          img.onerror = (e) => {
+            URL.revokeObjectURL(url);
+            reject(new Error('SVG image load failed'));
+          };
+          img.src = url;
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    async function buildMainCanvasPngBlob() {
+      const target = document.getElementById('planCanvas');
+      if (!target) return null;
+      const wDesc = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width');
+      const hDesc = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'height');
+      const realW = (wDesc && wDesc.get) ? wDesc.get.call(target) : target.width;
+      const realH = (hDesc && hDesc.get) ? hDesc.get.call(target) : target.height;
+      const off = document.createElement('canvas');
+      off.width = Math.max(1, realW);
+      off.height = Math.max(1, realH);
+      const octx = off.getContext('2d');
+      octx.fillStyle = (viewMode === '3d') ? '#16191f' : '#ffffff';
+      octx.fillRect(0, 0, off.width, off.height);
+      octx.drawImage(target, 0, 0, off.width, off.height);
+      return await new Promise(resolve => off.toBlob(resolve, 'image/png'));
+    }
+
+    async function copyMainCanvasImage() {
+      const blob = await buildMainCanvasPngBlob();
+      const modeTag = viewMode === '2d' ? `${planOverlay}_F${currentFloor}` : `${viewMode}_F${currentFloor}`;
+      return await copyImageToClipboard(
+        blob,
+        `RC_Plan_Pro_${modeTag}.png`,
+        viewMode === '3d' ? '📋 คัดลอกภาพโมเดล 3D เรียบร้อยแล้ว' : '📋 คัดลอกภาพผัง 2D เรียบร้อยแล้ว'
+      );
+    }
+
+    async function buildActiveSheetPngBlob() {
+      if (typeof slRenderSheetSVG !== 'function' || typeof slState === 'undefined') return null;
+      const paper = (typeof SL_PAPERS !== 'undefined' && SL_PAPERS[slState.paper]) ? SL_PAPERS[slState.paper] : { w: 420, h: 297 };
+      const svgMarkup = slRenderSheetSVG(true);
+      const wPx = 1680;
+      const hPx = Math.round(wPx * (paper.h / paper.w));
+      return await svgMarkupToPngBlob(svgMarkup, wPx, hPx, '#ffffff');
+    }
+
+    async function copyActiveSheetImage() {
+      const shId = (typeof slState !== 'undefined' && slState.sheets && slState.sheets[slState.activeSheetIdx]?.id) || 'S-01';
+      try {
+        const blob = await buildActiveSheetPngBlob();
+        return await copyImageToClipboard(blob, `RC_Sheet_${shId}.png`, `📋 คัดลอกภาพแผ่นแบบ ${shId} เรียบร้อยแล้ว`);
+      } catch (err) {
+        showCopyToast('ไม่สามารถสร้างภาพแผ่นแบบได้: ' + err.message, true);
+        return { method: 'error' };
+      }
+    }
+
+    async function buildCurrentJointPngBlob() {
+      if (typeof jdBuildCurrentSVG !== 'function' || typeof jdState === 'undefined') return null;
+      const svgMarkup = jdBuildCurrentSVG();
+      if (!svgMarkup) return null;
+      const vbMatch = svgMarkup.match(/viewBox\s*=\s*["']\s*[\d.-]+\s+[\d.-]+\s+([\d.]+)\s+([\d.]+)\s*["']/i);
+      const baseW = vbMatch ? parseFloat(vbMatch[1]) : 900;
+      const baseH = vbMatch ? parseFloat(vbMatch[2]) : 610;
+      const wPx = Math.round(baseW * 2);
+      const hPx = Math.round(baseH * 2);
+      return await svgMarkupToPngBlob(svgMarkup, wPx, hPx, '#ffffff');
+    }
+
+    async function copyCurrentJointImage() {
+      const item = (typeof jdState !== 'undefined' && jdState.joints) ? jdState.joints[jdState.selectedIdx] : null;
+      const jId = item ? item.id : 'Joint';
+      try {
+        const blob = await buildCurrentJointPngBlob();
+        const res = await copyImageToClipboard(blob, `RC_Joint_${jId}_${jdState.styleMode || 'color'}.png`, `📋 คัดลอกภาพจุดต่อ ${jId} เรียบร้อยแล้ว`);
+        if (typeof jdShowToast === 'function' && res && res.method === 'clipboard') {
+          jdShowToast(`📋 คัดลอกภาพจุดต่อ ${jId} ไปยังคลิปบอร์ดแล้ว`);
+        }
+        return res;
+      } catch (err) {
+        showCopyToast('ไม่สามารถสร้างภาพจุดต่อได้: ' + err.message, true);
+        return { method: 'error' };
+      }
+    }
+
+    // --- 2A. Jump-to-Fail Alert Pill, Popover & Highlight Ring ---
+    let _jtfCachedItems = [];
+    window._jtfHighlight = null;
+    let _jtfHighlightRaf = 0;
+
+    function collectModelFailures() {
+      const hasModelElements = (footings.length + columns.length + beams.length + slabs.length) > 0;
+      const groups = { footing: [], beam: [], column: [], joint: [] };
+      if (!hasModelElements) {
+        return { total: 0, groups, items: [], hasModelElements: false };
+      }
+      const td = calculateLoadTakedown();
+
+      // 1) Footings
+      (td.footingChecks || []).forEach((fc, fIdx) => {
+        if (fc.isOver || !fc.allRulesOk) {
+          const f = fc.footing;
+          const pos = `${getGridLabelX(f.i)}-${getGridLabelY(f.j)}`;
+          const badRule = (fc.checks2566 || []).find(ch => !ch.ok);
+          const detail = fc.isOver
+            ? `D/C ${fc.ratio.toFixed(2)} (${fc.totalLoadTon.toFixed(1)}/${fc.capacityTon.toFixed(1)}t)`
+            : (badRule ? `${badRule.rule}: ${badRule.actual} (ต้อง ${badRule.req})` : 'ไม่ผ่านเกณฑ์กฎกระทรวง 2566');
+          groups.footing.push({
+            type: 'footing',
+            floor: 0,
+            footingIdx: fIdx,
+            i: f.i, j: f.j, eccX: f.eccX || 0, eccY: f.eccY || 0,
+            title: `ฐานราก ${f.tag} (${pos})`,
+            detail
+          });
+        }
+      });
+
+      // 2) Beams
+      beams.forEach((b, bIdx) => {
+        const info = td.beamDCMap ? td.beamDCMap.get(b) : null;
+        if (info && info.dc > 1.001) {
+          const p1 = `${getGridLabelX(b.start.i)}${getGridLabelY(b.start.j)}`;
+          const p2 = `${getGridLabelX(b.end.i)}${getGridLabelY(b.end.j)}`;
+          groups.beam.push({
+            type: 'beam',
+            floor: b.floor,
+            beamIdx: bIdx,
+            x1i: b.start.i, y1j: b.start.j, x2i: b.end.i, y2j: b.end.j,
+            title: `คาน ${b.tag} ชั้น ${b.floor} (${p1}–${p2})`,
+            detail: `D/C ${info.dc.toFixed(2)}`
+          });
+        }
+      });
+
+      // 3) Columns
+      columns.forEach((c, cIdx) => {
+        const colKey = `${c.floor}_${c.i}_${c.j}`;
+        const dc = (td.colDCMap && td.colDCMap[colKey]) ? td.colDCMap[colKey] : 0;
+        if (dc > 1.001) {
+          const pos = `${getGridLabelX(c.i)}-${getGridLabelY(c.j)}`;
+          const flLbl = c.floor === 0 ? 'ตอม่อ' : `ชั้น ${c.floor}`;
+          groups.column.push({
+            type: 'column',
+            floor: c.floor,
+            colIdx: cIdx,
+            i: c.i, j: c.j,
+            title: `เสา ${c.tag} (${pos}) ${flLbl}`,
+            detail: `D/C ${dc.toFixed(2)}`
+          });
+        }
+      });
+
+      // 4) Real Joints (EXCLUDE isSample!)
+      if (typeof scanModelJoints === 'function') {
+        const joints = scanModelJoints();
+        joints.forEach(j => {
+          if (j && !j.isSample && j.status === 'FAIL') {
+            const badChk = (j.spec && Array.isArray(j.spec.checks)) ? j.spec.checks.find(ch => ch.status === 'FAIL') : null;
+            const detail = badChk ? `${badChk.item}: ${badChk.actual}` : 'ไม่ผ่านเกณฑ์จุดต่อ';
+            groups.joint.push({
+              type: 'joint',
+              jointId: j.id,
+              title: `จุดต่อ ${j.id} (${j.code}) ×${j.count}`,
+              detail
+            });
+          }
+        });
+      }
+
+      const items = [...groups.footing, ...groups.beam, ...groups.column, ...groups.joint];
+      return { total: items.length, groups, items, hasModelElements };
+    }
+
+    function updateJumpToFailPill() {
+      const pill = document.getElementById('jtf-pill');
+      if (!pill) return;
+      const res = collectModelFailures();
+      _jtfCachedItems = res.items;
+      if (!res.hasModelElements) {
+        pill.classList.add('hidden');
+        closeJumpToFailPopover();
+        return;
+      }
+      pill.classList.remove('hidden');
+      if (res.total > 0) {
+        pill.className = 'jtf-pill-fail px-2.5 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1 shrink-0 whitespace-nowrap bg-rose-600 hover:bg-rose-500 text-white shadow-sm';
+        pill.innerText = `⚠️ ไม่ผ่าน ${res.total} จุด · ดูจุดไม่ผ่าน`;
+      } else {
+        pill.className = 'jtf-pill-ok px-2.5 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1 shrink-0 whitespace-nowrap bg-emerald-600/90 hover:bg-emerald-500 text-white shadow-sm';
+        pill.innerText = '✓ ผ่านทุกจุด';
+      }
+    }
+
+    function closeJumpToFailPopover() {
+      const pop = document.getElementById('jtf-popover');
+      if (pop) pop.classList.add('hidden');
+    }
+
+    function toggleJumpToFailPopover(ev) {
+      if (ev) ev.stopPropagation();
+      const pop = document.getElementById('jtf-popover');
+      const pill = document.getElementById('jtf-pill');
+      if (!pop || !pill) return;
+      if (!pop.classList.contains('hidden')) {
+        pop.classList.add('hidden');
+        return;
+      }
+      const res = collectModelFailures();
+      _jtfCachedItems = res.items;
+
+      if (res.total === 0) {
+        pop.innerHTML = `<div class="p-3 text-center text-emerald-700 font-bold text-xs">✓ โครงสร้างและจุดต่อจริงผ่านเกณฑ์ทุกจุดแล้ว</div>`;
+      } else {
+        const catMeta = [
+          { key: 'footing', label: '🧱 ฐานราก (Footings)' },
+          { key: 'beam',    label: '📏 คาน (Beams)' },
+          { key: 'column',  label: '🏛️ เสา / ตอม่อ (Columns)' },
+          { key: 'joint',   label: '🔗 จุดต่อโครงสร้าง (Joints)' }
+        ];
+        let globalIdx = 0;
+        const sections = [];
+        catMeta.forEach(cat => {
+          const arr = res.groups[cat.key];
+          if (!arr || arr.length === 0) return;
+          const rows = arr.map(it => {
+            const idx = globalIdx++;
+            return `<button type="button" onclick="jtfJumpToItem(${idx})" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-50 border border-transparent hover:border-rose-200 transition flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-bold text-[11.5px] text-slate-900 truncate">${it.title}</div>
+                <div class="text-[10px] text-rose-700 font-mono truncate">${it.detail}</div>
+              </div>
+              <span class="text-[10px] font-bold text-blue-600 shrink-0 mt-0.5">ไปดู →</span>
+            </button>`;
+          }).join('');
+          sections.push(`<div class="mb-2 last:mb-0">
+            <div class="text-[10px] font-black uppercase tracking-wide text-slate-500 px-1.5 pb-1 border-b border-slate-200 mb-1">${cat.label} (${arr.length})</div>
+            <div class="space-y-0.5">${rows}</div>
+          </div>`);
+        });
+        pop.innerHTML = `
+          <div class="flex items-center justify-between px-3 py-2 border-b border-slate-200 bg-rose-50/80 rounded-t-xl">
+            <span class="text-xs font-black text-rose-800">⚠️ จุดที่ไม่ผ่านเกณฑ์ (${res.total} จุด)</span>
+            <button type="button" onclick="closeJumpToFailPopover()" class="text-slate-500 hover:text-slate-800 font-bold text-xs px-1">✕</button>
+          </div>
+          <div class="p-2 max-h-[58vh] overflow-y-auto">${sections.join('')}</div>`;
+      }
+
+      // Position fixed popover cleanly below the pill without clipping on mobile
+      const rect = pill.getBoundingClientRect();
+      const popW = Math.min(340, window.innerWidth - 16);
+      const leftPx = Math.max(8, Math.min(rect.left, window.innerWidth - popW - 8));
+      const topPx = Math.min(rect.bottom + 6, window.innerHeight - 160);
+      pop.style.width = `${popW}px`;
+      pop.style.left = `${Math.round(leftPx)}px`;
+      pop.style.top = `${Math.round(topPx)}px`;
+      pop.classList.remove('hidden');
+    }
+
+    function startCanvasHighlightPulse(target) {
+      window._jtfHighlight = { ...target, startTs: performance.now(), durationMs: 2200 };
+      if (_jtfHighlightRaf) cancelAnimationFrame(_jtfHighlightRaf);
+      const step = () => {
+        if (!window._jtfHighlight) return;
+        const elapsed = performance.now() - window._jtfHighlight.startTs;
+        if (elapsed >= window._jtfHighlight.durationMs) {
+          window._jtfHighlight = null;
+          draw();
+          return;
+        }
+        draw();
+        _jtfHighlightRaf = requestAnimationFrame(step);
+      };
+      _jtfHighlightRaf = requestAnimationFrame(step);
+    }
+
+    function drawCanvasHighlightPulse(xs, ys, scale) {
+      const hl = window._jtfHighlight;
+      if (!hl || viewMode !== '2d' || hl.floor !== currentFloor) return;
+      const elapsed = performance.now() - hl.startTs;
+      if (elapsed < 0 || elapsed >= hl.durationMs) return;
+      const progress = elapsed / hl.durationMs;
+      const pulse = (Math.sin(elapsed / 110) + 1) * 0.5;
+      const alpha = Math.max(0.08, (1 - progress * 0.85));
+
+      ctx.save();
+      if (hl.type === 'beam') {
+        const x1 = xs[hl.x1i], y1 = ys[hl.y1j], x2 = xs[hl.x2i], y2 = ys[hl.y2j];
+        if (x1 !== undefined && x2 !== undefined) {
+          const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+          ctx.strokeStyle = `rgba(220, 38, 38, ${(alpha * 0.85).toFixed(2)})`;
+          ctx.lineWidth = 8 + pulse * 5;
+          ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(mx, my, 20 + pulse * 16, 0, Math.PI * 2); ctx.stroke();
+        }
+      } else {
+        const cx = xs[hl.i] + (hl.eccX || 0) * scale;
+        const cy = ys[hl.j] + (hl.eccY || 0) * scale;
+        if (cx !== undefined && cy !== undefined) {
+          const r1 = 22 + pulse * 18;
+          const r2 = 12 + pulse * 10;
+          ctx.strokeStyle = `rgba(220, 38, 38, ${alpha.toFixed(2)})`;
+          ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.arc(cx, cy, r1, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = `rgba(239, 68, 68, ${(alpha * 0.22).toFixed(2)})`;
+          ctx.beginPath(); ctx.arc(cx, cy, r2, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    function jtfJumpToItem(idx) {
+      const it = _jtfCachedItems[idx];
+      closeJumpToFailPopover();
+      if (!it) return;
+      if (it.type === 'joint') {
+        openJointDetailsModal();
+        if (typeof jdState !== 'undefined' && Array.isArray(jdState.joints)) {
+          const jIdx = jdState.joints.findIndex(j => j.id === it.jointId);
+          if (jIdx >= 0) jdSelectJoint(jIdx);
+        }
+        return;
+      }
+      changeFloor(it.floor);
+      setViewMode('2d');
+      if (it.type === 'footing') {
+        setPlanOverlay('footingplan');
+        if (typeof selectFootingForEdit === 'function') selectFootingForEdit(it.footingIdx);
+        startCanvasHighlightPulse({ type: 'footing', floor: 0, i: it.i, j: it.j, eccX: it.eccX || 0, eccY: it.eccY || 0 });
+      } else if (it.type === 'column') {
+        setPlanOverlay('colload');
+        startCanvasHighlightPulse({ type: 'column', floor: it.floor, i: it.i, j: it.j });
+      } else if (it.type === 'beam') {
+        setPlanOverlay('bmd');
+        startCanvasHighlightPulse({ type: 'beam', floor: it.floor, x1i: it.x1i, y1j: it.y1j, x2i: it.x2i, y2j: it.y2j });
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      const pop = document.getElementById('jtf-popover');
+      const pill = document.getElementById('jtf-pill');
+      if (pop && !pop.classList.contains('hidden')) {
+        if (!pop.contains(e.target) && (!pill || !pill.contains(e.target))) {
+          pop.classList.add('hidden');
+        }
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeJumpToFailPopover();
+    });
 
 
     // =========================================================================

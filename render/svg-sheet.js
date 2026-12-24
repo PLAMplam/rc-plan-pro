@@ -1814,6 +1814,8 @@ function slRenderSheetSVG(forPrint = false) {
     svgEl.innerHTML = fullInner;
   }
   document.getElementById('sl-zoom-label').innerText = `${Math.round(slState.zoom * 100)}%`;
+  const cpSheetNoEl = document.getElementById('cp-btn-sheet-no');
+  if (cpSheetNoEl && sh && sh.id) cpSheetNoEl.innerText = sh.id;
 }
 
 function slRenderInspector() {
@@ -2656,7 +2658,7 @@ function renderPr4SheetHtml(est) {
       <div class="flex items-start justify-between border-b-2 border-slate-900 pb-2 mb-3">
         <div>
           <div class="text-base font-black">แบบแสดงรายการปริมาณงานและราคา</div>
-          <div class="text-xs text-slate-600">ส่วนงานโครงสร้างคอนกรีตเสริมเหล็ก (RC Plan Pro v10.71)</div>
+          <div class="text-xs text-slate-600">ส่วนงานโครงสร้างคอนกรีตเสริมเหล็ก (RC Plan Pro v10.72)</div>
         </div>
         <div class="text-right">
           <div class="text-sm font-black border-2 border-slate-900 px-3 py-0.5 inline-block">แบบ ปร. 4</div>
