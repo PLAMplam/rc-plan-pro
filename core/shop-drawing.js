@@ -625,8 +625,21 @@
           outWMm: stirOutW,
           outHMm: stirOutH,
           cutLenMm: stirCutLenMm,
-          needsInnerTie: (Math.max(topBar.n, botBar.n) >= 4 && bwMm >= 300),
-          innerTieCutLenMm: _sdRound10(2 * (Math.round(stirOutW * 0.45) + stirOutH) + hookExtraMm)
+          ...(() => {
+            const nMax = Math.max(topBar.n, botBar.n);
+            const diaMax = topBar.n >= botBar.n ? topBar.mm : botBar.mm;
+            const legInfo = (typeof computeStirrupLegs === 'function')
+              ? computeStirrupLegs(bwMm, nMax, coverMm, stir.mm, diaMax)
+              : { legs: (nMax >= 4 && bwMm >= 300) ? 4 : 2, hasInner: (nMax >= 4 && bwMm >= 300), outerW: stirOutW, innerW: Math.round(stirOutW * 0.45), reason: '' };
+            const innerW = legInfo.hasInner ? legInfo.innerW : 0;
+            return {
+              legs: legInfo.legs,
+              needsInnerTie: !!legInfo.hasInner,
+              innerWMm: innerW,
+              legReason: legInfo.reason || '',
+              innerTieCutLenMm: legInfo.hasInner ? _sdRound10(2 * (innerW + stirOutH) + hookExtraMm) : 0
+            };
+          })()
         },
         secHits
       });
@@ -927,19 +940,20 @@
       });
     });
 
-    // Register closed stirrups (135-deg seismic hooks ALWAYS) & inner ties if needed
+    // Register closed stirrups (135-deg seismic hooks ALWAYS) & inner closed stirrup when 4-legged
     spans.forEach(sp => {
       const st = sp.stirrup;
       const shapeTxt = `วงนอก ${st.outWMm} × ${st.outHMm} ขอ 135`;
-      const item = registerBbsItem('เหล็กปลอก', st.dia, st.totalCount, st.cutLenMm, shapeTxt, false);
+      const outerRole = st.needsInnerTie ? 'เหล็กปลอก (วงนอก)' : 'เหล็กปลอก';
+      const item = registerBbsItem(outerRole, st.dia, st.totalCount, st.cutLenMm, shapeTxt, false);
       st.bbsIdx = item.idx;
       st.circleMark = item.circleMark;
       st.mark = item.mark;
 
       if (st.needsInnerTie) {
-        const inW = Math.round(st.outWMm * 0.45);
-        const inShape = `ปลอกใน ${inW} × ${st.outHMm} ขอ 135`;
-        const inItem = registerBbsItem('ปลอกใน (เสริม)', st.dia, st.totalCount, st.innerTieCutLenMm, inShape, true);
+        const inW = st.innerWMm || Math.round(st.outWMm * 0.45);
+        const inShape = `วงใน ${inW} × ${st.outHMm} ขอ 135`;
+        const inItem = registerBbsItem('เหล็กปลอก (วงใน)', st.dia, st.totalCount, st.innerTieCutLenMm, inShape, true);
         st.innerTieMark = inItem.mark;
         st.innerTieCircle = inItem.circleMark;
       }
@@ -1180,11 +1194,13 @@
       if (spanPx < 130) {
         // Stagger narrow-span stirrup label neatly downward onto line 2 with a tiny leader tick
         out.push(`<line x1="${midPx.toFixed(1)}" y1="${stY}" x2="${midPx.toFixed(1)}" y2="${stY + 19}" stroke="${pal.stirrup}" stroke-width="0.9" stroke-dasharray="2,2"/>`);
-        out.push(`<text x="${midPx.toFixed(1)}" y="${stY + 29}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.6" font-weight="800" fill="${pal.stirrup}">${_sdEsc(`${st.circleMark || ''}${st.dia}@${st.sEndMm} (${st.totalCount} วง)`)}</text>`);
+        const legTagS = st.needsInnerTie ? ' (4 ขา)' : '';
+        out.push(`<text x="${midPx.toFixed(1)}" y="${stY + 29}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.6" font-weight="800" fill="${pal.stirrup}">${_sdEsc(`${st.circleMark || ''}${st.dia}@${st.sEndMm}${legTagS} (${st.totalCount} วง)`)}</text>`);
       } else {
-        const stZoneTxt = `ปลอก ${st.circleMark || ''} ${st.dia} ขอ 135: เส้นแรกห่างหน้าเสา ${st.firstDistMm} | หัวเสาฝั่งละ ${st.nLeftSpaces} ช่อง @${st.sEndMm} | กลางช่วงห่างไม่เกิน @${st.sMidMm} (${st.nMidSpaces} ช่อง) • รวม ${st.totalCount} วง`;
+        const legTag = st.needsInnerTie ? ' (4 ขา — วงนอก+วงใน)' : '';
+        const stZoneTxt = `ปลอก ${st.circleMark || ''} ${st.dia} ขอ 135${legTag}: เส้นแรกห่างหน้าเสา ${st.firstDistMm} | หัวเสาฝั่งละ ${st.nLeftSpaces} ช่อง @${st.sEndMm} | กลางช่วงห่างไม่เกิน @${st.sMidMm} (${st.nMidSpaces} ช่อง) • รวม ${st.totalCount} วง`;
         const compactZone = (spanPx < 420)
-          ? `${st.circleMark || ''}${st.dia}: แรก ${st.firstDistMm} | ${st.nLeftSpaces}@${st.sEndMm} | กลาง ≤@${st.sMidMm} (${st.totalCount} วง)`
+          ? `${st.circleMark || ''}${st.dia}${st.needsInnerTie ? ' (4 ขา)' : ''}: แรก ${st.firstDistMm} | ${st.nLeftSpaces}@${st.sEndMm} | กลาง ≤@${st.sMidMm} (${st.totalCount} วง)`
           : stZoneTxt;
         out.push(`<text x="${midPx.toFixed(1)}" y="${stY + 14}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="700" fill="${pal.stirrup}">${_sdEsc(compactZone)}</text>`);
       }
@@ -1353,11 +1369,20 @@
       out.push(`<line x1="${hx.toFixed(1)}" y1="${hy.toFixed(1)}" x2="${(hx - 10).toFixed(1)}" y2="${(hy + 10).toFixed(1)}" stroke="${pal.stirrup}" stroke-width="2.1" stroke-linecap="round"/>`);
       out.push(`<line x1="${(hx - 3).toFixed(1)}" y1="${(hy - 1).toFixed(1)}" x2="${(hx - 13).toFixed(1)}" y2="${(hy + 9).toFixed(1)}" stroke="${pal.stirrup}" stroke-width="2.1" stroke-linecap="round"/>`);
 
-      // Automatic inner tie when nBars >= 4 && bw >= 300
+      // 4-Legged closed inner stirrup (with 135-deg seismic hook) when ACI 318 lateral support rule triggers
       if (sec.stirrup && sec.stirrup.needsInnerTie) {
-        const inW = stW * 0.44;
+        const ratioW = (sec.stirrup.innerWMm && sec.stirrup.outWMm)
+          ? Math.max(0.34, Math.min(0.68, sec.stirrup.innerWMm / sec.stirrup.outWMm))
+          : 0.44;
+        const inW = stW * ratioW;
         const inX = cx - inW / 2;
-        out.push(`<rect x="${inX.toFixed(1)}" y="${(stY + 2).toFixed(1)}" width="${inW.toFixed(1)}" height="${(stH - 4).toFixed(1)}" rx="3" fill="none" stroke="${pal.stirrup}" stroke-width="1.5" stroke-dasharray="4,2"/>`);
+        const inY = stY + 2;
+        const inH = stH - 4;
+        out.push(`<rect x="${inX.toFixed(1)}" y="${inY.toFixed(1)}" width="${inW.toFixed(1)}" height="${inH.toFixed(1)}" rx="3" fill="none" stroke="${pal.stirrup}" stroke-width="1.8"/>`);
+        // 135-deg seismic hook ticks at top-left corner of inner stirrup
+        const ihx = inX + 2, ihy = inY + 2;
+        out.push(`<line x1="${ihx.toFixed(1)}" y1="${ihy.toFixed(1)}" x2="${(ihx + 8).toFixed(1)}" y2="${(ihy + 8).toFixed(1)}" stroke="${pal.stirrup}" stroke-width="1.9" stroke-linecap="round"/>`);
+        out.push(`<line x1="${(ihx + 3).toFixed(1)}" y1="${(ihy - 1).toFixed(1)}" x2="${(ihx + 11).toFixed(1)}" y2="${(ihy + 7).toFixed(1)}" stroke="${pal.stirrup}" stroke-width="1.9" stroke-linecap="round"/>`);
       }
 
       // Helper to distribute N bar dots evenly across core width

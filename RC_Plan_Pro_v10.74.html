@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <title>RC Plan Pro v10.73 — Rebar Shop Drawing (T-1 Exploded Bars, T-2 BBS, T-4 Joints), Quick Win UX, 2D Overlays (δ/Col Load/Rebar), DeepSeek AI &amp; Parametric RC Joint Details PWA</title>
+  <title>RC Plan Pro v10.74 — Rebar Shop Drawing (T-1 Exploded Bars, T-2 BBS, T-4 Joints), Quick Win UX, 2D Overlays (δ/Col Load/Rebar), DeepSeek AI &amp; Parametric RC Joint Details PWA</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @media print {
@@ -257,7 +257,9 @@
     body.theme-light #jd-title { color: #0f172a !important; }
     body.theme-light #jd-subtitle { color: #475569 !important; }
     body.theme-light #jd-center-pane { background-color: #e2e8f0 !important; }
-    body.theme-light #jd-center-pane > div:first-child { background-color: #f8fafc !important; border-color: #cbd5e1 !important; }
+    body.theme-light #jd-center-pane > div:first-child,
+    body.theme-light #jd-center-pane > div:nth-child(2) { background-color: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+    body.theme-light #jd-center-pane > div:nth-child(2) .text-slate-400 { color: #475569 !important; }
     body.theme-light #jd-mobile-select { background-color: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
     body.theme-light #jd-left-pane button { background-color: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
     body.theme-light #jd-left-pane button.ring-1 { background-color: #eff6ff !important; border-color: #2563eb !important; }
@@ -281,7 +283,8 @@
     body.theme-light #jd-zoom-in,
     body.theme-light #jd-zoom-fit { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
     body.theme-light #jd-zoom-label { color: #0f172a !important; }
-    /* Beam Rebar Shop Drawing Modal (#sd-modal) — Light Theme Support (v10.73) */
+    body.theme-light #jd-ch-switcher { background-color: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+    /* Beam Rebar Shop Drawing Modal (#sd-modal) — Light Theme Support (v10.74) */
     body.theme-light #sd-modal { background-color: #f1f5f9 !important; color: #0f172a !important; }
     body.theme-light #sd-topbar,
     body.theme-light #sd-controls-bar,
@@ -353,7 +356,7 @@
   <header class="bg-slate-900 text-white px-3 py-1.5 flex items-center justify-between shadow-md shrink-0 gap-2 flex-wrap border-b border-slate-800 relative z-40">
     <div class="flex items-center gap-1.5 shrink-0">
       <button id="btn-toggle-left-sb" type="button" onclick="toggleSidebar('left')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผงควบคุมซ้าย (เครื่องมือ/โครงสร้าง)">◧ ซ้าย</button>
-      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.73</div>
+      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.74</div>
       <span id="stage-badge" class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-semibold px-2 py-0.5 rounded-full">ฐานราก/ตอม่อ</span>
       <button id="btn-toggle-right-sb" type="button" onclick="toggleSidebar('right')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผง BOQ ขวา">ขวา ◨</button>
     </div>
@@ -2097,14 +2100,14 @@
     </div>
   </div>
 
-  <!-- Parametric RC Joint Details Modal (Phase 1 + Phase 2 + Phase 3 + T-4 - v10.73) -->
+  <!-- Parametric RC Joint Details Modal (Phase 1 + Phase 2 + Phase 3 + T-4 - v10.74) -->
   <div id="jd-modal" class="hidden fixed inset-0 z-[10003] bg-slate-950 text-slate-100 flex flex-col overflow-hidden" style="max-width:100vw;overflow-x:hidden;">
     <!-- Top Bar -->
     <div id="jd-topbar" class="bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0">
       <div class="min-w-0">
         <h2 id="jd-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 flex-wrap">
           <span class="truncate">🔗 ดีเทลจุดต่อโครงสร้าง คสล.</span>
-          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">Pure SVG • v10.73</span>
+          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">Pure SVG • v10.74</span>
         </h2>
         <p id="jd-subtitle" class="text-[10.5px] text-slate-400 truncate">ACI 318 / วสท. / มยผ. 1302 — ฐานราก, คาน–เสา, คานซอย–คานหลัก (Hanger Bar) &amp; พื้น–คาน</p>
       </div>
@@ -2115,6 +2118,7 @@
         </div>
         <button id="jd-btn-send-a3" type="button" onclick="jdSendCurrentJointToA3L()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition" title="ส่งจุดต่อที่เลือกอยู่ลงแผ่นแบบ A3L ปัจจุบัน">📐 ส่งลงแผ่น A3L</button>
         <button id="jd-btn-send-all-a3" type="button" onclick="jdSendAllJointsToA3L()" class="px-2.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold transition" title="จัดวางจุดต่อจริงทั้งหมดลงแผ่นแบบ A3L (S-JD1, S-JD2, ...) อัตโนมัติ">🗂️ ส่งทุกจุดต่อ A3L</button>
+        <button id="jd-ch-send-t3" type="button" onclick="jdChSendAllT3ToA3L()" class="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition" title="จัดวางแปลนหัวเสา (T-3) จริงทั้งหมดลงแผ่นแบบ A3L (S-T3-1, S-T3-2, ...) แผ่นละ 3 หัวเสา">🗂️ ส่งแปลนหัวเสา (T-3) ลง A3L</button>
         <button id="jd-btn-export" type="button" onclick="jdExportSVG()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">⬇ Export SVG</button>
         <button id="cp-btn-joint" type="button" onclick="copyCurrentJointImage()" class="px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition" title="คัดลอกภาพดีเทลจุดต่อเป็น PNG ความละเอียด 2×">📋 คัดลอกภาพ</button>
         <button id="jd-btn-rescan" type="button" onclick="jdRescanModel()" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition">🔄 สแกนใหม่</button>
@@ -2147,6 +2151,7 @@
 
       <!-- Center Pane: Pure SVG Viewport + Zoom/Pan Controls -->
       <section id="jd-center-pane" class="flex-1 min-w-0 flex flex-col bg-slate-950 md:min-h-0">
+        <div id="jd-ch-switcher" class="hidden px-3 py-1.5 bg-slate-900 border-b border-slate-800 flex items-center gap-2 flex-wrap shrink-0"></div>
         <div class="px-3 py-1.5 bg-slate-900/80 border-b border-slate-800 flex items-center justify-between gap-2 text-xs shrink-0">
           <span class="text-[11px] text-slate-400 truncate">ลากเพื่อเลื่อนภาพ • ล้อเมาส์หรือปุ่มเพื่อซูม</span>
           <div class="flex items-center gap-1 shrink-0">
@@ -2174,14 +2179,14 @@
     </div>
   </div>
 
-  <!-- Beam Rebar Shop Drawing Modal (Phase A: T-1 Exploded Bars & T-2 Sections/BBS - v10.73) -->
+  <!-- Beam Rebar Shop Drawing Modal (Phase A: T-1 Exploded Bars & T-2 Sections/BBS - v10.74) -->
   <div id="sd-modal" class="hidden fixed inset-0 z-[10004] bg-slate-950 text-slate-100 flex flex-col overflow-hidden" style="max-width:100vw;overflow-x:hidden;">
     <!-- Top Bar -->
     <div id="sd-topbar" class="bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0">
       <div class="min-w-0">
         <h2 id="sd-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 flex-wrap">
           <span class="truncate">📏 แบบผูกเหล็กคานต่อเนื่อง (Rebar Shop Drawing)</span>
-          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">T-1 / T-2 • Pure SVG • v10.73</span>
+          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">T-1 / T-2 • Pure SVG • v10.74</span>
         </h2>
         <p id="sd-subtitle" class="text-[10.5px] text-slate-400 truncate">คลี่เหล็กทีละเส้น (ทาบเยื้อง ≤50% คู่ริม/คู่ใน), เขตปลอกขอ 135°, รูปตัด 1-1 / 2-2 / 3-3 และตาราง BBS</p>
       </div>
@@ -2774,8 +2779,8 @@
     function getSerializableProjectData() {
       return {
         app: 'RC_PLAN_PRO',
-        version: '10.73',
-        schemaVersion: 173,
+        version: '10.74',
+        schemaVersion: 174,
         savedAt: new Date().toISOString(),
         designMethod, concreteGradeDPT, projectName, sheetNo, projectOwner, projectLocation, projectEngineer, projectLicense, gridX, gridY, LEVEL_Z, FLOOR_NAMES,
         footings, columns, beams, secondaryBeams, slabs, stairs,
@@ -6457,7 +6462,7 @@
         `รายละเอียดการสั่งซื้อเหล็กเสริม (เผื่อตัด 5%):`,
         rebarSummaryLines,
         ``,
-        `จัดทำโดย RC PLAN v10.73`
+        `จัดทำโดย RC PLAN v10.74`
       ].join('\n');
 
       const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(mailBody)}`;
@@ -6658,7 +6663,7 @@
 
         <div class="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
           <div class="bg-blue-950 text-white p-6">
-            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.73 (${designMethod})</div>
+            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.74 (${designMethod})</div>
             <h2 class="text-2xl font-black mt-1">รายการคำนวณโครงสร้างคอนกรีตเสริมเหล็ก (${designMethod === 'SDM' ? 'วิธีกำลัง SDM' : 'วิธีหน่วยแรงใช้งาน WSD'})</h2>
             <p class="text-blue-200 text-sm mt-1">โครงการ: <b>${projectName}</b> | แผ่นแบบอ้างอิง: <b>${sheetNo}</b> | วันที่จัดทำ: ${todayStr}</p>
           </div>
@@ -7988,7 +7993,7 @@
             ${typeof buildReportJointDetailsSectionHtml === 'function' ? buildReportJointDetailsSectionHtml() : ''}
 
             <div class="border-t border-slate-300 pt-3 flex justify-between text-[11px] text-slate-500">
-              <span>จัดทำด้วย RC PLAN v10.73 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
+              <span>จัดทำด้วย RC PLAN v10.74 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
               <span>โครงการ: ${projectName}</span>
             </div>
           </div>
@@ -12233,7 +12238,7 @@
 
       ctx.fillStyle = '#0f172a';
       ctx.font = '9.5px sans-serif';
-      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.73)', rx + 10, tbY + 99);
+      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.74)', rx + 10, tbY + 99);
       ctx.fillText(`วันที่พิมพ์: ${new Date().toLocaleDateString('th-TH')}`, rx + 10, tbY + 115);
 
       ctx.textAlign = 'center';
@@ -18542,6 +18547,23 @@
         );
       }
 
+      // Phase B: 4-Legged stirrup check (ACI 318 Sec. 25.7.2.3 — 150 mm lateral support rule)
+      if (typeof computeStirrupLegs === 'function') {
+        const nMaxLayer1 = Math.max(maxTopBar.n, maxBotBar.n);
+        const diaMaxLayer1 = maxTopBar.n >= maxBotBar.n ? maxTopBar.mm : maxBotBar.mm;
+        const legCheck = computeStirrupLegs(maxBeamWcm * 10, nMaxLayer1, 30, beamStirInfo.mm, diaMaxLayer1);
+        addChk(
+          'ACI 318 Sec. 25.7.2.3',
+          'จำนวนขาเหล็กปลอกคาน (2 ขา vs ปลอก 4 ขา)',
+          'ช่องว่างเหล็ก ≤ 150 มม. (ไม่เกิน 15 ซม.)',
+          legCheck.legs === 4
+            ? `แนะนำ 4 ขา (วงนอก ${legCheck.outerW} + วงใน ${legCheck.innerW} มม. ขอ 135°)`
+            : `2 ขาเพียงพอ (ช่องว่าง ${legCheck.barClearMm} มม.)`,
+          legCheck.legs === 4 ? 'WARN' : 'OK',
+          legCheck.legs === 4 ? legCheck.reason : ''
+        );
+      }
+
       const typeLabelMap = {
         'BC-INT': 'จุดต่อคาน–เสากลาง (Interior)',
         'BC-EXT': 'จุดต่อคาน–เสาริม (Exterior)',
@@ -18634,7 +18656,7 @@
         });
         return [
           { id: 'J1', code: 'FTG-PED', group: _jdGroupLabelOf('FTG-PED'), title: `${sample1Spec.title} (ตัวอย่าง)`, count: 1, sampleLocations: 'ตัวอย่าง (ผังยังว่าง)', status: sample1Spec.status, isSample: true, spec: sample1Spec },
-          { id: 'J2', code: 'BC-EXT', group: _jdGroupLabelOf('BC-EXT'), title: `${sample2Spec.title} (ตัวอย่าง)`, count: 1, sampleLocations: 'ตัวอย่าง (ผังยังว่าง)', status: sample2Spec.status, isSample: true, spec: sample2Spec },
+          { id: 'J2', code: 'BC-EXT', group: _jdGroupLabelOf('BC-EXT'), title: `${sample2Spec.title} (ตัวอย่าง)`, count: 1, sampleLocations: 'ตัวอย่าง (ผังยังว่าง)', status: sample2Spec.status, isSample: true, spec: sample2Spec, nodeRef: { floor: 1, i: 0, j: 0, gridLabel: 'A/1 (ตัวอย่าง)', dirs: ['-X', '+X', '+Y'], colBelow: { floor: 1, tag: 'C1', size: '0.25x0.25', mainBar: '4-DB16', tieBar: 'RB6@0.15' }, colAbove: { floor: 2, tag: 'C2', size: '0.25x0.25', mainBar: '4-DB16', tieBar: 'RB6@0.15' }, beams: [{ floor: 2, tag: 'B1', size: '0.20x0.40', length: 4.0, topBar: '2-DB16', botBar: '3-DB16', stirrup: 'RB6@0.15', start: { i: 0, j: 0 }, end: { i: 1, j: 0 } }] } },
           { id: 'J3', code: 'SB-PB-FLUSH', group: _jdGroupLabelOf('SB-PB-FLUSH'), title: `${sample3Spec.title} (ตัวอย่าง)`, count: 1, sampleLocations: 'ตัวอย่าง (ผังยังว่าง)', status: sample3Spec.status, isSample: true, spec: sample3Spec },
           { id: 'J4', code: 'SL-STEP', group: _jdGroupLabelOf('SL-STEP'), title: `${sample4Spec.title} (ตัวอย่าง)`, count: 1, sampleLocations: 'ตัวอย่าง (ผังยังว่าง)', status: sample4Spec.status, isSample: true, spec: sample4Spec }
         ];
@@ -18674,10 +18696,10 @@
       });
 
       const buckets = new Map();
-      const addInstance = (sig, code, group, locLabel, jointInput, isSample = false) => {
+      const addInstance = (sig, code, group, locLabel, jointInput, isSample = false, nodeRef = null) => {
         if (!buckets.has(sig)) {
           const spec = calculateJointSpec(jointInput);
-          buckets.set(sig, { code, group: group || _jdGroupLabelOf(code), spec, locs: [], isSample: !!isSample });
+          buckets.set(sig, { code, group: group || _jdGroupLabelOf(code), spec, locs: [], isSample: !!isSample, nodeRef: nodeRef || null });
         }
         buckets.get(sig).locs.push(locLabel);
       };
@@ -18756,12 +18778,22 @@
         const flLbl = fl === roofFl ? 'RF' : `F${fl}`;
         const loc = `${flLbl}:${getGridLabelY(j)}-${getGridLabelX(i)}`;
         const sig = `${code}|${cRef.size}|${cRef.mainBar}|${cRef.tieBar}|${colAbove ? colAbove.size : 'none'}|${maxBm.size}|${maxTopDia}|${maxBotDia}`;
+        const nodeRef = {
+          floor: fl,
+          i,
+          j,
+          gridLabel: `${getGridLabelY(j)}/${getGridLabelX(i)}`,
+          dirs: [...entry.dirs],
+          colBelow: colBelow || colAbove,
+          colAbove: code === 'BC-ROOF' ? null : colAbove,
+          beams: entry.beams
+        };
         addInstance(sig, code, _jdGroupLabelOf(code), loc, {
           type: code,
           colBelow: colBelow || colAbove,
           colAbove: code === 'BC-ROOF' ? null : colAbove,
           beams: entry.beams
-        });
+        }, false, nodeRef);
       });
 
       // 4) Phase 2: Secondary Beam – Primary Beam & Slab – Beam joints
@@ -18789,7 +18821,8 @@
           sampleLocations: shownLocs,
           status: it.spec.status,
           isSample: !!it.isSample,
-          spec: it.spec
+          spec: it.spec,
+          nodeRef: it.nodeRef || null
         };
       });
     }
@@ -19773,6 +19806,10 @@
     function jdBuildCurrentSVG() {
       const item = jdState.joints[jdState.selectedIdx];
       if (!item || !item.spec) return '';
+      if (typeof jdChIsBCJoint === 'function' && jdChIsBCJoint(item) && typeof jdChState !== 'undefined' && jdChState.viewMode === 'plan' && typeof calculateColumnHeadPlanSpec === 'function' && typeof renderColumnHeadPlanSVG === 'function') {
+        const ps = calculateColumnHeadPlanSpec(item, { layer: jdChState.layer, outerAxis: jdChState.outerAxis });
+        return renderColumnHeadPlanSVG(ps, jdState.styleMode);
+      }
       if (item.code === 'FTG-PED' || item.code === 'PED-GB-C1') {
         return renderFootingPedestalSVG(item.spec, jdState.styleMode);
       }
@@ -19792,7 +19829,8 @@
       const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      const safeCode = (item.id + '_' + item.code).replace(/[^A-Za-z0-9_-]/g, '_');
+      const isPlan = (typeof jdChIsBCJoint === 'function' && jdChIsBCJoint(item) && typeof jdChState !== 'undefined' && jdChState.viewMode === 'plan');
+      const safeCode = (item.id + '_' + item.code + (isPlan ? `_T3_${jdChState.layer}` : '')).replace(/[^A-Za-z0-9_-]/g, '_');
       a.href = url;
       a.download = `RC_Joint_${safeCode}_${jdState.styleMode}.svg`;
       document.body.appendChild(a);
@@ -19898,6 +19936,11 @@
       }
 
       if (!cur) return;
+
+      // Phase B: T-3 Column-Head Plan View switcher bar (shown only for BC-* joints)
+      if (typeof jdChRenderSwitcherBar === 'function') {
+        jdChRenderSwitcherBar(cur);
+      }
 
       // Center SVG viewport
       const wrap = document.getElementById('jd-svg-wrap');
@@ -20973,6 +21016,10 @@
     // --- PHASE 2 LAYER 4: CONTEXTUAL INSPECTOR CARDS (HANGER SUMMARY & SL-STEP WARNING) ---
     function _jdBuildContextCardHtml(cur) {
       if (!cur || !cur.spec) return '';
+      if (typeof jdChBuildInspectorCardHtml === 'function') {
+        const chHtml = jdChBuildInspectorCardHtml(cur);
+        if (chHtml) return chHtml;
+      }
       if (String(cur.code || '').startsWith('SB-PB-') && cur.spec.hanger) {
         const hg = cur.spec.hanger;
         return `
@@ -21238,7 +21285,23 @@
     function jdSendCurrentJointToA3L() {
       const joint = jdState.joints[jdState.selectedIdx];
       if (!joint || typeof slState === 'undefined') return;
-      const asset = _jdUpsertSheetAsset(joint, jdState.styleMode);
+      const isPlan = (typeof jdChIsBCJoint === 'function' && jdChIsBCJoint(joint) && typeof jdChState !== 'undefined' && jdChState.viewMode === 'plan' && typeof calculateColumnHeadPlanSpec === 'function' && typeof renderColumnHeadPlanSVG === 'function');
+      let asset = null;
+      if (isPlan) {
+        const ps = calculateColumnHeadPlanSpec(joint, { layer: jdChState.layer, outerAxis: jdChState.outerAxis });
+        const svgContent = renderColumnHeadPlanSVG(ps, jdState.styleMode);
+        const assetId = `t3_single_${joint.id}_${jdChState.layer}`;
+        const name = `${joint.id}_T3_${ps.gridLabel} (${jdChState.layer})`;
+        asset = slState.importedAssets.find(a => a.id === assetId);
+        if (asset) {
+          asset.name = name; asset.kind = 'svg'; asset.content = svgContent; asset.wMm = 186; asset.hMm = 114;
+        } else {
+          asset = { id: assetId, name, kind: 'svg', content: svgContent, wMm: 186, hMm: 114 };
+          slState.importedAssets.push(asset);
+        }
+      } else {
+        asset = _jdUpsertSheetAsset(joint, jdState.styleMode);
+      }
       if (!asset) return;
 
       const sheetIdx = Math.max(0, Math.min(slState.activeSheetIdx || 0, slState.sheets.length - 1));
@@ -22073,5 +22136,8 @@
 
   <!-- Layer 5: Rebar Shop Drawing (Phase A — T-1 Exploded Bars & T-2 Sections/BBS, Classic Script) -->
   <script src="core/shop-drawing.js"></script>
+
+  <!-- Layer 5.5: Rebar Shop Drawing (Phase B — T-3 Column-Head Plan View & 4-Legged Stirrups, Classic Script) -->
+  <script src="core/column-head-plan.js"></script>
 </body>
 </html>
