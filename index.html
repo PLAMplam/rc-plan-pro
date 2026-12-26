@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <title>RC Plan Pro v10.74 — Rebar Shop Drawing (T-1 Exploded Bars, T-2 BBS, T-4 Joints), Quick Win UX, 2D Overlays (δ/Col Load/Rebar), DeepSeek AI &amp; Parametric RC Joint Details PWA</title>
+  <title>RC Plan Pro v10.75 — Rebar Shop Drawing (T-1 Exploded Bars, T-2 BBS, T-4 Joints), Quick Win UX, 2D Overlays (δ/Col Load/Rebar), DeepSeek AI &amp; Parametric RC Joint Details PWA</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @media print {
@@ -283,8 +283,15 @@
     body.theme-light #jd-zoom-in,
     body.theme-light #jd-zoom-fit { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
     body.theme-light #jd-zoom-label { color: #0f172a !important; }
-    body.theme-light #jd-ch-switcher { background-color: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
-    /* Beam Rebar Shop Drawing Modal (#sd-modal) — Light Theme Support (v10.74) */
+    body.theme-light #jd-ch-switcher,
+    body.theme-light #r3d-jd-bar { background-color: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+    body.theme-light #r3d-jd-legend .r3d-leg-chip { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+    body.theme-light #r3d-layers,
+    body.theme-light #r3d-cam-bar { background-color: rgba(255,255,255,0.95) !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+    body.theme-light #r3d-cam-bar .r3d-cam-idle { color: #0f172a !important; }
+    body.theme-light #r3d-layers .text-amber-300 { color: #b45309 !important; }
+    body.theme-light #r3d-layers .bg-slate-800 { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #0369a1 !important; }
+    /* Beam Rebar Shop Drawing Modal (#sd-modal) — Light Theme Support (v10.75) */
     body.theme-light #sd-modal { background-color: #f1f5f9 !important; color: #0f172a !important; }
     body.theme-light #sd-topbar,
     body.theme-light #sd-controls-bar,
@@ -356,7 +363,7 @@
   <header class="bg-slate-900 text-white px-3 py-1.5 flex items-center justify-between shadow-md shrink-0 gap-2 flex-wrap border-b border-slate-800 relative z-40">
     <div class="flex items-center gap-1.5 shrink-0">
       <button id="btn-toggle-left-sb" type="button" onclick="toggleSidebar('left')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผงควบคุมซ้าย (เครื่องมือ/โครงสร้าง)">◧ ซ้าย</button>
-      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.74</div>
+      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.75</div>
       <span id="stage-badge" class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-semibold px-2 py-0.5 rounded-full">ฐานราก/ตอม่อ</span>
       <button id="btn-toggle-right-sb" type="button" onclick="toggleSidebar('right')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผง BOQ ขวา">ขวา ◨</button>
     </div>
@@ -1381,6 +1388,42 @@
         <div class="flex-1 flex items-center justify-center p-2.5 overflow-auto relative">
         <canvas id="planCanvas" width="1180" height="780" class="bg-white rounded-xl shadow-lg border border-slate-300 max-w-full max-h-full"></canvas>
 
+        <!-- Phase C: WebGL 3D Rebar Studio Stage (InstancedMesh, lazy-mounted) -->
+        <div id="r3d-stage" class="hidden absolute inset-2.5 rounded-xl overflow-hidden shadow-xl border border-slate-400/70 bg-slate-900 z-10" style="max-width:calc(100% - 1.25rem);max-height:calc(100% - 1.25rem);">
+          <div id="r3d-webgl-mount" class="w-full h-full"></div>
+
+          <!-- Floating Camera Preset Pill Bar -->
+          <div id="r3d-cam-bar" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-slate-900/90 backdrop-blur border border-slate-700 rounded-full px-2 py-1 shadow-xl z-20 max-w-[calc(100%-1rem)] flex-wrap justify-center">
+            <button id="r3d-cam-iso" type="button" onclick="r3dSetCameraPreset('iso')" class="px-2.5 py-1 rounded-md bg-blue-600 text-white font-black text-[11px] shadow transition">Iso</button>
+            <button id="r3d-cam-top" type="button" onclick="r3dSetCameraPreset('top')" class="px-2.5 py-1 rounded-md text-slate-200 hover:bg-slate-700 font-bold text-[11px] transition">Top</button>
+            <button id="r3d-cam-front" type="button" onclick="r3dSetCameraPreset('front')" class="px-2.5 py-1 rounded-md text-slate-200 hover:bg-slate-700 font-bold text-[11px] transition">Front</button>
+            <button id="r3d-cam-side" type="button" onclick="r3dSetCameraPreset('side')" class="px-2.5 py-1 rounded-md text-slate-200 hover:bg-slate-700 font-bold text-[11px] transition">Side</button>
+            <button id="r3d-cam-fit" type="button" onclick="r3dSetCameraPreset('fit')" class="px-2.5 py-1 rounded-md text-slate-200 hover:bg-slate-700 font-bold text-[11px] transition">Fit</button>
+          </div>
+
+          <!-- Floating Layer Toggle Bar -->
+          <div id="r3d-layers" class="hidden absolute top-2.5 left-2.5 bg-slate-900/92 backdrop-blur border border-slate-700 rounded-xl p-2 text-slate-100 shadow-xl z-20 max-w-[calc(100%-1.25rem)] space-y-1.5 text-[10.5px]">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="font-black text-amber-300">🔩 3D Rebar Studio</span>
+              <span id="r3d-stats-badge" class="font-mono text-[9.5px] bg-slate-800 border border-slate-700 px-1.5 py-0.5 rounded text-sky-300">-</span>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <label class="flex items-center gap-1 cursor-pointer"><input id="r3d-chk-conc" type="checkbox" checked onchange="r3dApplyLayerFilter()" class="rounded text-sky-500" /><span>คอนกรีตโปร่งใส</span></label>
+              <label class="flex items-center gap-1 cursor-pointer"><input id="r3d-chk-main" type="checkbox" checked onchange="r3dApplyLayerFilter()" class="rounded text-red-500" /><span>เหล็กหลัก</span></label>
+              <label class="flex items-center gap-1 cursor-pointer"><input id="r3d-chk-stir" type="checkbox" checked onchange="r3dApplyLayerFilter()" class="rounded text-slate-400" /><span>เหล็กปลอก</span></label>
+              <label class="flex items-center gap-1 cursor-pointer"><input id="r3d-chk-slab" type="checkbox" checked onchange="r3dApplyLayerFilter()" class="rounded text-slate-500" /><span>เหล็กพื้น</span></label>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap pt-0.5 border-t border-slate-700/80">
+              <div class="flex items-center bg-slate-800 border border-slate-700 rounded-md p-0.5">
+                <button id="r3d-scope-all" type="button" onclick="r3dSetScope('all')" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold text-[10px]">ทั้งอาคาร</button>
+                <button id="r3d-scope-floor" type="button" onclick="r3dSetScope('floor')" class="px-2 py-0.5 rounded text-slate-300 font-semibold text-[10px]">เฉพาะชั้นนี้</button>
+              </div>
+              <button id="r3d-btn-exp-rb" type="button" onclick="exportSketchUpRubyScript()" class="px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-500 text-white font-bold text-[10px] transition">📦 SketchUp (.rb)</button>
+              <button id="r3d-btn-exp-glb" type="button" onclick="exportModelGLB()" class="px-2 py-0.5 rounded bg-teal-600 hover:bg-teal-500 text-white font-bold text-[10px] transition">🌐 .glb</button>
+            </div>
+          </div>
+        </div>
+
         <!-- Color-Coded Footing Plan Floating Legend Card (v10.72) -->
         <div id="fl-footing-legend" class="hidden absolute bottom-2 left-2 sm:bottom-3 sm:left-3 z-20 bg-white/95 backdrop-blur border border-slate-300 rounded-xl shadow-lg px-2.5 py-2 w-[238px] max-w-[calc(100%-1rem)] text-slate-800 print:hidden">
           <div onclick="toggleFootingLegendCard()" class="flex items-center justify-between gap-2 cursor-pointer select-none">
@@ -1406,6 +1449,14 @@
             </div>
           </div>
           <div id="dc-3d-overlay-body" class="space-y-2">
+          <!-- Phase C: 3D Rebar Studio Entry & SketchUp / GLB Exports -->
+          <div class="bg-slate-900 border border-slate-700 rounded-lg p-1.5 space-y-1.5">
+            <button id="r3d-toggle-rebar" type="button" onclick="toggleMain3DRebarStudio()" class="w-full py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-black text-[11px] transition">🔩 เหล็กเสริม 3D (InstancedMesh)</button>
+            <div class="grid grid-cols-2 gap-1">
+              <button type="button" onclick="exportSketchUpRubyScript()" class="py-1 px-1.5 rounded bg-amber-600 hover:bg-amber-500 text-white font-bold text-[10px] transition">📦 SketchUp (.rb)</button>
+              <button type="button" onclick="exportModelGLB()" class="py-1 px-1.5 rounded bg-teal-600 hover:bg-teal-500 text-white font-bold text-[10px] transition">🌐 ส่งออก .glb</button>
+            </div>
+          </div>
           <div class="bg-slate-50 border border-slate-200 rounded-lg p-1.5 space-y-1">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-bold text-slate-600">🎥 มุมมองเร็ว (Quick View)</span>
@@ -2100,14 +2151,14 @@
     </div>
   </div>
 
-  <!-- Parametric RC Joint Details Modal (Phase 1 + Phase 2 + Phase 3 + T-4 - v10.74) -->
+  <!-- Parametric RC Joint Details Modal (Phase 1 + Phase 2 + Phase 3 + T-4 - v10.75) -->
   <div id="jd-modal" class="hidden fixed inset-0 z-[10003] bg-slate-950 text-slate-100 flex flex-col overflow-hidden" style="max-width:100vw;overflow-x:hidden;">
     <!-- Top Bar -->
     <div id="jd-topbar" class="bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0">
       <div class="min-w-0">
         <h2 id="jd-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 flex-wrap">
           <span class="truncate">🔗 ดีเทลจุดต่อโครงสร้าง คสล.</span>
-          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">Pure SVG • v10.74</span>
+          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">Pure SVG • v10.75</span>
         </h2>
         <p id="jd-subtitle" class="text-[10.5px] text-slate-400 truncate">ACI 318 / วสท. / มยผ. 1302 — ฐานราก, คาน–เสา, คานซอย–คานหลัก (Hanger Bar) &amp; พื้น–คาน</p>
       </div>
@@ -2152,8 +2203,11 @@
       <!-- Center Pane: Pure SVG Viewport + Zoom/Pan Controls -->
       <section id="jd-center-pane" class="flex-1 min-w-0 flex flex-col bg-slate-950 md:min-h-0">
         <div id="jd-ch-switcher" class="hidden px-3 py-1.5 bg-slate-900 border-b border-slate-800 flex items-center gap-2 flex-wrap shrink-0"></div>
-        <div class="px-3 py-1.5 bg-slate-900/80 border-b border-slate-800 flex items-center justify-between gap-2 text-xs shrink-0">
-          <span class="text-[11px] text-slate-400 truncate">ลากเพื่อเลื่อนภาพ • ล้อเมาส์หรือปุ่มเพื่อซูม</span>
+        <div id="r3d-jd-bar" class="px-3 py-1 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-2 text-xs shrink-0 flex-wrap">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="r3d-jd-tab" type="button" onclick="r3dSetJoint3DMode(!r3dState.jdActive)" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-slate-800 text-emerald-300 hover:bg-slate-700 border border-slate-700 transition">🧊 3D เหล็กเสริม</button>
+            <button id="r3d-jd-snap-btn" type="button" onclick="r3dSendJointSnapshotToA3L()" class="hidden px-2.5 py-1 rounded-md text-[11px] font-black bg-indigo-600 hover:bg-indigo-500 text-white transition">📸 จับภาพ 3D ลง A3L</button>
+          </div>
           <div class="flex items-center gap-1 shrink-0">
             <button id="jd-zoom-out" type="button" onclick="jdZoom(-0.2)" class="w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-black">−</button>
             <span id="jd-zoom-label" class="font-mono text-[11px] text-slate-200 w-11 text-center">100%</span>
@@ -2161,8 +2215,12 @@
             <button id="jd-zoom-fit" type="button" onclick="jdZoomFit()" class="px-2 h-7 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-[11px] font-bold">Fit</button>
           </div>
         </div>
-        <div id="jd-viewport" class="flex-1 min-h-[240px] md:min-h-0 overflow-hidden flex items-center justify-center p-2 sm:p-4 cursor-grab active:cursor-grabbing select-none" style="touch-action: none; max-width: 100%; overflow: hidden;">
+        <div id="jd-viewport" class="flex-1 min-h-[240px] md:min-h-0 overflow-hidden flex flex-col items-center justify-center p-2 sm:p-4 cursor-grab active:cursor-grabbing select-none" style="touch-action: none; max-width: 100%; overflow: hidden;">
           <div id="jd-svg-wrap" class="bg-white rounded-xl shadow-2xl border border-slate-700 overflow-hidden w-full max-w-[880px] transition-transform duration-75" style="transform-origin: center center; width: 100%; max-width: 880px; box-sizing: border-box;"></div>
+          <div id="r3d-jd-canvas-wrap" class="hidden bg-white rounded-xl shadow-2xl border border-slate-700 overflow-hidden w-full max-w-[880px]" style="height:380px;max-height:58vh;">
+            <div id="r3d-jd-mount" class="w-full h-full"></div>
+          </div>
+          <div id="r3d-jd-legend" class="hidden mt-2 flex items-center justify-center gap-1.5 flex-wrap max-w-[880px]"></div>
         </div>
         <div id="jd-summary-bar" class="px-3 py-2 bg-slate-900 border-t border-slate-800 text-slate-200 shrink-0"></div>
       </section>
@@ -2179,14 +2237,14 @@
     </div>
   </div>
 
-  <!-- Beam Rebar Shop Drawing Modal (Phase A: T-1 Exploded Bars & T-2 Sections/BBS - v10.74) -->
+  <!-- Beam Rebar Shop Drawing Modal (Phase A: T-1 Exploded Bars & T-2 Sections/BBS - v10.75) -->
   <div id="sd-modal" class="hidden fixed inset-0 z-[10004] bg-slate-950 text-slate-100 flex flex-col overflow-hidden" style="max-width:100vw;overflow-x:hidden;">
     <!-- Top Bar -->
     <div id="sd-topbar" class="bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0">
       <div class="min-w-0">
         <h2 id="sd-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 flex-wrap">
           <span class="truncate">📏 แบบผูกเหล็กคานต่อเนื่อง (Rebar Shop Drawing)</span>
-          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">T-1 / T-2 • Pure SVG • v10.74</span>
+          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">T-1 / T-2 • Pure SVG • v10.75</span>
         </h2>
         <p id="sd-subtitle" class="text-[10.5px] text-slate-400 truncate">คลี่เหล็กทีละเส้น (ทาบเยื้อง ≤50% คู่ริม/คู่ใน), เขตปลอกขอ 135°, รูปตัด 1-1 / 2-2 / 3-3 และตาราง BBS</p>
       </div>
@@ -2779,8 +2837,8 @@
     function getSerializableProjectData() {
       return {
         app: 'RC_PLAN_PRO',
-        version: '10.74',
-        schemaVersion: 174,
+        version: '10.75',
+        schemaVersion: 175,
         savedAt: new Date().toISOString(),
         designMethod, concreteGradeDPT, projectName, sheetNo, projectOwner, projectLocation, projectEngineer, projectLicense, gridX, gridY, LEVEL_Z, FLOOR_NAMES,
         footings, columns, beams, secondaryBeams, slabs, stairs,
@@ -6462,7 +6520,7 @@
         `รายละเอียดการสั่งซื้อเหล็กเสริม (เผื่อตัด 5%):`,
         rebarSummaryLines,
         ``,
-        `จัดทำโดย RC PLAN v10.74`
+        `จัดทำโดย RC PLAN v10.75`
       ].join('\n');
 
       const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(mailBody)}`;
@@ -6663,7 +6721,7 @@
 
         <div class="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
           <div class="bg-blue-950 text-white p-6">
-            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.74 (${designMethod})</div>
+            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.75 (${designMethod})</div>
             <h2 class="text-2xl font-black mt-1">รายการคำนวณโครงสร้างคอนกรีตเสริมเหล็ก (${designMethod === 'SDM' ? 'วิธีกำลัง SDM' : 'วิธีหน่วยแรงใช้งาน WSD'})</h2>
             <p class="text-blue-200 text-sm mt-1">โครงการ: <b>${projectName}</b> | แผ่นแบบอ้างอิง: <b>${sheetNo}</b> | วันที่จัดทำ: ${todayStr}</p>
           </div>
@@ -7993,7 +8051,7 @@
             ${typeof buildReportJointDetailsSectionHtml === 'function' ? buildReportJointDetailsSectionHtml() : ''}
 
             <div class="border-t border-slate-300 pt-3 flex justify-between text-[11px] text-slate-500">
-              <span>จัดทำด้วย RC PLAN v10.74 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
+              <span>จัดทำด้วย RC PLAN v10.75 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
               <span>โครงการ: ${projectName}</span>
             </div>
           </div>
@@ -8595,6 +8653,9 @@
         dcOverlay.classList.add('hidden');
         const ltCard = document.getElementById('lt-3d-inspector');
         if (ltCard) ltCard.classList.add('hidden');
+        if (typeof r3dState !== 'undefined' && r3dState.mainActive && typeof toggleMain3DRebarStudio === 'function') {
+          toggleMain3DRebarStudio(false);
+        }
       }
       draw();
     }
@@ -12238,7 +12299,7 @@
 
       ctx.fillStyle = '#0f172a';
       ctx.font = '9.5px sans-serif';
-      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.74)', rx + 10, tbY + 99);
+      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.75)', rx + 10, tbY + 99);
       ctx.fillText(`วันที่พิมพ์: ${new Date().toLocaleDateString('th-TH')}`, rx + 10, tbY + 115);
 
       ctx.textAlign = 'center';
@@ -19758,6 +19819,7 @@
       const modal = document.getElementById('jd-modal');
       if (modal) modal.classList.add('hidden');
       jdState.drag = null;
+      if (typeof r3dSetJoint3DMode === 'function') r3dSetJoint3DMode(false);
     }
 
     function jdRescanModel() {
@@ -19940,6 +20002,16 @@
       // Phase B: T-3 Column-Head Plan View switcher bar (shown only for BC-* joints)
       if (typeof jdChRenderSwitcherBar === 'function') {
         jdChRenderSwitcherBar(cur);
+      }
+
+      // Phase C: Isolated 3D Joint Viewer tab visibility & lazy render
+      const r3dTab = document.getElementById('r3d-jd-tab');
+      const r3dSnap = document.getElementById('r3d-jd-snap-btn');
+      const supports3D = (typeof r3dSupportsJoint3D === 'function') && r3dSupportsJoint3D(cur);
+      if (r3dTab) r3dTab.classList.toggle('hidden', !supports3D);
+      if (r3dSnap) r3dSnap.classList.toggle('hidden', !(supports3D && typeof r3dState !== 'undefined' && r3dState.jdActive));
+      if (typeof r3dRenderJoint3D === 'function') {
+        r3dRenderJoint3D(cur);
       }
 
       // Center SVG viewport
@@ -21285,6 +21357,10 @@
     function jdSendCurrentJointToA3L() {
       const joint = jdState.joints[jdState.selectedIdx];
       if (!joint || typeof slState === 'undefined') return;
+      if (typeof r3dState !== 'undefined' && r3dState.jdActive && typeof r3dSendJointSnapshotToA3L === 'function') {
+        r3dSendJointSnapshotToA3L();
+        return;
+      }
       const isPlan = (typeof jdChIsBCJoint === 'function' && jdChIsBCJoint(joint) && typeof jdChState !== 'undefined' && jdChState.viewMode === 'plan' && typeof calculateColumnHeadPlanSpec === 'function' && typeof renderColumnHeadPlanSVG === 'function');
       let asset = null;
       if (isPlan) {
@@ -21827,6 +21903,10 @@
     }
 
     async function copyCurrentJointImage() {
+      if (typeof r3dState !== 'undefined' && r3dState.jdActive && typeof r3dCopyJointSnapshotPng === 'function') {
+        await r3dCopyJointSnapshotPng();
+        return;
+      }
       const item = (typeof jdState !== 'undefined' && jdState.joints) ? jdState.joints[jdState.selectedIdx] : null;
       const jId = item ? item.id : 'Joint';
       try {
@@ -22139,5 +22219,11 @@
 
   <!-- Layer 5.5: Rebar Shop Drawing (Phase B — T-3 Column-Head Plan View & 4-Legged Stirrups, Classic Script) -->
   <script src="core/column-head-plan.js"></script>
+
+  <!-- Layer 6: Three.js r128 (Classic Global Scripts) + Phase C 3D Rebar Studio & Exports -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+  <script src="render/rebar-3d.js"></script>
 </body>
 </html>

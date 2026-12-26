@@ -1,0 +1,1757 @@
+// =============================================================================
+// === 3D REBAR STUDIO (PHASE C - v10.75) ===
+// =============================================================================
+// Classic global-scope script (NO ES modules) so file:// & GitHub Pages PWA work.
+// Provides:
+//   - R3D_COLORS
+//   - collectModelRebarData3D(opts)
+//   - toggleMain3DRebarStudio(active)
+//   - r3dSetCameraPreset('iso' | 'top' | 'front' | 'side' | 'fit')
+//   - r3dApplyLayerFilter()
+//   - r3dSetJoint3DMode(active) / r3dDisposeJoint3D() / r3dCaptureJoint3DSnapshotSvg()
+//   - r3dSendJointSnapshotToA3L() / r3dCopyJointSnapshotPng()
+//   - exportSketchUpRubyScript(opts)
+//   - exportModelGLB(opts)
+//
+// Strict Guardrails:
+//   - Lazy-build only when 3D Rebar mode or #jd-modal 3D tab is active.
+//   - InstancedMesh: 1 InstancedMesh per color group (<= 7 rebar draw calls).
+//   - Always .dispose() temporary geometries, materials & InstancedMesh objects.
+//   - Does NOT mutate global calculateBOQ() or ปร.4/ปร.5 totals.
+//   - Offline-safe: SketchUp .rb works 100% offline; .glb degrades gracefully.
+// =============================================================================
+
+(function initRebar3DStudio() {
+  'use strict';
+
+  const R3D_COLORS = {
+    beamX: '#dc2626',    // แดง — เหล็กคานแกน X
+    beamY: '#d97706',    // เหลือง/ส้ม — เหล็กคานแกน Y
+    secBeam: '#2563eb',  // น้ำเงิน — เหล็กคานซอย
+    column: '#16a34a',   // เขียว — เหล็กยืนเสา/ตอม่อ
+    stirrup: '#64748b',  // เทา — เหล็กปลอก & ปลอกแขวน
+    footing: '#0d9488',  // เขียวอมฟ้า — เหล็กฐานราก
+    slab: '#475569'      // เทาเข้ม — ตะแกรงเหล็กพื้น
+  };
+
+  const R3D_GROUP_LABELS = [
+    ['beamX', 'คาน X'],
+    ['beamY', 'คาน Y'],
+    ['secBeam', 'คานซอย'],
+    ['column', 'เสา/ตอม่อ'],
+    ['stirrup', 'เหล็กปลอก'],
+    ['footing', 'ฐานราก'],
+    ['slab', 'พื้น']
+  ];
+
+  const r3dState = {
+    mainActive: false,
+    scope: 'all',          // 'all' | 'floor'
+    showConcrete: true,
+    showMainBars: true,
+    showStirrups: true,
+    showSlabMesh: true,
+    slabDefaultApplied: false,
+    camPreset: 'iso',
+    // Three.js handles (Main 3D Studio)
+    mainRenderer: null,
+    mainScene: null,
+    mainCamera: null,
+    mainControls: null,
+    mainContentGroup: null,
+    mainRafId: null,
+    mainResizeBound: null,
+    mainLastStats: null,
+    // Three.js handles (Isolated #jd-modal 3D Joint Viewer)
+    jdActive: false,
+    jdRenderer: null,
+    jdScene: null,
+    jdCamera: null,
+    jdControls: null,
+    jdContentGroup: null,
+    jdRafId: null,
+    jdLastStats: null,
+    toastTimer: null
+  };
+
+  function _r3dEscXml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function _r3dParseBar(specStr, defN, defDia) {
+    if (!specStr || specStr === 'none') {
+      const mm = (typeof BAR_DIA_MM !== 'undefined' && BAR_DIA_MM[defDia]) || 16;
+      return { n: defN, dia: defDia, mm };
+    }
+    const m = String(specStr).trim().match(/^(\d+)\s*-\s*([A-Z]{2}\d+)$/i);
+    if (!m) {
+      const mm = (typeof BAR_DIA_MM !== 'undefined' && BAR_DIA_MM[defDia]) || 16;
+      return { n: defN, dia: defDia, mm };
+    }
+    const n = Math.max(1, parseInt(m[1], 10) || defN);
+    const dia = m[2].toUpperCase();
+    const mm = (typeof BAR_DIA_MM !== 'undefined' && BAR_DIA_MM[dia]) || parseInt(dia.replace(/\D/g, ''), 10) || 16;
+    return { n, dia, mm };
+  }
+
+  function _r3dParseExtraBar(specStr) {
+    if (!specStr || specStr === 'none' || !String(specStr).includes('-')) return null;
+    const m = String(specStr).trim().match(/^(\d+)\s*-\s*([A-Z]{2}\d+)$/i);
+    if (!m) return null;
+    const n = parseInt(m[1], 10) || 0;
+    if (n <= 0) return null;
+    const dia = m[2].toUpperCase();
+    const mm = (typeof BAR_DIA_MM !== 'undefined' && BAR_DIA_MM[dia]) || parseInt(dia.replace(/\D/g, ''), 10) || 16;
+    return { n, dia, mm };
+  }
+
+  function _r3dParseTie(specStr, defDia, defSpaceM) {
+    const parts = String(specStr || `${defDia}@${defSpaceM}`).split('@');
+    const dia = (parts[0] || defDia).trim().toUpperCase();
+    const mm = (typeof BAR_DIA_MM !== 'undefined' && BAR_DIA_MM[dia]) || parseInt(dia.replace(/\D/g, ''), 10) || 6;
+    const spaceM = parseFloat(parts[1]) || defSpaceM;
+    return { dia, mm, spaceM: Math.max(0.06, Math.min(0.35, spaceM)) };
+  }
+
+  function _r3dGridXPos() {
+    const pts = [0];
+    if (typeof gridX !== 'undefined' && Array.isArray(gridX)) {
+      for (let i = 0; i < gridX.length; i++) pts.push(pts[i] + (Number(gridX[i]) || 4));
+    }
+    return pts;
+  }
+
+  function _r3dGridYPos() {
+    const pts = [0];
+    if (typeof gridY !== 'undefined' && Array.isArray(gridY)) {
+      for (let j = 0; j < gridY.length; j++) pts.push(pts[j] + (Number(gridY[j]) || 4));
+    }
+    return pts;
+  }
+
+  function _r3dGetLevelZ(fl) {
+    if (typeof LEVEL_Z !== 'undefined' && Array.isArray(LEVEL_Z) && LEVEL_Z[fl] != null) {
+      return Number(LEVEL_Z[fl]);
+    }
+    if (fl <= 0) return -1.20;
+    return (fl - 1) * 3.20;
+  }
+
+  function _r3dShowToast(msg, isWarn = false) {
+    let box = document.getElementById('cp-toast');
+    if (!box) return;
+    box.textContent = msg;
+    box.className = `fixed bottom-4 left-1/2 -translate-x-1/2 z-[10060] px-3.5 py-2 rounded-xl shadow-2xl border text-xs font-bold max-w-[92vw] text-center ${
+      isWarn
+        ? 'bg-amber-950/95 border-amber-500/70 text-amber-100'
+        : 'bg-slate-900/95 border-emerald-500/60 text-emerald-200'
+    }`;
+    box.classList.remove('hidden');
+    if (r3dState.toastTimer) clearTimeout(r3dState.toastTimer);
+    r3dState.toastTimer = setTimeout(() => {
+      if (box) box.classList.add('hidden');
+    }, 4200);
+  }
+
+  function _r3dGetVersionString() {
+    try {
+      if (typeof getSerializableProjectData === 'function') {
+        return getSerializableProjectData().version || '10.75';
+      }
+    } catch (_) {}
+    return '10.75';
+  }
+
+  function _r3dIsLightTheme() {
+    return !!(document.body && document.body.classList.contains('theme-light'));
+  }
+
+  // ===========================================================================
+  // 1) UNIFIED 3D REBAR GEOMETRY COLLECTOR — collectModelRebarData3D(opts)
+  // ===========================================================================
+  // Right-handed Three.js coordinates (meters):
+  //   X = gridX, Y = elevation Z, Z = gridY
+  function collectModelRebarData3D(opts = {}) {
+    const floorFilter = (opts.floorFilter === 'all' || opts.floorFilter === undefined || opts.floorFilter === null)
+      ? 'all'
+      : Number(opts.floorFilter);
+    const includeSlabMesh = (opts.includeSlabMesh !== undefined)
+      ? !!opts.includeSlabMesh
+      : (typeof slabs !== 'undefined' && Array.isArray(slabs) ? slabs.length <= 25 : true);
+    const includeStirrups = opts.includeStirrups !== false;
+    const cropBox = opts.cropBox || null;
+
+    const gx = _r3dGridXPos();
+    const gy = _r3dGridYPos();
+    const roofFl = (typeof getRoofFloor === 'function') ? getRoofFloor() : 3;
+
+    const segments = [];
+    const concreteBoxes = [];
+
+    const inCropPt = (x, y, z, pad = 0) => {
+      if (!cropBox) return true;
+      return (
+        x >= cropBox.min.x - pad && x <= cropBox.max.x + pad &&
+        y >= cropBox.min.y - pad && y <= cropBox.max.y + pad &&
+        z >= cropBox.min.z - pad && z <= cropBox.max.z + pad
+      );
+    };
+
+    const segIntersectsCrop = (x1, y1, z1, x2, y2, z2) => {
+      if (!cropBox) return true;
+      const mnX = Math.min(x1, x2), mxX = Math.max(x1, x2);
+      const mnY = Math.min(y1, y2), mxY = Math.max(y1, y2);
+      const mnZ = Math.min(z1, z2), mxZ = Math.max(z1, z2);
+      return !(
+        mxX < cropBox.min.x || mnX > cropBox.max.x ||
+        mxY < cropBox.min.y || mnY > cropBox.max.y ||
+        mxZ < cropBox.min.z || mnZ > cropBox.max.z
+      );
+    };
+
+    const pushSeg = (x1, y1, z1, x2, y2, z2, diaMm, group) => {
+      if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(z1) ||
+          !Number.isFinite(x2) || !Number.isFinite(y2) || !Number.isFinite(z2)) return;
+      const len = Math.hypot(x2 - x1, y2 - y1, z2 - z1);
+      if (len < 0.006) return;
+      if (!segIntersectsCrop(x1, y1, z1, x2, y2, z2)) return;
+      // Clip mildly to cropBox if specified so cropped joint previews stay super tidy
+      let ax = x1, ay = y1, az = z1, bx = x2, by = y2, bz = z2;
+      if (cropBox) {
+        const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+        // Only clip axis-aligned segments cleanly
+        if (Math.abs(y2 - y1) < 1e-4 && Math.abs(z2 - z1) < 1e-4) {
+          ax = cl(ax, cropBox.min.x, cropBox.max.x);
+          bx = cl(bx, cropBox.min.x, cropBox.max.x);
+        } else if (Math.abs(x2 - x1) < 1e-4 && Math.abs(z2 - z1) < 1e-4) {
+          ay = cl(ay, cropBox.min.y, cropBox.max.y);
+          by = cl(by, cropBox.min.y, cropBox.max.y);
+        } else if (Math.abs(x2 - x1) < 1e-4 && Math.abs(y2 - y1) < 1e-4) {
+          az = cl(az, cropBox.min.z, cropBox.max.z);
+          bz = cl(bz, cropBox.min.z, cropBox.max.z);
+        }
+        if (Math.hypot(bx - ax, by - ay, bz - az) < 0.006) return;
+      }
+      const rM = Math.max(0.005, (Number(diaMm) || 12) / 2000);
+      segments.push({ x1: ax, y1: ay, z1: az, x2: bx, y2: by, z2: bz, rM, group });
+    };
+
+    const pushBox = (cx, cy, cz, sx, sy, sz, kind, label = '') => {
+      if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(cz) ||
+          sx <= 0.01 || sy <= 0.01 || sz <= 0.01) return;
+      if (cropBox) {
+        const mnX = Math.max(cx - sx / 2, cropBox.min.x);
+        const mxX = Math.min(cx + sx / 2, cropBox.max.x);
+        const mnY = Math.max(cy - sy / 2, cropBox.min.y);
+        const mxY = Math.min(cy + sy / 2, cropBox.max.y);
+        const mnZ = Math.max(cz - sz / 2, cropBox.min.z);
+        const mxZ = Math.min(cz + sz / 2, cropBox.max.z);
+        if (mxX - mnX <= 0.01 || mxY - mnY <= 0.01 || mxZ - mnZ <= 0.01) return;
+        concreteBoxes.push({
+          cx: (mnX + mxX) / 2,
+          cy: (mnY + mxY) / 2,
+          cz: (mnZ + mxZ) / 2,
+          sx: mxX - mnX,
+          sy: mxY - mnY,
+          sz: mxZ - mnZ,
+          kind,
+          label
+        });
+        return;
+      }
+      concreteBoxes.push({ cx, cy, cz, sx, sy, sz, kind, label });
+    };
+
+    const pushClosedRectH = (cx, y, cz, wx, wz, diaMm, group) => {
+      const hx = wx / 2, hz = wz / 2;
+      pushSeg(cx - hx, y, cz - hz, cx + hx, y, cz - hz, diaMm, group);
+      pushSeg(cx + hx, y, cz - hz, cx + hx, y, cz + hz, diaMm, group);
+      pushSeg(cx + hx, y, cz + hz, cx - hx, y, cz + hz, diaMm, group);
+      pushSeg(cx - hx, y, cz + hz, cx - hx, y, cz - hz, diaMm, group);
+    };
+
+    const zFloor0 = _r3dGetLevelZ(0); // footing bottom/reference (-1.20)
+    const zFloor1 = _r3dGetLevelZ(1); // grade beam level (0.00)
+
+    const colMap = new Map();
+    if (typeof columns !== 'undefined' && Array.isArray(columns)) {
+      columns.forEach(c => colMap.set(`${c.floor}_${c.i}_${c.j}`, c));
+    }
+
+    const nodeDirsMap = new Map();
+    if (typeof beams !== 'undefined' && Array.isArray(beams)) {
+      beams.forEach(b => {
+        if (!b.start || !b.end) return;
+        const di = b.end.i - b.start.i;
+        const dj = b.end.j - b.start.j;
+        const add = (fl, i, j, d) => {
+          const k = `${fl}_${i}_${j}`;
+          if (!nodeDirsMap.has(k)) nodeDirsMap.set(k, new Set());
+          nodeDirsMap.get(k).add(d);
+        };
+        if (Math.abs(di) >= Math.abs(dj)) {
+          add(b.floor, b.start.i, b.start.j, di >= 0 ? '+X' : '-X');
+          add(b.floor, b.end.i, b.end.j, di >= 0 ? '-X' : '+X');
+        } else {
+          add(b.floor, b.start.i, b.start.j, dj >= 0 ? '+Z' : '-Z');
+          add(b.floor, b.end.i, b.end.j, dj >= 0 ? '-Z' : '+Z');
+        }
+      });
+    }
+
+    // Track footings with explicit pedestals already generated to ensure 100% coverage
+    const pedestalGeneratedAt = new Set();
+
+    // -------------------------------------------------------------------------
+    // A) FOOTINGS, PILES & GUARANTEED PEDESTALS (floorFilter === 'all' || 0)
+    // -------------------------------------------------------------------------
+    if ((floorFilter === 'all' || floorFilter === 0) && typeof footings !== 'undefined' && Array.isArray(footings)) {
+      footings.forEach(f => {
+        const fx = gx[f.i] ?? 0;
+        const fz = gy[f.j] ?? 0;
+        const dims = (typeof getFootingDims === 'function') ? getFootingDims(f) : { w: f.w || 1, l: f.l || 1, d: f.d || 0.4 };
+        const { w, l, d } = dims;
+        const pCount = f.pileCount || 0;
+        const det = (typeof computeFootingRebarDetail === 'function') ? computeFootingRebarDetail(f) : null;
+        const covSide = 0.075;
+
+        const yFootTop = zFloor0;
+        const yFootBot = yFootTop - d;
+        const yFootMid = (yFootTop + yFootBot) / 2;
+
+        // Footing concrete shell
+        pushBox(fx, yFootMid, fz, w, d, l, 'footing', f.tag || 'F1');
+
+        // Pile stubs (if piled)
+        const pileEmbedM = (det && det.pileEmbedM != null)
+          ? det.pileEmbedM
+          : (pCount === 1 ? (d >= 0.55 ? 0.25 : 0.15) : (pCount >= 2 ? 0.10 : 0));
+        if (pCount > 0) {
+          const pSizeStr = String(f.pileSize || 'I-0.22');
+          const pDia = parseFloat(pSizeStr.replace(/[^\d.]/g, '')) || 0.22;
+          const pOffsets = (typeof getPileOffsets === 'function') ? getPileOffsets(w, l, pCount, pDia) : [[0, 0]];
+          const stubBelow = 0.65;
+          const pTopY = yFootBot + pileEmbedM;
+          const pBotY = yFootBot - stubBelow;
+          pOffsets.forEach(([ox, oz]) => {
+            pushBox(fx + ox, (pTopY + pBotY) / 2, fz + oz, pDia, pTopY - pBotY, pDia, 'pile', pSizeStr);
+          });
+        }
+
+        // Footing Rebar: F1_CAGE (4-up / 3-down + 5 hoops) vs Standard/Multi-Pile Mat
+        if (pCount === 1 && det && det.f1Basket) {
+          const bk = det.f1Basket;
+          const barDiaMm = (typeof BAR_DIA_MM !== 'undefined' && BAR_DIA_MM[bk.barDia]) || 12;
+          const ringDiaMm = (typeof BAR_DIA_MM !== 'undefined' && BAR_DIA_MM[bk.ringDia]) || 12;
+          const halfClearW = Math.max(0.10, (w - 2 * covSide) / 2);
+          const halfClearL = Math.max(0.10, (l - 2 * covSide) / 2);
+          const yMat = yFootBot + bk.pileEmbedM;
+          const yUpTop = yFootTop - covSide;
+          const yDownBot = yFootBot + covSide;
+          const tip = Math.min(bk.tipHook || 0.08, halfClearW * 0.55, halfClearL * 0.55);
+
+          // X-direction alternating U-bars (4 up, 3 down)
+          const nTotX = bk.nUp + bk.nDown;
+          for (let k = 0; k < nTotX; k++) {
+            const zOff = nTotX > 1 ? (-halfClearL + (2 * halfClearL * k) / (nTotX - 1)) : 0;
+            const isUp = (k % 2 === 0);
+            const yTip = isUp ? yUpTop : yDownBot;
+            const yRun = isUp ? yMat : (yMat - 0.012);
+            pushSeg(fx - halfClearW, yRun, fz + zOff, fx + halfClearW, yRun, fz + zOff, barDiaMm, 'footing');
+            pushSeg(fx - halfClearW, yRun, fz + zOff, fx - halfClearW, yTip, fz + zOff, barDiaMm, 'footing');
+            pushSeg(fx + halfClearW, yRun, fz + zOff, fx + halfClearW, yTip, fz + zOff, barDiaMm, 'footing');
+            pushSeg(fx - halfClearW, yTip, fz + zOff, fx - halfClearW + tip, yTip, fz + zOff, barDiaMm, 'footing');
+            pushSeg(fx + halfClearW, yTip, fz + zOff, fx + halfClearW - tip, yTip, fz + zOff, barDiaMm, 'footing');
+          }
+          // Z-direction (plan Y) alternating U-bars
+          const nTotZ = bk.nUp + bk.nDown;
+          for (let k = 0; k < nTotZ; k++) {
+            const xOff = nTotZ > 1 ? (-halfClearW + (2 * halfClearW * k) / (nTotZ - 1)) : 0;
+            const isUp = (k % 2 === 0);
+            const yTip = isUp ? yUpTop : yDownBot;
+            const yRun = isUp ? (yMat + 0.012) : (yMat - 0.024);
+            pushSeg(fx + xOff, yRun, fz - halfClearL, fx + xOff, yRun, fz + halfClearL, barDiaMm, 'footing');
+            pushSeg(fx + xOff, yRun, fz - halfClearL, fx + xOff, yTip, fz - halfClearL, barDiaMm, 'footing');
+            pushSeg(fx + xOff, yRun, fz + halfClearL, fx + xOff, yTip, fz + halfClearL, barDiaMm, 'footing');
+            pushSeg(fx + xOff, yTip, fz - halfClearL, fx + xOff, yTip, fz - halfClearL + tip, barDiaMm, 'footing');
+            pushSeg(fx + xOff, yTip, fz + halfClearL, fx + xOff, yTip, fz + halfClearL - tip, barDiaMm, 'footing');
+          }
+          // Perimeter confining hoops (5-DB12)
+          const rCnt = Math.max(2, bk.ringCount || 5);
+          for (let r = 0; r < rCnt; r++) {
+            const yr = yDownBot + ((yUpTop - yDownBot) * r) / Math.max(1, rCnt - 1);
+            pushClosedRectH(fx, yr, fz, 2 * halfClearW + 0.012, 2 * halfClearL + 0.012, ringDiaMm, 'footing');
+          }
+        } else {
+          // Spread or Multi-pile footing bottom mat inside 7.5 cm side cover with 90-deg bent-up legs
+          const botInfo = _r3dParseBar(f.botBar ? `1-${f.botBar}` : '1-DB12', 1, 'DB12');
+          const bSp = Math.max(0.10, parseFloat(f.botSpace) || 0.15);
+          const halfCW = Math.max(0.12, (w - 2 * covSide) / 2);
+          const halfCL = Math.max(0.12, (l - 2 * covSide) / 2);
+          const yMat = pCount > 0 ? (yFootBot + pileEmbedM + covSide) : (yFootBot + covSide);
+          const legH = Math.min(d - (yMat - yFootBot) - 0.06, Math.max(0.12, 12 * botInfo.mm / 1000));
+          const nX = Math.max(3, Math.min(11, Math.floor((2 * halfCL) / bSp) + 1));
+          const nZ = Math.max(3, Math.min(11, Math.floor((2 * halfCW) / bSp) + 1));
+          for (let k = 0; k < nX; k++) {
+            const zo = -halfCL + (2 * halfCL * k) / Math.max(1, nX - 1);
+            pushSeg(fx - halfCW, yMat, fz + zo, fx + halfCW, yMat, fz + zo, botInfo.mm, 'footing');
+            pushSeg(fx - halfCW, yMat, fz + zo, fx - halfCW, yMat + legH, fz + zo, botInfo.mm, 'footing');
+            pushSeg(fx + halfCW, yMat, fz + zo, fx + halfCW, yMat + legH, fz + zo, botInfo.mm, 'footing');
+          }
+          for (let k = 0; k < nZ; k++) {
+            const xo = -halfCW + (2 * halfCW * k) / Math.max(1, nZ - 1);
+            pushSeg(fx + xo, yMat + 0.012, fz - halfCL, fx + xo, yMat + 0.012, fz + halfCL, botInfo.mm, 'footing');
+            pushSeg(fx + xo, yMat + 0.012, fz - halfCL, fx + xo, yMat + 0.012 + legH, fz - halfCL, botInfo.mm, 'footing');
+            pushSeg(fx + xo, yMat + 0.012, fz + halfCL, fx + xo, yMat + 0.012 + legH, fz + halfCL, botInfo.mm, 'footing');
+          }
+        }
+
+        // GUARANTEED TRANSLUCENT PEDESTAL SHELL connecting footing top -> floor 1 grade beam base
+        const ped = colMap.get(`0_${f.i}_${f.j}`) || { floor: 0, tag: 'PC1', size: '0.25x0.25', mainBar: '4-DB16', tieBar: 'RB6@0.15' };
+        const pDims = (typeof getColDims === 'function') ? getColDims(ped) : { w: 0.25, l: 0.25 };
+        const pedTopY = Math.max(yFootTop + 0.30, zFloor1);
+        const pedH = pedTopY - yFootTop;
+        pushBox(fx, yFootTop + pedH / 2, fz, pDims.w, pedH, pDims.l, 'pedestal', ped.tag || 'PC1');
+        pedestalGeneratedAt.add(`${f.i}_${f.j}`);
+
+        // Pedestal starter/main bars descending onto footing mat with inward/outward 90-deg hooks
+        const pMain = _r3dParseBar(ped.mainBar || '4-DB16', 4, 'DB16');
+        const pTie = _r3dParseTie(ped.tieBar || 'RB6@0.15', 'RB6', 0.15);
+        const pCov = 0.035;
+        const pHX = Math.max(0.04, pDims.w / 2 - pCov - pTie.mm / 1000 - pMain.mm / 2000);
+        const pHZ = Math.max(0.04, pDims.l / 2 - pCov - pTie.mm / 1000 - pMain.mm / 2000);
+        const pedBarOffsets = [
+          [-pHX, -pHZ], [pHX, -pHZ], [pHX, pHZ], [-pHX, pHZ]
+        ];
+        if (pMain.n >= 6) pedBarOffsets.push([0, -pHZ], [0, pHZ]);
+        if (pMain.n >= 8) pedBarOffsets.push([-pHX, 0], [pHX, 0]);
+
+        const yMatSeat = (pCount === 1 && det && det.f1Basket)
+          ? (yFootBot + det.f1Basket.pileEmbedM + 0.024)
+          : (pCount > 0 ? (yFootBot + pileEmbedM + covSide + 0.024) : (yFootBot + covSide + 0.024));
+        const hookLenReq = Math.max(0.15, 12 * pMain.mm / 1000);
+        const availOutX = (w / 2 - covSide) - pHX;
+        const availOutZ = (l / 2 - covSide) - pHZ;
+        const bendInward = (hookLenReq > Math.min(availOutX, availOutZ) - 0.005);
+        const effHookX = bendInward ? Math.min(hookLenReq, Math.max(0.07, pHX * 1.45)) : Math.min(hookLenReq, availOutX - 0.01);
+        const effHookZ = bendInward ? Math.min(hookLenReq, Math.max(0.07, pHZ * 1.45)) : Math.min(hookLenReq, availOutZ - 0.01);
+        const starterTopY = pedTopY + 0.65;
+
+        pedBarOffsets.forEach(([ox, oz], idx) => {
+          pushSeg(fx + ox, yMatSeat, fz + oz, fx + ox, starterTopY, fz + oz, pMain.mm, 'column');
+          // 90-deg bottom hook (INWARD for narrow F1 caps so it NEVER pierces 7.5 cm side cover!)
+          const dirX = bendInward ? (ox >= 0 ? -1 : 1) : (ox >= 0 ? 1 : -1);
+          const dirZ = bendInward ? (oz >= 0 ? -1 : 1) : (oz >= 0 ? 1 : -1);
+          const yHk = yMatSeat + (bendInward ? (idx % 2) * 0.016 : 0);
+          if (Math.abs(ox) >= Math.abs(oz)) {
+            pushSeg(fx + ox, yHk, fz + oz, fx + ox + dirX * effHookX, yHk, fz + oz, pMain.mm, 'column');
+          } else {
+            pushSeg(fx + ox, yHk, fz + oz, fx + ox, yHk, fz + oz + dirZ * effHookZ, pMain.mm, 'column');
+          }
+        });
+
+        // At least 2 holding ties inside footing depth + regular pedestal ties
+        if (includeStirrups) {
+          const tieW = 2 * pHX + 0.012, tieL = 2 * pHZ + 0.012;
+          const yHold1 = Math.max(yMatSeat + 0.06, yFootTop - 0.08);
+          const yHold2 = Math.min(yHold1 - 0.08, yMatSeat + 0.06);
+          pushClosedRectH(fx, yHold1, fz, tieW, tieL, pTie.mm, 'stirrup');
+          if (yHold1 - yHold2 >= 0.05) pushClosedRectH(fx, yHold2, fz, tieW, tieL, pTie.mm, 'stirrup');
+          for (let yt = yFootTop + 0.08; yt <= pedTopY - 0.05; yt += Math.max(0.10, pTie.spaceM)) {
+            pushClosedRectH(fx, yt, fz, tieW, tieL, pTie.mm, 'stirrup');
+          }
+        }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // B) COLUMNS (floors >= 1, plus any standalone floor-0 pedestal without footing)
+    // -------------------------------------------------------------------------
+    if (typeof columns !== 'undefined' && Array.isArray(columns)) {
+      columns.forEach(c => {
+        if (floorFilter !== 'all' && Number(c.floor) !== floorFilter) return;
+        if (c.floor === 0 && pedestalGeneratedAt.has(`${c.i}_${c.j}`)) return;
+        const cx = gx[c.i] ?? 0;
+        const cz = gy[c.j] ?? 0;
+        const cDims = (typeof getColDims === 'function') ? getColDims(c) : { w: 0.25, l: 0.25, h: 3.2 };
+        const yBot = _r3dGetLevelZ(c.floor);
+        const yTop = _r3dGetLevelZ(c.floor + 1);
+        const h = Math.max(0.30, yTop - yBot);
+
+        pushBox(cx, yBot + h / 2, cz, cDims.w, h, cDims.l, c.floor === 0 ? 'pedestal' : 'column', c.tag || 'C1');
+
+        const mInfo = _r3dParseBar(c.mainBar || '4-DB16', 4, 'DB16');
+        const tInfo = _r3dParseTie(c.tieBar || 'RB6@0.15', 'RB6', 0.15);
+        const cov = 0.035;
+        const hx = Math.max(0.04, cDims.w / 2 - cov - tInfo.mm / 1000 - mInfo.mm / 2000);
+        const hz = Math.max(0.04, cDims.l / 2 - cov - tInfo.mm / 1000 - mInfo.mm / 2000);
+        const pts = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]];
+        if (mInfo.n >= 6) {
+          if (cDims.w >= cDims.l) pts.push([0, -hz], [0, hz]);
+          else pts.push([-hx, 0], [hx, 0]);
+        }
+        if (mInfo.n >= 8) {
+          if (cDims.w >= cDims.l) pts.push([-hx, 0], [hx, 0]);
+          else pts.push([0, -hz], [0, hz]);
+        }
+
+        const hasColAbove = colMap.has(`${c.floor + 1}_${c.i}_${c.j}`);
+        const isRoofTerm = !hasColAbove || (c.floor + 1 >= roofFl);
+        const barTopY = isRoofTerm ? (yTop - 0.06) : (yTop + 0.65);
+
+        pts.forEach(([ox, oz]) => {
+          pushSeg(cx + ox, yBot, cz + oz, cx + ox, barTopY, cz + oz, mInfo.mm, 'column');
+          if (isRoofTerm) {
+            // 90-deg inward bend into terminating beam joint
+            const dxIn = ox === 0 ? 0 : (ox > 0 ? -1 : 1);
+            const dzIn = oz === 0 ? 0 : (oz > 0 ? -1 : 1);
+            const hk = Math.min(0.18, Math.max(0.09, Math.min(cDims.w, cDims.l) * 0.65));
+            pushSeg(cx + ox, barTopY, cz + oz, cx + ox + dxIn * hk * 0.7, barTopY, cz + oz + dzIn * hk * 0.7, mInfo.mm, 'column');
+          }
+        });
+
+        if (includeStirrups) {
+          const tieW = 2 * hx + 0.012, tieL = 2 * hz + 0.012;
+          const lo = Math.min(h * 0.30, Math.max(0.45, h / 6));
+          const sEnd = Math.max(0.08, Math.min(tInfo.spaceM, 0.12));
+          const sMid = Math.max(sEnd, tInfo.spaceM);
+          let y = yBot + 0.06;
+          while (y < yTop - 0.04) {
+            pushClosedRectH(cx, y, cz, tieW, tieL, tInfo.mm, 'stirrup');
+            const inEnd = (y - yBot <= lo) || (yTop - y <= lo);
+            y += inEnd ? sEnd : sMid;
+          }
+        }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // C) PRIMARY BEAMS (X = red #dc2626, Y = orange #d97706, 4-leg stirrups)
+    // -------------------------------------------------------------------------
+    if (typeof beams !== 'undefined' && Array.isArray(beams)) {
+      beams.forEach(b => {
+        if (!b.start || !b.end) return;
+        const fl = Number(b.floor);
+        if (floorFilter !== 'all' && fl !== floorFilter) return;
+
+        const x1 = gx[b.start.i] ?? 0, z1 = gy[b.start.j] ?? 0;
+        const x2 = gx[b.end.i] ?? 0, z2 = gy[b.end.j] ?? 0;
+        const dx = x2 - x1, dz = z2 - z1;
+        const len = Math.hypot(dx, dz);
+        if (len < 0.05) return;
+
+        const isX = Math.abs(dx) >= Math.abs(dz);
+        const group = isX ? 'beamX' : 'beamY';
+        const [bwRaw, bhRaw] = String(b.size || '0.20x0.40').split('x').map(Number);
+        const bw = bwRaw || 0.20, bh = bhRaw || 0.40;
+        const elevOff = Number(b.elevOffset) || 0;
+        const yTop = _r3dGetLevelZ(fl) + elevOff;
+        const yBot = yTop - bh;
+        const yMid = (yTop + yBot) / 2;
+
+        pushBox((x1 + x2) / 2, yMid, (z1 + z2) / 2, isX ? len : bw, bh, isX ? bw : len, 'beam', b.tag || 'B1');
+
+        const top = _r3dParseBar(b.topBar || '2-DB16', 2, 'DB16');
+        const bot = _r3dParseBar(b.botBar || '3-DB16', 3, 'DB16');
+        const ex = _r3dParseExtraBar(b.extraBar);
+        const stir = _r3dParseTie(b.stirrup || 'RB6@0.15', 'RB6', 0.15);
+
+        const cov = 0.03;
+        const ux = dx / len, uz = dz / len;
+        const nx = -uz, nz = ux; // perpendicular horizontal normal
+
+        // Layer orthogonal beamY slightly inside beamX to prevent z-fighting at joints
+        const layerDropY = isX ? 0 : (top.mm / 1000 + 0.004);
+        const yTopBar = yTop - cov - stir.mm / 1000 - top.mm / 2000 - layerDropY;
+        const yBotBar = yBot + cov + stir.mm / 1000 + bot.mm / 2000 + layerDropY;
+        const halfCoreW = Math.max(0.03, bw / 2 - cov - stir.mm / 1000 - Math.max(top.mm, bot.mm) / 2000);
+
+        const spread = (n) => {
+          if (n <= 1) return [0];
+          const arr = [];
+          for (let k = 0; k < n; k++) arr.push(-halfCoreW + (2 * halfCoreW * k) / (n - 1));
+          return arr;
+        };
+
+        const end1Dirs = nodeDirsMap.get(`${fl}_${b.start.i}_${b.start.j}`);
+        const end2Dirs = nodeDirsMap.get(`${fl}_${b.end.i}_${b.end.j}`);
+        const isTerm1 = end1Dirs ? (isX ? !(end1Dirs.has('+X') && end1Dirs.has('-X')) : !(end1Dirs.has('+Z') && end1Dirs.has('-Z'))) : true;
+        const isTerm2 = end2Dirs ? (isX ? !(end2Dirs.has('+X') && end2Dirs.has('-X')) : !(end2Dirs.has('+Z') && end2Dirs.has('-Z'))) : true;
+        const hkTop = Math.min(bh - 0.10, Math.max(0.18, 12 * top.mm / 1000));
+        const hkBot = Math.min(bh - 0.10, Math.max(0.15, 12 * bot.mm / 1000));
+
+        // Top main bars (+ 90-deg down hooks at terminating ends)
+        spread(top.n).forEach(off => {
+          const sx = x1 + nx * off, sz = z1 + nz * off;
+          const exP = x2 + nx * off, ezP = z2 + nz * off;
+          pushSeg(sx, yTopBar, sz, exP, yTopBar, ezP, top.mm, group);
+          if (isTerm1) pushSeg(sx, yTopBar, sz, sx, yTopBar - hkTop, sz, top.mm, group);
+          if (isTerm2) pushSeg(exP, yTopBar, ezP, exP, yTopBar - hkTop, ezP, top.mm, group);
+        });
+
+        // Extra top bars near supports (~L/4)
+        if (ex) {
+          const exLen = Math.min(len * 0.30, Math.max(0.60, len * 0.25));
+          const yExTop = yTopBar - top.mm / 1000 - 0.018;
+          spread(ex.n).forEach(off => {
+            const p1x = x1 + nx * off, p1z = z1 + nz * off;
+            const p2x = p1x + ux * exLen, p2z = p1z + uz * exLen;
+            pushSeg(p1x, yExTop, p1z, p2x, yExTop, p2z, ex.mm, group);
+            const q1x = x2 + nx * off, q1z = z2 + nz * off;
+            const q2x = q1x - ux * exLen, q2z = q1z - uz * exLen;
+            pushSeg(q1x, yExTop, q1z, q2x, yExTop, q2z, ex.mm, group);
+          });
+        }
+
+        // Bottom main bars (+ 90-deg up hooks at terminating ends)
+        spread(bot.n).forEach(off => {
+          const sx = x1 + nx * off, sz = z1 + nz * off;
+          const exP = x2 + nx * off, ezP = z2 + nz * off;
+          pushSeg(sx, yBotBar, sz, exP, yBotBar, ezP, bot.mm, group);
+          if (isTerm1) pushSeg(sx, yBotBar, sz, sx, yBotBar + hkBot, sz, bot.mm, group);
+          if (isTerm2) pushSeg(exP, yBotBar, ezP, exP, yBotBar + hkBot, ezP, bot.mm, group);
+        });
+
+        // Closed Stirrups (with 4-leg inner ring when ACI 318 lateral support rule triggers!)
+        if (includeStirrups) {
+          const stHW = Math.max(0.04, bw / 2 - cov);
+          const stYT = yTop - cov, stYB = yBot + cov;
+          const legInfo = (typeof computeStirrupLegs === 'function')
+            ? computeStirrupLegs(bw * 1000, Math.max(top.n, bot.n), cov * 1000, stir.mm, Math.max(top.mm, bot.mm))
+            : { legs: 2, hasInner: false };
+          const inHW = legInfo.hasInner ? (legInfo.innerW / 2000) : 0;
+          const sStep = Math.max(0.10, stir.spaceM);
+          const count = Math.min(48, Math.max(2, Math.floor(len / sStep)));
+          for (let k = 1; k < count; k++) {
+            const t = k / count;
+            const px = x1 + dx * t, pz = z1 + dz * t;
+            // Outer closed loop
+            pushSeg(px - nx * stHW, stYT, pz - nz * stHW, px + nx * stHW, stYT, pz + nz * stHW, stir.mm, 'stirrup');
+            pushSeg(px + nx * stHW, stYT, pz + nz * stHW, px + nx * stHW, stYB, pz + nz * stHW, stir.mm, 'stirrup');
+            pushSeg(px + nx * stHW, stYB, pz + nz * stHW, px - nx * stHW, stYB, pz - nz * stHW, stir.mm, 'stirrup');
+            pushSeg(px - nx * stHW, stYB, pz - nz * stHW, px - nx * stHW, stYT, pz - nz * stHW, stir.mm, 'stirrup');
+            // Inner closed 4-leg loop
+            if (legInfo.hasInner && inHW > 0.03) {
+              pushSeg(px - nx * inHW, stYT, pz - nz * inHW, px + nx * inHW, stYT, pz + nz * inHW, stir.mm, 'stirrup');
+              pushSeg(px + nx * inHW, stYT, pz + nz * inHW, px + nx * inHW, stYB, pz + nz * inHW, stir.mm, 'stirrup');
+              pushSeg(px + nx * inHW, stYB, pz + nz * inHW, px - nx * inHW, stYB, pz - nz * inHW, stir.mm, 'stirrup');
+              pushSeg(px - nx * inHW, stYB, pz - nz * inHW, px - nx * inHW, stYT, pz - nz * inHW, stir.mm, 'stirrup');
+            }
+          }
+        }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // D) SECONDARY BEAMS (#2563eb) — top under PB top, bottom over PB bottom
+    // -------------------------------------------------------------------------
+    if (typeof secondaryBeams !== 'undefined' && Array.isArray(secondaryBeams)) {
+      secondaryBeams.forEach(sb => {
+        const fl = Number(sb.floor);
+        if (floorFilter !== 'all' && fl !== floorFilter) return;
+        const x1 = Number(sb.x1), z1 = Number(sb.y1), x2 = Number(sb.x2), z2 = Number(sb.y2);
+        const dx = x2 - x1, dz = z2 - z1;
+        const len = Math.hypot(dx, dz);
+        if (!Number.isFinite(len) || len < 0.05) return;
+
+        const [bwRaw, bhRaw] = String(sb.size || `${sb.w || 0.15}x${sb.d || 0.35}`).split('x').map(Number);
+        const bw = bwRaw || sb.w || 0.15;
+        const bh = bhRaw || sb.d || 0.35;
+        const elevOff = Number(sb.elevOffset) || 0;
+        const yTop = _r3dGetLevelZ(fl) + elevOff;
+        const yBot = yTop - bh;
+        const isX = Math.abs(dx) >= Math.abs(dz);
+        pushBox((x1 + x2) / 2, (yTop + yBot) / 2, (z1 + z2) / 2, isX ? len : bw, bh, isX ? bw : len, 'secBeam', sb.tag || 'SB1');
+
+        const top = _r3dParseBar(sb.topBar || '2-DB12', 2, 'DB12');
+        const bot = _r3dParseBar(sb.botBar || '2-DB16', 2, 'DB16');
+        const stir = _r3dParseTie(sb.stirrup || 'RB6@0.15', 'RB6', 0.15);
+        const cov = 0.03;
+        const nx = -dz / len, nz = dx / len;
+        const halfCW = Math.max(0.025, bw / 2 - cov - stir.mm / 1000 - 0.008);
+        // Layer SB bars strictly inside PB top/bottom bars
+        const yTopBar = yTop - cov - 0.028;
+        const yBotBar = yBot + cov + 0.028;
+
+        [-halfCW, halfCW].forEach(off => {
+          pushSeg(x1 + nx * off, yTopBar, z1 + nz * off, x2 + nx * off, yTopBar, z2 + nz * off, top.mm, 'secBeam');
+          pushSeg(x1 + nx * off, yBotBar, z1 + nz * off, x2 + nx * off, yBotBar, z2 + nz * off, bot.mm, 'secBeam');
+          // End hooks into primary beam
+          pushSeg(x1 + nx * off, yTopBar, z1 + nz * off, x1 + nx * off, yTopBar - 0.16, z1 + nz * off, top.mm, 'secBeam');
+          pushSeg(x2 + nx * off, yTopBar, z2 + nz * off, x2 + nx * off, yTopBar - 0.16, z2 + nz * off, top.mm, 'secBeam');
+        });
+
+        if (includeStirrups) {
+          const stHW = Math.max(0.03, bw / 2 - cov);
+          const stYT = yTop - cov, stYB = yBot + cov;
+          const cnt = Math.min(36, Math.max(2, Math.floor(len / Math.max(0.12, stir.spaceM))));
+          for (let k = 1; k < cnt; k++) {
+            const t = k / cnt;
+            const px = x1 + dx * t, pz = z1 + dz * t;
+            pushSeg(px - nx * stHW, stYT, pz - nz * stHW, px + nx * stHW, stYT, pz + nz * stHW, stir.mm, 'stirrup');
+            pushSeg(px + nx * stHW, stYT, pz + nz * stHW, px + nx * stHW, stYB, pz + nz * stHW, stir.mm, 'stirrup');
+            pushSeg(px + nx * stHW, stYB, pz + nz * stHW, px - nx * stHW, stYB, pz - nz * stHW, stir.mm, 'stirrup');
+            pushSeg(px - nx * stHW, stYB, pz - nz * stHW, px - nx * stHW, stYT, pz - nz * stHW, stir.mm, 'stirrup');
+          }
+        }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // E) SLABS (non-roof)
+    // -------------------------------------------------------------------------
+    if (typeof slabs !== 'undefined' && Array.isArray(slabs)) {
+      slabs.forEach(s => {
+        if (s.mode === 'roof' || s.tag === 'RF') return;
+        const fl = Number(s.floor);
+        if (floorFilter !== 'all' && fl !== floorFilter) return;
+        const x1 = gx[s.i] ?? 0, z1 = gy[s.j] ?? 0;
+        const w = Number(s.w) || (gx[s.i + 1] != null ? gx[s.i + 1] - x1 : 4);
+        const l = Number(s.h) || (gy[s.j + 1] != null ? gy[s.j + 1] - z1 : 4);
+        const t = Number(s.thick) || 0.12;
+        const yTop = _r3dGetLevelZ(fl) + (Number(s.elevOffset) || 0);
+        const yMid = yTop - t / 2;
+
+        pushBox(x1 + w / 2, yMid, z1 + l / 2, w, t, l, 'slab', s.tag || 'S1');
+
+        if (includeSlabMesh) {
+          const yMesh = yTop - t + 0.025;
+          const sp = 0.35; // visual 3D mesh spacing (keeps segment count crisp & fast on mobile)
+          const nZ = Math.max(2, Math.min(12, Math.floor(l / sp)));
+          const nX = Math.max(2, Math.min(12, Math.floor(w / sp)));
+          for (let k = 1; k < nZ; k++) {
+            const zp = z1 + (l * k) / nZ;
+            pushSeg(x1 + 0.05, yMesh, zp, x1 + w - 0.05, yMesh, zp, 9, 'slab');
+          }
+          for (let k = 1; k < nX; k++) {
+            const xp = x1 + (w * k) / nX;
+            pushSeg(xp, yMesh + 0.01, z1 + 0.05, xp, yMesh + 0.01, z1 + l - 0.05, 9, 'slab');
+          }
+        }
+      });
+    }
+
+    return { segments, concreteBoxes };
+  }
+
+  // ===========================================================================
+  // 2) SHARED THREE.JS INSTANCEDMESH BUILDER (<= 7 DRAW CALLS) & CLEAN DISPOSAL
+  // ===========================================================================
+  function _r3dDisposeGroup(group) {
+    if (!group) return;
+    const geos = new Set();
+    const mats = new Set();
+    group.traverse(obj => {
+      if (obj.geometry) geos.add(obj.geometry);
+      if (obj.material) {
+        if (Array.isArray(obj.material)) obj.material.forEach(m => mats.add(m));
+        else mats.add(obj.material);
+      }
+    });
+    geos.forEach(g => { try { g.dispose(); } catch (_) {} });
+    mats.forEach(m => { try { m.dispose(); } catch (_) {} });
+    if (group.parent) group.parent.remove(group);
+  }
+
+  function _r3dBuildThreeGroup(data, opts = {}) {
+    const showConcrete = opts.showConcrete !== false;
+    const showMainBars = opts.showMainBars !== false;
+    const showStirrups = opts.showStirrups !== false;
+    const showSlabMesh = opts.showSlabMesh !== false;
+    const light = opts.light !== undefined ? opts.light : _r3dIsLightTheme();
+    const radialSegs = opts.radialSegs || (window.innerWidth < 768 ? 6 : 8);
+
+    const root = new THREE.Group();
+    const bounds = new THREE.Box3();
+    let instancedRebarMeshes = 0;
+    let totalInstances = 0;
+
+    // 1) Translucent concrete shells + faint EdgesGeometry
+    if (showConcrete && data.concreteBoxes.length > 0) {
+      const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+      const edgeGeo = new THREE.EdgesGeometry(boxGeo);
+      const concCol = light ? 0xcbd5e1 : 0x64748b;
+      const edgeCol = light ? 0x475569 : 0x94a3b8;
+      const matCache = new Map();
+      const getConcMat = (kind) => {
+        if (matCache.has(kind)) return matCache.get(kind);
+        const op = kind === 'pile' ? 0.34 : (kind === 'slab' ? 0.12 : (kind === 'pedestal' ? 0.24 : 0.18));
+        const col = kind === 'pile' ? 0x94a3b8 : concCol;
+        const m = new THREE.MeshStandardMaterial({
+          color: col,
+          transparent: true,
+          opacity: op,
+          roughness: 0.85,
+          metalness: 0.05,
+          depthWrite: false
+        });
+        matCache.set(kind, m);
+        return m;
+      };
+      const lineMat = new THREE.LineBasicMaterial({ color: edgeCol, transparent: true, opacity: 0.35 });
+
+      data.concreteBoxes.forEach(b => {
+        const mesh = new THREE.Mesh(boxGeo, getConcMat(b.kind));
+        mesh.position.set(b.cx, b.cy, b.cz);
+        mesh.scale.set(b.sx, b.sy, b.sz);
+        mesh.userData.kind = b.kind;
+        root.add(mesh);
+        const edges = new THREE.LineSegments(edgeGeo, lineMat);
+        edges.position.copy(mesh.position);
+        edges.scale.copy(mesh.scale);
+        root.add(edges);
+        bounds.expandByPoint(new THREE.Vector3(b.cx - b.sx / 2, b.cy - b.sy / 2, b.cz - b.sz / 2));
+        bounds.expandByPoint(new THREE.Vector3(b.cx + b.sx / 2, b.cy + b.sy / 2, b.cz + b.sz / 2));
+      });
+    }
+
+    // 2) Group rebar segments by color group -> ONE InstancedMesh per group (max 7!)
+    const byGroup = {};
+    data.segments.forEach(s => {
+      if (s.group === 'stirrup' && !showStirrups) return;
+      if (s.group === 'slab' && !showSlabMesh) return;
+      if (s.group !== 'stirrup' && s.group !== 'slab' && !showMainBars) return;
+      if (!byGroup[s.group]) byGroup[s.group] = [];
+      byGroup[s.group].push(s);
+    });
+
+    const groupKeys = Object.keys(byGroup);
+    if (groupKeys.length > 0) {
+      const unitCyl = new THREE.CylinderGeometry(1, 1, 1, radialSegs, 1, false);
+      const upVec = new THREE.Vector3(0, 1, 0);
+      const p1 = new THREE.Vector3();
+      const p2 = new THREE.Vector3();
+      const dir = new THREE.Vector3();
+      const mid = new THREE.Vector3();
+      const quat = new THREE.Quaternion();
+      const scale = new THREE.Vector3();
+      const mat4 = new THREE.Matrix4();
+
+      groupKeys.forEach(gKey => {
+        const list = byGroup[gKey];
+        if (!list || list.length === 0) return;
+        const mat = new THREE.MeshStandardMaterial({
+          color: R3D_COLORS[gKey] || '#64748b',
+          roughness: 0.42,
+          metalness: 0.35
+        });
+        const im = new THREE.InstancedMesh(unitCyl, mat, list.length);
+        im.name = `r3d_${gKey}`;
+        let validIdx = 0;
+        for (let i = 0; i < list.length; i++) {
+          const s = list[i];
+          p1.set(s.x1, s.y1, s.z1);
+          p2.set(s.x2, s.y2, s.z2);
+          dir.subVectors(p2, p1);
+          const len = dir.length();
+          if (!Number.isFinite(len) || len < 0.005) continue;
+          dir.multiplyScalar(1 / len);
+          mid.addVectors(p1, p2).multiplyScalar(0.5);
+          quat.setFromUnitVectors(upVec, dir);
+          scale.set(s.rM, len, s.rM);
+          mat4.compose(mid, quat, scale);
+          im.setMatrixAt(validIdx++, mat4);
+          bounds.expandByPoint(p1);
+          bounds.expandByPoint(p2);
+        }
+        im.count = validIdx;
+        im.instanceMatrix.needsUpdate = true;
+        if (typeof im.computeBoundingSphere === 'function') im.computeBoundingSphere();
+        root.add(im);
+        instancedRebarMeshes++;
+        totalInstances += validIdx;
+      });
+    }
+
+    if (bounds.isEmpty()) {
+      bounds.setFromCenterAndSize(new THREE.Vector3(2, 1, 2), new THREE.Vector3(4, 3, 4));
+    }
+    return { root, bounds, instancedRebarMeshes, totalInstances, concreteCount: data.concreteBoxes.length };
+  }
+
+  function _r3dFitCameraToBounds(camera, controls, bounds, preset = 'iso') {
+    const center = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    bounds.getCenter(center);
+    bounds.getSize(size);
+    const radius = Math.max(1.2, size.length() * 0.5);
+    const fovRad = (camera.fov || 45) * (Math.PI / 180);
+    const dist = (radius / Math.sin(fovRad / 2)) * 1.15;
+
+    let offset;
+    if (preset === 'top') {
+      offset = new THREE.Vector3(0.01, dist * 1.05, 0.01);
+    } else if (preset === 'front') {
+      offset = new THREE.Vector3(0, radius * 0.12, dist);
+    } else if (preset === 'side') {
+      offset = new THREE.Vector3(dist, radius * 0.12, 0);
+    } else {
+      offset = new THREE.Vector3(dist * 0.72, dist * 0.52, dist * 0.72);
+    }
+
+    camera.position.copy(center).add(offset);
+    camera.near = Math.max(0.02, dist / 200);
+    camera.far = Math.max(120, dist * 12);
+    camera.updateProjectionMatrix();
+    if (controls) {
+      controls.target.copy(center);
+      controls.update();
+    } else {
+      camera.lookAt(center);
+    }
+  }
+
+  function _r3dSetupBasicScene(light) {
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(light ? 0xf8fafc : 0x0f172a);
+    const hemi = new THREE.HemisphereLight(0xffffff, light ? 0xcbd5e1 : 0x334155, 0.95);
+    hemi.position.set(0, 25, 0);
+    scene.add(hemi);
+    const dir = new THREE.DirectionalLight(0xffffff, 0.85);
+    dir.position.set(14, 24, 16);
+    scene.add(dir);
+    const fill = new THREE.DirectionalLight(0xdbeafe, 0.35);
+    fill.position.set(-14, 10, -12);
+    scene.add(fill);
+    return scene;
+  }
+
+  // ===========================================================================
+  // 3) MAIN 3D REBAR STUDIO CONTROLLER (#r3d-stage, #r3d-layers, #r3d-cam-bar)
+  // ===========================================================================
+  function _r3dUpdateMainButtons() {
+    const btn = document.getElementById('r3d-toggle-rebar');
+    if (btn) {
+      btn.className = r3dState.mainActive
+        ? 'w-full py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] shadow transition'
+        : 'w-full py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-black text-[11px] transition';
+      btn.textContent = r3dState.mainActive ? '✓ ปิดโหมดเหล็กเสริม 3D (WebGL)' : '🔩 เหล็กเสริม 3D (InstancedMesh)';
+    }
+    ['iso', 'top', 'front', 'side', 'fit'].forEach(p => {
+      const b = document.getElementById(`r3d-cam-${p}`);
+      if (!b) return;
+      b.className = (p === r3dState.camPreset)
+        ? 'px-2.5 py-1 rounded-md bg-blue-600 text-white font-black text-[11px] shadow transition'
+        : 'px-2.5 py-1 rounded-md text-slate-200 hover:bg-slate-700 font-bold text-[11px] transition r3d-cam-idle';
+    });
+  }
+
+  function _r3dRebuildMainModel() {
+    if (!r3dState.mainActive || !r3dState.mainScene || typeof THREE === 'undefined') return;
+    if (r3dState.mainContentGroup) {
+      _r3dDisposeGroup(r3dState.mainContentGroup);
+      r3dState.mainContentGroup = null;
+    }
+
+    const curFl = (typeof currentFloor !== 'undefined') ? Number(currentFloor) : 0;
+    const data = collectModelRebarData3D({
+      floorFilter: r3dState.scope === 'floor' ? curFl : 'all',
+      includeSlabMesh: r3dState.showSlabMesh,
+      includeStirrups: r3dState.showStirrups
+    });
+    const light = _r3dIsLightTheme();
+    r3dState.mainScene.background = new THREE.Color(light ? 0xf8fafc : 0x0f172a);
+    const built = _r3dBuildThreeGroup(data, {
+      showConcrete: r3dState.showConcrete,
+      showMainBars: r3dState.showMainBars,
+      showStirrups: r3dState.showStirrups,
+      showSlabMesh: r3dState.showSlabMesh,
+      light
+    });
+    r3dState.mainScene.add(built.root);
+    r3dState.mainContentGroup = built.root;
+    r3dState.mainLastStats = {
+      segmentsRaw: data.segments.length,
+      instances: built.totalInstances,
+      instancedMeshes: built.instancedRebarMeshes,
+      concreteBoxes: built.concreteCount,
+      pedestalBoxes: data.concreteBoxes.filter(b => b.kind === 'pedestal').length,
+      bounds: built.bounds
+    };
+
+    const statsEl = document.getElementById('r3d-stats-badge');
+    if (statsEl) {
+      statsEl.textContent = `${built.totalInstances} ท่อนเหล็ก • ${built.instancedRebarMeshes} InstancedMesh`;
+    }
+    _r3dFitCameraToBounds(r3dState.mainCamera, r3dState.mainControls, built.bounds, r3dState.camPreset === 'fit' ? 'iso' : r3dState.camPreset);
+    if (r3dState.mainRenderer) r3dState.mainRenderer.render(r3dState.mainScene, r3dState.mainCamera);
+  }
+
+  function _r3dMountMainStage() {
+    const stage = document.getElementById('r3d-stage');
+    if (!stage) return;
+    if (typeof THREE === 'undefined' || typeof THREE.InstancedMesh !== 'function') {
+      stage.innerHTML = `<div class="w-full h-full flex items-center justify-center p-6 text-center bg-slate-900/95 text-slate-100 rounded-xl">
+        <div class="max-w-sm space-y-2">
+          <div class="text-2xl">📴</div>
+          <div class="text-sm font-black">ไม่พบ Three.js (โหมดออฟไลน์)</div>
+          <div class="text-xs text-slate-300">เปิดอินเทอร์เน็ตครั้งแรกเพื่อโหลด WebGL 3D Rebar Studio — คุณยังสามารถกด <b>📦 SketchUp (.rb)</b> เพื่อส่งออกโมเดล 3 มิติแบบออฟไลน์ได้ 100%</div>
+        </div>
+      </div>`;
+      return;
+    }
+
+    if (!r3dState.slabDefaultApplied) {
+      r3dState.showSlabMesh = (typeof slabs !== 'undefined' && Array.isArray(slabs)) ? slabs.length <= 25 : true;
+      const cbSlab = document.getElementById('r3d-chk-slab');
+      if (cbSlab) cbSlab.checked = r3dState.showSlabMesh;
+      r3dState.slabDefaultApplied = true;
+    }
+
+    const mount = document.getElementById('r3d-webgl-mount');
+    if (!mount) return;
+    const rect = stage.getBoundingClientRect();
+    const w = Math.max(260, Math.round(rect.width || stage.clientWidth || 800));
+    const h = Math.max(260, Math.round(rect.height || stage.clientHeight || 560));
+
+    if (!r3dState.mainRenderer) {
+      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h, false);
+      renderer.domElement.style.width = '100%';
+      renderer.domElement.style.height = '100%';
+      renderer.domElement.style.display = 'block';
+      mount.innerHTML = '';
+      mount.appendChild(renderer.domElement);
+
+      const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 300);
+      const controls = (typeof THREE.OrbitControls === 'function') ? new THREE.OrbitControls(camera, renderer.domElement) : null;
+      if (controls) {
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+      }
+      r3dState.mainRenderer = renderer;
+      r3dState.mainScene = _r3dSetupBasicScene(_r3dIsLightTheme());
+      r3dState.mainCamera = camera;
+      r3dState.mainControls = controls;
+
+      const onResize = () => {
+        if (!r3dState.mainActive || !r3dState.mainRenderer) return;
+        const rc = stage.getBoundingClientRect();
+        const nw = Math.max(200, Math.round(rc.width || 600));
+        const nh = Math.max(200, Math.round(rc.height || 400));
+        r3dState.mainCamera.aspect = nw / nh;
+        r3dState.mainCamera.updateProjectionMatrix();
+        r3dState.mainRenderer.setSize(nw, nh, false);
+      };
+      r3dState.mainResizeBound = onResize;
+      window.addEventListener('resize', onResize);
+    } else {
+      r3dState.mainCamera.aspect = w / h;
+      r3dState.mainCamera.updateProjectionMatrix();
+      r3dState.mainRenderer.setSize(w, h, false);
+    }
+
+    _r3dRebuildMainModel();
+
+    if (!r3dState.mainRafId) {
+      const loop = () => {
+        if (!r3dState.mainActive || !r3dState.mainRenderer) {
+          r3dState.mainRafId = null;
+          return;
+        }
+        r3dState.mainRafId = requestAnimationFrame(loop);
+        if (r3dState.mainControls) r3dState.mainControls.update();
+        r3dState.mainRenderer.render(r3dState.mainScene, r3dState.mainCamera);
+      };
+      loop();
+    }
+  }
+
+  function _r3dTeardownMainStage() {
+    if (r3dState.mainRafId) {
+      cancelAnimationFrame(r3dState.mainRafId);
+      r3dState.mainRafId = null;
+    }
+    if (r3dState.mainContentGroup) {
+      _r3dDisposeGroup(r3dState.mainContentGroup);
+      r3dState.mainContentGroup = null;
+    }
+    if (r3dState.mainResizeBound) {
+      window.removeEventListener('resize', r3dState.mainResizeBound);
+      r3dState.mainResizeBound = null;
+    }
+    if (r3dState.mainControls && typeof r3dState.mainControls.dispose === 'function') {
+      r3dState.mainControls.dispose();
+      r3dState.mainControls = null;
+    }
+    if (r3dState.mainRenderer) {
+      try { r3dState.mainRenderer.dispose(); } catch (_) {}
+      r3dState.mainRenderer = null;
+    }
+    r3dState.mainScene = null;
+    r3dState.mainCamera = null;
+  }
+
+  function toggleMain3DRebarStudio(forceState = null) {
+    const next = forceState !== null ? !!forceState : !r3dState.mainActive;
+    r3dState.mainActive = next;
+    const stage = document.getElementById('r3d-stage');
+    const layers = document.getElementById('r3d-layers');
+    const camBar = document.getElementById('r3d-cam-bar');
+    if (stage) stage.classList.toggle('hidden', !next);
+    if (layers) layers.classList.toggle('hidden', !next);
+    if (camBar) camBar.classList.toggle('hidden', !next);
+    _r3dUpdateMainButtons();
+
+    if (next) {
+      if (typeof viewMode !== 'undefined' && viewMode !== '3d' && typeof setViewMode === 'function') {
+        setViewMode('3d');
+      }
+      setTimeout(_r3dMountMainStage, 20);
+    } else {
+      _r3dTeardownMainStage();
+    }
+  }
+
+  function r3dSetCameraPreset(preset) {
+    r3dState.camPreset = preset || 'iso';
+    _r3dUpdateMainButtons();
+    if (!r3dState.mainActive || !r3dState.mainCamera || !r3dState.mainLastStats) return;
+    _r3dFitCameraToBounds(
+      r3dState.mainCamera,
+      r3dState.mainControls,
+      r3dState.mainLastStats.bounds,
+      preset === 'fit' ? 'iso' : preset
+    );
+    if (r3dState.mainRenderer) r3dState.mainRenderer.render(r3dState.mainScene, r3dState.mainCamera);
+  }
+
+  function r3dApplyLayerFilter() {
+    const cbConc = document.getElementById('r3d-chk-conc');
+    const cbMain = document.getElementById('r3d-chk-main');
+    const cbStir = document.getElementById('r3d-chk-stir');
+    const cbSlab = document.getElementById('r3d-chk-slab');
+    if (cbConc) r3dState.showConcrete = cbConc.checked;
+    if (cbMain) r3dState.showMainBars = cbMain.checked;
+    if (cbStir) r3dState.showStirrups = cbStir.checked;
+    if (cbSlab) r3dState.showSlabMesh = cbSlab.checked;
+    _r3dRebuildMainModel();
+  }
+
+  function r3dSetScope(scope) {
+    r3dState.scope = scope === 'floor' ? 'floor' : 'all';
+    const bAll = document.getElementById('r3d-scope-all');
+    const bFl = document.getElementById('r3d-scope-floor');
+    if (bAll && bFl) {
+      const isFl = r3dState.scope === 'floor';
+      bAll.className = !isFl ? 'px-2 py-0.5 rounded bg-blue-600 text-white font-bold text-[10px]' : 'px-2 py-0.5 rounded text-slate-300 font-semibold text-[10px]';
+      bFl.className = isFl ? 'px-2 py-0.5 rounded bg-blue-600 text-white font-bold text-[10px]' : 'px-2 py-0.5 rounded text-slate-300 font-semibold text-[10px]';
+    }
+    _r3dRebuildMainModel();
+  }
+
+  // ===========================================================================
+  // 4) ISOLATED 3D JOINT VIEWER INSIDE #jd-modal + A3L SNAPSHOT
+  // ===========================================================================
+  function _r3dComputeJointCropBox(joint) {
+    const gx = _r3dGridXPos();
+    const gy = _r3dGridYPos();
+    const ref = joint && joint.nodeRef;
+    let cx = gx[0] || 0, cy = _r3dGetLevelZ(1), cz = gy[0] || 0;
+
+    if (ref && typeof ref.i === 'number' && typeof ref.j === 'number') {
+      cx = gx[ref.i] ?? 0;
+      cz = gy[ref.j] ?? 0;
+      cy = _r3dGetLevelZ(ref.floor || 1);
+    } else if (joint && joint.code === 'FTG-PED' && typeof footings !== 'undefined' && footings.length > 0) {
+      const f = footings[0];
+      cx = gx[f.i] ?? 0;
+      cz = gy[f.j] ?? 0;
+      cy = _r3dGetLevelZ(0) + 0.10;
+    } else if (joint && String(joint.code || '').startsWith('SB-PB-') && typeof secondaryBeams !== 'undefined' && secondaryBeams.length > 0) {
+      const sb = secondaryBeams[0];
+      cx = Number(sb.x1) || 0;
+      cz = Number(sb.y1) || 0;
+      cy = _r3dGetLevelZ(sb.floor || 1) - 0.15;
+    } else if (typeof columns !== 'undefined' && columns.length > 0) {
+      const c = columns.find(col => col.floor >= 1) || columns[0];
+      cx = gx[c.i] ?? 0;
+      cz = gy[c.j] ?? 0;
+      cy = _r3dGetLevelZ(c.floor + 1);
+    }
+
+    return {
+      min: { x: cx - 1.15, y: cy - 0.95, z: cz - 1.15 },
+      max: { x: cx + 1.15, y: cy + 0.95, z: cz + 1.15 }
+    };
+  }
+
+  function r3dSupportsJoint3D(joint) {
+    if (!joint) return false;
+    const c = String(joint.code || '');
+    return c.startsWith('BC-') || c.startsWith('SB-PB-') || c === 'FTG-PED' || c === 'PED-GB-C1';
+  }
+
+  function r3dDisposeJoint3D() {
+    r3dState.jdActive = false;
+    if (r3dState.jdRafId) {
+      cancelAnimationFrame(r3dState.jdRafId);
+      r3dState.jdRafId = null;
+    }
+    if (r3dState.jdContentGroup) {
+      _r3dDisposeGroup(r3dState.jdContentGroup);
+      r3dState.jdContentGroup = null;
+    }
+    if (r3dState.jdControls && typeof r3dState.jdControls.dispose === 'function') {
+      r3dState.jdControls.dispose();
+      r3dState.jdControls = null;
+    }
+    if (r3dState.jdRenderer) {
+      try { r3dState.jdRenderer.dispose(); } catch (_) {}
+      r3dState.jdRenderer = null;
+    }
+    r3dState.jdScene = null;
+    r3dState.jdCamera = null;
+  }
+
+  function r3dRenderJoint3D(joint) {
+    const svgWrap = document.getElementById('jd-svg-wrap');
+    const cWrap = document.getElementById('r3d-jd-canvas-wrap');
+    const legend = document.getElementById('r3d-jd-legend');
+    if (!cWrap) return;
+
+    if (!r3dState.jdActive || !r3dSupportsJoint3D(joint)) {
+      cWrap.classList.add('hidden');
+      if (legend) legend.classList.add('hidden');
+      if (svgWrap) svgWrap.classList.remove('hidden');
+      r3dDisposeJoint3D();
+      return;
+    }
+
+    if (svgWrap) svgWrap.classList.add('hidden');
+    cWrap.classList.remove('hidden');
+    if (legend) {
+      legend.innerHTML = R3D_GROUP_LABELS.map(([k, lbl]) =>
+        `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-bold text-slate-100 r3d-leg-chip"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:${R3D_COLORS[k]}"></span>${lbl}</span>`
+      ).join('');
+      legend.classList.remove('hidden');
+    }
+
+    const mount = document.getElementById('r3d-jd-mount');
+    if (!mount) return;
+    if (typeof THREE === 'undefined' || typeof THREE.InstancedMesh !== 'function') {
+      mount.innerHTML = `<div class="p-6 text-center text-xs text-slate-300">ต้องใช้อินเทอร์เน็ตเพื่อโหลด Three.js WebGL — คุณยังสามารถส่งออก SketchUp (.rb) แบบออฟไลน์ได้</div>`;
+      return;
+    }
+
+    const w = Math.max(280, Math.round(cWrap.clientWidth || 640));
+    const h = Math.max(260, Math.min(460, Math.round(cWrap.clientHeight || 380)));
+
+    if (!r3dState.jdRenderer) {
+      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h, false);
+      renderer.domElement.style.width = '100%';
+      renderer.domElement.style.height = '100%';
+      renderer.domElement.style.display = 'block';
+      mount.innerHTML = '';
+      mount.appendChild(renderer.domElement);
+
+      const camera = new THREE.PerspectiveCamera(42, w / h, 0.05, 80);
+      const controls = (typeof THREE.OrbitControls === 'function') ? new THREE.OrbitControls(camera, renderer.domElement) : null;
+      if (controls) {
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+      }
+      r3dState.jdRenderer = renderer;
+      r3dState.jdScene = _r3dSetupBasicScene(true);
+      r3dState.jdCamera = camera;
+      r3dState.jdControls = controls;
+    } else {
+      r3dState.jdCamera.aspect = w / h;
+      r3dState.jdCamera.updateProjectionMatrix();
+      r3dState.jdRenderer.setSize(w, h, false);
+    }
+
+    if (r3dState.jdContentGroup) {
+      _r3dDisposeGroup(r3dState.jdContentGroup);
+      r3dState.jdContentGroup = null;
+    }
+
+    const cropBox = _r3dComputeJointCropBox(joint);
+    const data = collectModelRebarData3D({
+      floorFilter: 'all',
+      includeSlabMesh: false,
+      includeStirrups: true,
+      cropBox
+    });
+    const built = _r3dBuildThreeGroup(data, {
+      showConcrete: true,
+      showMainBars: true,
+      showStirrups: true,
+      showSlabMesh: false,
+      light: true
+    });
+    r3dState.jdScene.add(built.root);
+    r3dState.jdContentGroup = built.root;
+    r3dState.jdLastStats = { instances: built.totalInstances, instancedMeshes: built.instancedRebarMeshes, bounds: built.bounds };
+    _r3dFitCameraToBounds(r3dState.jdCamera, r3dState.jdControls, built.bounds, 'iso');
+    r3dState.jdRenderer.render(r3dState.jdScene, r3dState.jdCamera);
+
+    if (!r3dState.jdRafId) {
+      const loop = () => {
+        if (!r3dState.jdActive || !r3dState.jdRenderer) {
+          r3dState.jdRafId = null;
+          return;
+        }
+        r3dState.jdRafId = requestAnimationFrame(loop);
+        if (r3dState.jdControls) r3dState.jdControls.update();
+        r3dState.jdRenderer.render(r3dState.jdScene, r3dState.jdCamera);
+      };
+      loop();
+    }
+  }
+
+  function r3dSetJoint3DMode(active) {
+    r3dState.jdActive = !!active;
+    const btn = document.getElementById('r3d-jd-tab');
+    const snapBtn = document.getElementById('r3d-jd-snap-btn');
+    if (btn) {
+      btn.className = r3dState.jdActive
+        ? 'px-2.5 py-1 rounded-md text-[11px] font-black bg-emerald-500 text-slate-950 shadow transition'
+        : 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-slate-800 text-emerald-300 hover:bg-slate-700 border border-slate-700 transition';
+    }
+    if (snapBtn) snapBtn.classList.toggle('hidden', !r3dState.jdActive);
+
+    const cur = (typeof jdState !== 'undefined' && Array.isArray(jdState.joints)) ? jdState.joints[jdState.selectedIdx] : null;
+    if (!r3dState.jdActive) {
+      r3dDisposeJoint3D();
+      const cWrap = document.getElementById('r3d-jd-canvas-wrap');
+      const legend = document.getElementById('r3d-jd-legend');
+      const svgWrap = document.getElementById('jd-svg-wrap');
+      if (cWrap) cWrap.classList.add('hidden');
+      if (legend) legend.classList.add('hidden');
+      if (svgWrap) svgWrap.classList.remove('hidden');
+      return;
+    }
+    r3dRenderJoint3D(cur);
+  }
+
+  function r3dCaptureJoint3DSnapshotSvg(joint) {
+    if (!r3dState.jdRenderer || !r3dState.jdScene || !r3dState.jdCamera) return '';
+    // Render immediately before capture so PNG is NEVER blank!
+    r3dState.jdScene.background = new THREE.Color(0xffffff);
+    r3dState.jdRenderer.render(r3dState.jdScene, r3dState.jdCamera);
+    const srcCanvas = r3dState.jdRenderer.domElement;
+
+    const snapW = 1200, snapH = 900;
+    const off = document.createElement('canvas');
+    off.width = snapW;
+    off.height = snapH;
+    const ctx = off.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, snapW, snapH);
+    const scale = Math.min(snapW / srcCanvas.width, snapH / srcCanvas.height);
+    const dw = srcCanvas.width * scale;
+    const dh = srcCanvas.height * scale;
+    ctx.drawImage(srcCanvas, (snapW - dw) / 2, (snapH - dh) / 2, dw, dh);
+    const pngDataUrl = off.toDataURL('image/png');
+
+    const title = `ภาพ 3 มิติเหล็กเสริม — ${joint ? `${joint.id}: ${joint.code} (${joint.title})` : 'จุดต่อ คสล.'}`;
+    const legendSvg = R3D_GROUP_LABELS.map(([k, lbl], idx) => {
+      const lx = 26 + idx * 165;
+      return `<circle cx="${lx}" cy="924" r="7" fill="${R3D_COLORS[k]}" stroke="#0f172a" stroke-width="0.9"/>
+        <text x="${lx + 12}" y="928" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#0f172a">${_r3dEscXml(lbl)}</text>`;
+    }).join('');
+    const showDraft = !window.rcHideDraftStamp;
+    const draftLine = showDraft
+      ? `<rect x="10" y="948" width="1180" height="24" rx="4" fill="#fff1f2" stroke="#dc2626" stroke-width="1"/>
+         <text x="600" y="964.5" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="12.5" font-weight="800" fill="#b91c1c">NOT FOR ISSUE — แบบช่วยออกแบบ ห้ามใช้ก่อสร้างจนกว่าวิศวกรจะลงนาม</text>`
+      : '';
+
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 980" width="1200" height="980">
+      <rect x="0" y="0" width="1200" height="980" fill="#ffffff"/>
+      <rect x="4" y="4" width="1192" height="972" fill="#ffffff" stroke="#0f172a" stroke-width="2.4" rx="6"/>
+      <rect x="4" y="4" width="1192" height="44" fill="#0f172a"/>
+      <text x="20" y="32" font-family="system-ui, sans-serif" font-size="18" font-weight="800" fill="#ffffff">${_r3dEscXml(title)}</text>
+      <image x="10" y="52" width="1180" height="848" href="${pngDataUrl}" preserveAspectRatio="xMidYMid meet"/>
+      <rect x="10" y="906" width="1180" height="36" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+      ${legendSvg}
+      ${draftLine}
+    </svg>`;
+  }
+
+  function r3dSendJointSnapshotToA3L() {
+    if (typeof slState === 'undefined' || !Array.isArray(slState.sheets) || !Array.isArray(slState.importedAssets)) {
+      _r3dShowToast('ไม่พบ Sheet Layout Studio', true);
+      return null;
+    }
+    const joint = (typeof jdState !== 'undefined' && Array.isArray(jdState.joints)) ? jdState.joints[jdState.selectedIdx] : null;
+    if (!joint) return null;
+    if (!r3dState.jdActive) r3dSetJoint3DMode(true);
+    const svgContent = r3dCaptureJoint3DSnapshotSvg(joint);
+    if (!svgContent) {
+      _r3dShowToast('ไม่สามารถจับภาพ 3D ได้ (กรุณารอสักครู่แล้วลองใหม่)', true);
+      return null;
+    }
+
+    const assetId = `joint_3d_${joint.id}`;
+    const name = `${joint.id}_3D (${joint.code})`;
+    const existing = slState.importedAssets.find(a => a.id === assetId);
+    if (existing) {
+      existing.name = name; existing.kind = 'svg'; existing.content = svgContent; existing.wMm = 188; existing.hMm = 114;
+    } else {
+      slState.importedAssets.push({ id: assetId, name, kind: 'svg', content: svgContent, wMm: 188, hMm: 114 });
+    }
+
+    const sheetIdx = Math.max(0, Math.min(slState.activeSheetIdx || 0, slState.sheets.length - 1));
+    const sh = slState.sheets[sheetIdx];
+    const exIt = sh.items.find(it => it.type === 'imported_svg' && it.assetId === assetId);
+    if (exIt) {
+      exIt.name = name;
+      slState.selectedItemId = exIt.id;
+    } else {
+      const slot = (typeof _JD_A3L_SLOTS !== 'undefined')
+        ? _JD_A3L_SLOTS[sh.items.length % _JD_A3L_SLOTS.length]
+        : { x: 14, y: 14, w: 188, h: 114 };
+      const newIt = {
+        id: `it_j3d_${joint.id}_${Date.now().toString(36)}`,
+        name,
+        type: 'imported_svg',
+        assetId,
+        x: slot.x,
+        y: slot.y,
+        sourceScale: 20,
+        scaleFactor: 1.0,
+        originPreset: 'Top-Left',
+        wMm: slot.w,
+        hMm: slot.h,
+        props: { jointId: joint.id, is3DSnapshot: true }
+      };
+      sh.items.push(newIt);
+      slState.selectedItemId = newIt.id;
+    }
+    if (typeof slRenderAll === 'function' && !document.getElementById('sheet-layout-modal')?.classList.contains('hidden')) {
+      slRenderAll();
+    }
+    if (typeof jdShowToast === 'function') {
+      jdShowToast(`จับภาพ 3 มิติ ${joint.id} (${joint.code}) ลงแผ่น ${sh.id} แล้ว`, sheetIdx);
+    } else {
+      _r3dShowToast(`จับภาพ 3 มิติ ${joint.id} ลงแผ่น ${sh.id} แล้ว`);
+    }
+    return { assetId, sheetId: sh.id, bytes: svgContent.length };
+  }
+
+  async function r3dCopyJointSnapshotPng() {
+    if (!r3dState.jdRenderer || !r3dState.jdScene || !r3dState.jdCamera) return;
+    r3dState.jdScene.background = new THREE.Color(0xffffff);
+    r3dState.jdRenderer.render(r3dState.jdScene, r3dState.jdCamera);
+    const blob = await new Promise(resolve => r3dState.jdRenderer.domElement.toBlob(resolve, 'image/png'));
+    if (!blob) return;
+    const joint = (typeof jdState !== 'undefined' && jdState.joints) ? jdState.joints[jdState.selectedIdx] : null;
+    const fname = `RC_Joint3D_${joint ? joint.id : 'view'}.png`;
+    if (typeof copyImageToClipboard === 'function') {
+      await copyImageToClipboard(blob, fname, `📋 คัดลอกภาพ 3 มิติ ${joint ? joint.id : ''} เรียบร้อยแล้ว`);
+    }
+  }
+
+  // ===========================================================================
+  // 5) SKETCHUP RUBY SCRIPT (.rb) EXPORT — 100% OFFLINE + HIDDEN REBAR EDGES
+  // ===========================================================================
+  function _r3dHexToRgbArr(hex) {
+    const h = String(hex || '#64748b').replace('#', '');
+    const n = parseInt(h, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function exportSketchUpRubyScript(opts = {}) {
+    const triggerDownload = opts.download !== false;
+    const ver = _r3dGetVersionString();
+    const curFl = (typeof currentFloor !== 'undefined') ? Number(currentFloor) : 0;
+    const data = collectModelRebarData3D({
+      floorFilter: (r3dState.mainActive && r3dState.scope === 'floor') ? curFl : 'all',
+      includeSlabMesh: r3dState.showSlabMesh,
+      includeStirrups: r3dState.showStirrups
+    });
+
+    const layerMap = {
+      beamX: 'RC_Rebar_BeamX',
+      beamY: 'RC_Rebar_BeamY',
+      secBeam: 'RC_Rebar_SecBeam',
+      column: 'RC_Rebar_Column',
+      stirrup: 'RC_Rebar_Stirrup',
+      footing: 'RC_Rebar_Footing',
+      slab: 'RC_Rebar_Slab'
+    };
+
+    const lines = [];
+    lines.push(`# encoding: utf-8`);
+    lines.push(`# RC Plan Pro v${ver} — 3D Rebar Studio SketchUp Ruby Exporter`);
+    lines.push(`# Generated client-side (100% offline-ready)`);
+    lines.push(`# Note: Uses ComponentDefinition + hidden rebar edges so zoomed-out views stay clean colored.`);
+    lines.push(``);
+    lines.push(`require 'sketchup.rb'`);
+    lines.push(``);
+    lines.push(`IN = 39.37007874`);
+    lines.push(`model = Sketchup.active_model`);
+    lines.push(`model.start_operation('RC Plan Pro 3D Rebar', true)`);
+    lines.push(`begin`);
+    lines.push(`  layers = model.layers`);
+    lines.push(`  mats = model.materials`);
+    lines.push(`  defs = model.definitions`);
+    lines.push(``);
+    lines.push(`  # Layers / Tags`);
+    lines.push(`  lay_map = {`);
+    lines.push(`    'concrete' => layers.add('RC_Concrete'),`);
+    Object.entries(layerMap).forEach(([k, ln], idx, arr) => {
+      lines.push(`    '${k}' => layers.add('${ln}')${idx < arr.length - 1 ? ',' : ''}`);
+    });
+    lines.push(`  }`);
+    lines.push(``);
+    lines.push(`  # Materials`);
+    lines.push(`  def make_mat(mats, name, rgb, alpha = 1.0)`);
+    lines.push(`    m = mats[name] || mats.add(name)`);
+    lines.push(`    m.color = Sketchup::Color.new(rgb[0], rgb[1], rgb[2])`);
+    lines.push(`    m.alpha = alpha`);
+    lines.push(`    m`);
+    lines.push(`  end`);
+    lines.push(`  mat_map = {`);
+    lines.push(`    'concrete' => make_mat(mats, 'RC_Concrete_Mat', [203, 213, 225], 0.25),`);
+    Object.entries(R3D_COLORS).forEach(([k, hex], idx, arr) => {
+      const rgb = _r3dHexToRgbArr(hex);
+      lines.push(`    '${k}' => make_mat(mats, 'RC_${k}_Mat', [${rgb[0]}, ${rgb[1]}, ${rgb[2]}], 1.0)${idx < arr.length - 1 ? ',' : ''}`);
+    });
+    lines.push(`  }`);
+    lines.push(``);
+    lines.push(`  # Shared 6-sided unit rebar cylinder ComponentDefinition (edges hidden/soft/smooth)`);
+    lines.push(`  bar_def = defs['RC_Unit_Rebar_Cyl'] || defs.add('RC_Unit_Rebar_Cyl')`);
+    lines.push(`  if bar_def.entities.length == 0`);
+    lines.push(`    edges = bar_def.entities.add_circle([0, 0, 0], [0, 0, 1], 1.0, 6)`);
+    lines.push(`    face = bar_def.entities.add_face(edges)`);
+    lines.push(`    face.reverse! if face && face.normal.z < 0`);
+    lines.push(`    face.pushpull(1.0) if face`);
+    lines.push(`    bar_def.entities.grep(Sketchup::Edge).each do |e|`);
+    lines.push(`      e.hidden = true`);
+    lines.push(`      e.soft = true`);
+    lines.push(`      e.smooth = true`);
+    lines.push(`    end`);
+    lines.push(`  end`);
+    lines.push(``);
+    lines.push(`  # Shared 1x1x1 unit concrete cube ComponentDefinition`);
+    lines.push(`  box_def = defs['RC_Unit_Concrete_Box'] || defs.add('RC_Unit_Concrete_Box')`);
+    lines.push(`  if box_def.entities.length == 0`);
+    lines.push(`    pts = [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, 0.5, -0.5], [-0.5, 0.5, -0.5]]`);
+    lines.push(`    f = box_def.entities.add_face(pts)`);
+    lines.push(`    f.reverse! if f && f.normal.z < 0`);
+    lines.push(`    f.pushpull(1.0) if f`);
+    lines.push(`  end`);
+    lines.push(``);
+    lines.push(`  root = model.active_entities.add_group`);
+    lines.push(`  root.name = 'RC_Plan_Pro_Model'`);
+    lines.push(`  ents = root.entities`);
+    lines.push(``);
+    lines.push(`  # Note: Three.js (X, Y_up, Z) -> SketchUp (X, Z, Y_up) in inches`);
+    lines.push(`  def add_box(box_def, ents, layer, mat, cx, cy, cz, sx, sy, sz)`);
+    lines.push(`    t = Geom::Transformation.translation([cx * IN, cz * IN, cy * IN]) * Geom::Transformation.scaling(sx * IN, sz * IN, sy * IN)`);
+    lines.push(`    inst = ents.add_instance(box_def, t)`);
+    lines.push(`    inst.layer = layer`);
+    lines.push(`    inst.material = mat`);
+    lines.push(`  end`);
+    lines.push(``);
+    lines.push(`  def add_bar(bar_def, ents, layer, mat, x1, y1, z1, x2, y2, z2, r_m)`);
+    lines.push(`    p1 = Geom::Point3d.new(x1 * IN, z1 * IN, y1 * IN)`);
+    lines.push(`    p2 = Geom::Point3d.new(x2 * IN, z2 * IN, y2 * IN)`);
+    lines.push(`    vec = p2 - p1`);
+    lines.push(`    len = vec.length`);
+    lines.push(`    return if len < 0.001`);
+    lines.push(`    dir = vec.normalize`);
+    lines.push(`    ax = dir.parallel?([0, 0, 1]) ? [1, 0, 0] : [0, 0, 1]`);
+    lines.push(`    xv = dir.cross(ax).normalize`);
+    lines.push(`    yv = dir.cross(xv).normalize`);
+    lines.push(`    r = r_m * IN`);
+    lines.push(`    t = Geom::Transformation.axes(p1, xv, yv, dir) * Geom::Transformation.scaling(r, r, len)`);
+    lines.push(`    inst = ents.add_instance(bar_def, t)`);
+    lines.push(`    inst.layer = layer`);
+    lines.push(`    inst.material = mat`);
+    lines.push(`  end`);
+    lines.push(``);
+    lines.push(`  # Concrete Boxes (${data.concreteBoxes.length})`);
+    const f3 = (n) => Number.isFinite(n) ? n.toFixed(3) : '0.000';
+    data.concreteBoxes.forEach(b => {
+      lines.push(`  add_box(box_def, ents, lay_map['concrete'], mat_map['concrete'], ${f3(b.cx)}, ${f3(b.cy)}, ${f3(b.cz)}, ${f3(b.sx)}, ${f3(b.sy)}, ${f3(b.sz)})`);
+    });
+    lines.push(``);
+    lines.push(`  # Rebar Segments (${data.segments.length})`);
+    data.segments.forEach(s => {
+      const k = layerMap[s.group] ? s.group : 'stirrup';
+      lines.push(`  add_bar(bar_def, ents, lay_map['${k}'], mat_map['${k}'], ${f3(s.x1)}, ${f3(s.y1)}, ${f3(s.z1)}, ${f3(s.x2)}, ${f3(s.y2)}, ${f3(s.z2)}, ${s.rM.toFixed(4)})`);
+    });
+    lines.push(``);
+    lines.push(`  model.active_view.zoom_extents`);
+    lines.push(`ensure`);
+    lines.push(`  model.commit_operation`);
+    lines.push(`end`);
+
+    const script = lines.join('\n') + '\n';
+    const filename = `rc_plan_pro_v${ver}_rebar.rb`;
+    if (triggerDownload) {
+      const blob = new Blob([script], { type: 'text/x-ruby;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      _r3dShowToast(`ดาวน์โหลด ${filename} แล้ว — เปิด SketchUp Desktop > Extensions > Developer > Ruby Console แล้วรัน load '...'`);
+    }
+    return { filename, script, segmentCount: data.segments.length, boxCount: data.concreteBoxes.length, sizeBytes: script.length };
+  }
+
+  // ===========================================================================
+  // 6) BINARY .GLB EXPORT (Manual Buffer Bake — 100% GLTFExporter r128 compatible)
+  // ===========================================================================
+  function _r3dBakeCylindersToBufferGeo(segList, radialSegs = 6) {
+    const baseCyl = new THREE.CylinderGeometry(1, 1, 1, radialSegs, 1, false);
+    const nonIdx = baseCyl.index ? baseCyl.toNonIndexed() : baseCyl;
+    const basePos = nonIdx.attributes.position.array;
+    const baseNorm = nonIdx.attributes.normal.array;
+    const vertsPerSeg = basePos.length / 3;
+
+    const totalPos = new Float32Array(segList.length * basePos.length);
+    const totalNorm = new Float32Array(segList.length * baseNorm.length);
+
+    const up = new THREE.Vector3(0, 1, 0);
+    const p1 = new THREE.Vector3(), p2 = new THREE.Vector3(), dir = new THREE.Vector3(), mid = new THREE.Vector3();
+    const quat = new THREE.Quaternion(), scl = new THREE.Vector3(), mat4 = new THREE.Matrix4();
+    const nMat = new THREE.Matrix3();
+    const vTmp = new THREE.Vector3();
+
+    let writeV = 0;
+    for (let i = 0; i < segList.length; i++) {
+      const s = segList[i];
+      p1.set(s.x1, s.y1, s.z1);
+      p2.set(s.x2, s.y2, s.z2);
+      dir.subVectors(p2, p1);
+      const len = dir.length();
+      if (!Number.isFinite(len) || len < 0.005) continue;
+      dir.multiplyScalar(1 / len);
+      mid.addVectors(p1, p2).multiplyScalar(0.5);
+      quat.setFromUnitVectors(up, dir);
+      scl.set(s.rM, len, s.rM);
+      mat4.compose(mid, quat, scl);
+      nMat.getNormalMatrix(mat4);
+
+      for (let v = 0; v < vertsPerSeg; v++) {
+        const bi = v * 3;
+        const oi = (writeV + v) * 3;
+        vTmp.set(basePos[bi], basePos[bi + 1], basePos[bi + 2]).applyMatrix4(mat4);
+        totalPos[oi] = vTmp.x;
+        totalPos[oi + 1] = vTmp.y;
+        totalPos[oi + 2] = vTmp.z;
+        vTmp.set(baseNorm[bi], baseNorm[bi + 1], baseNorm[bi + 2]).applyMatrix3(nMat).normalize();
+        totalNorm[oi] = vTmp.x;
+        totalNorm[oi + 1] = vTmp.y;
+        totalNorm[oi + 2] = vTmp.z;
+      }
+      writeV += vertsPerSeg;
+    }
+
+    baseCyl.dispose();
+    if (nonIdx !== baseCyl) nonIdx.dispose();
+
+    const merged = new THREE.BufferGeometry();
+    merged.setAttribute('position', new THREE.BufferAttribute(totalPos.subarray(0, writeV * 3), 3));
+    merged.setAttribute('normal', new THREE.BufferAttribute(totalNorm.subarray(0, writeV * 3), 3));
+    return merged;
+  }
+
+  function exportModelGLB(opts = {}) {
+    if (typeof THREE === 'undefined' || typeof THREE.GLTFExporter !== 'function') {
+      _r3dShowToast('ไม่สามารถโหลดตัวส่งออก .glb ขณะออฟไลน์ได้ — แนะนำใช้ปุ่ม SketchUp (.rb) แทน', true);
+      return Promise.resolve({ ok: false, offline: true });
+    }
+    const triggerDownload = opts.download !== false;
+    const ver = _r3dGetVersionString();
+    const curFl = (typeof currentFloor !== 'undefined') ? Number(currentFloor) : 0;
+    const data = collectModelRebarData3D({
+      floorFilter: (r3dState.mainActive && r3dState.scope === 'floor') ? curFl : 'all',
+      includeSlabMesh: r3dState.showSlabMesh,
+      includeStirrups: r3dState.showStirrups
+    });
+
+    const expGroup = new THREE.Group();
+    const tempGeos = [];
+    const tempMats = [];
+
+    // Translucent concrete boxes
+    const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+    const concMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.22, roughness: 0.9 });
+    tempGeos.push(boxGeo);
+    tempMats.push(concMat);
+    data.concreteBoxes.forEach(b => {
+      const m = new THREE.Mesh(boxGeo, concMat);
+      m.position.set(b.cx, b.cy, b.cz);
+      m.scale.set(b.sx, b.sy, b.sz);
+      m.name = b.kind;
+      expGroup.add(m);
+    });
+
+    // Bake rebar segments per color group into standard Meshes (100% GLTFExporter r128 compatible)
+    const byGroup = {};
+    data.segments.forEach(s => {
+      if (!byGroup[s.group]) byGroup[s.group] = [];
+      byGroup[s.group].push(s);
+    });
+    Object.entries(byGroup).forEach(([gKey, list]) => {
+      if (!list || list.length === 0) return;
+      const geo = _r3dBakeCylindersToBufferGeo(list, 6);
+      const mat = new THREE.MeshStandardMaterial({ color: R3D_COLORS[gKey] || '#64748b', roughness: 0.45, metalness: 0.35 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.name = `rebar_${gKey}`;
+      expGroup.add(mesh);
+      tempGeos.push(geo);
+      tempMats.push(mat);
+    });
+
+    const exporter = new THREE.GLTFExporter();
+    return new Promise((resolve) => {
+      exporter.parse(
+        expGroup,
+        (result) => {
+          tempGeos.forEach(g => { try { g.dispose(); } catch (_) {} });
+          tempMats.forEach(m => { try { m.dispose(); } catch (_) {} });
+          const blob = new Blob([result], { type: 'model/gltf-binary' });
+          const filename = `rc_plan_pro_v${ver}_rebar.glb`;
+          if (triggerDownload) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            _r3dShowToast(`ดาวน์โหลด ${filename} (${(blob.size / 1024).toFixed(1)} KB) เรียบร้อยแล้ว`);
+          }
+          resolve({ ok: true, filename, blob, sizeBytes: blob.size });
+        },
+        { binary: true }
+      );
+    });
+  }
+
+  // Expose classic global API
+  window.R3D_COLORS = R3D_COLORS;
+  window.r3dState = r3dState;
+  window.collectModelRebarData3D = collectModelRebarData3D;
+  window.toggleMain3DRebarStudio = toggleMain3DRebarStudio;
+  window.r3dSetCameraPreset = r3dSetCameraPreset;
+  window.r3dApplyLayerFilter = r3dApplyLayerFilter;
+  window.r3dSetScope = r3dSetScope;
+  window.r3dSupportsJoint3D = r3dSupportsJoint3D;
+  window.r3dSetJoint3DMode = r3dSetJoint3DMode;
+  window.r3dRenderJoint3D = r3dRenderJoint3D;
+  window.r3dDisposeJoint3D = r3dDisposeJoint3D;
+  window.r3dCaptureJoint3DSnapshotSvg = r3dCaptureJoint3DSnapshotSvg;
+  window.r3dSendJointSnapshotToA3L = r3dSendJointSnapshotToA3L;
+  window.r3dCopyJointSnapshotPng = r3dCopyJointSnapshotPng;
+  window.exportSketchUpRubyScript = exportSketchUpRubyScript;
+  window.exportModelGLB = exportModelGLB;
+})();

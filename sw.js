@@ -1,7 +1,7 @@
 // =============================================================================
 // sw.js — Service Worker for RC Plan Pro (PWA Offline Cache)
 // =============================================================================
-const CACHE_NAME = 'rc-plan-pro-v10.74';
+const CACHE_NAME = 'rc-plan-pro-v10.75';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const PRECACHE_ASSETS = [
   './core/shop-drawing.js',
   './core/column-head-plan.js',
   './render/svg-sheet.js',
+  './render/rebar-3d.js',
   './manifest.json',
   './icons/icon.svg',
   './icons/icon-192.png',
@@ -63,8 +64,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // External CDN (e.g. Tailwind CDN): Network-First + Cache copy for offline repeat visits
-  if (url.hostname === 'cdn.tailwindcss.com') {
+  // External CDN (Tailwind CDN & Three.js r128): Network-First + Cache copy for offline repeat visits
+  if (url.hostname === 'cdn.tailwindcss.com' || url.hostname === 'cdn.jsdelivr.net') {
     event.respondWith(
       fetch(req)
         .then((networkRes) => {
