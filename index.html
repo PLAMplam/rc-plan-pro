@@ -1336,7 +1336,13 @@
         <div class="flex items-center gap-2 flex-wrap">
           <span class="font-bold text-purple-200">🪜 เลือกชุดบันได:</span>
           <select id="stairdetail-select" onchange="draw()" class="bg-purple-900 border border-purple-600 rounded px-2.5 py-1 font-mono font-bold text-amber-200"></select>
-          <span class="text-[11px] text-purple-100/90">แสดงครบชุด: <b>แปลนบันได (1:25)</b> + <b>3D ไอโซเมตริกพร้อมเส้นชี้ Callout</b> + <b>รูปตัดบันได (1:25)</b> + <b>แบบขยายขั้น &amp; ตาราง Schedule</b></span>
+          <select id="stairdetail-ep430-support" onchange="if(window.stState){stState.supportType=this.value;}draw();" class="bg-purple-900 border border-purple-500 rounded px-2 py-1 font-mono font-bold text-emerald-200 text-[11px]" title="รูปแบบจุดรองรับเหล็กเสริมบันได EP.430">
+            <option value="landing_2" selected>EP.430: landing_2 (L/4 ทั้ง 2 ด้าน)</option>
+            <option value="continuous_slab">EP.430: continuous_slab (2 ด้าน)</option>
+            <option value="landing_1">EP.430: landing_1 (1 ด้าน)</option>
+            <option value="hinge">EP.430: hinge (ธรรมดา)</option>
+          </select>
+          <span class="text-[11px] text-purple-100/90"><b>แปลน (1:25)</b> + <b>3D ISO</b> + <b>รูปตัด EP.430 (1:25)</b> + <b>Schedule</b></span>
         </div>
         <div class="flex items-center gap-1.5">
           <button onclick="openCalcReport()" class="bg-purple-600 hover:bg-purple-500 text-white px-2.5 py-1 rounded font-bold text-[11px]">📑 ดูรายการคำนวณบันได</button>
@@ -14834,23 +14840,29 @@
         drawBox3D(sx0, sx1, yA0, yA1, szBot, szTop, '#f8fafc', '#a855f7', '#cbd5e1');
       }
 
-      // เส้นชี้ Callout 3D (สไตล์ภาพตัวอย่าง)
-      const drawCallout = (pt3D, dx, dy, txt) => {
+      // เส้นชี้ Callout 3D (วางนอกกรอบ + พื้นหลังขาว ไม่ทับตัวบันได/ไม่ซ้อนกัน)
+      const drawCallout = (pt3D, tx, ty, txt, align = 'left') => {
         const q = p3(...pt3D);
-        const ex = q.x + dx, ey = q.y + dy;
+        const elbowX = tx + (align === 'left' ? -10 : 10);
         ctx.save();
-        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(ex, ey); ctx.lineTo(ex + (dx >= 0 ? 14 : -14), ey); ctx.stroke();
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 0.95;
+        ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(elbowX, ty); ctx.lineTo(tx, ty); ctx.stroke();
         ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(q.x, q.y, 2.3, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 8.5px sans-serif';
-        ctx.textAlign = dx >= 0 ? 'left' : 'right';
-        ctx.fillText(txt, ex + (dx >= 0 ? 17 : -17), ey + 3);
+        ctx.font = 'bold 8.3px sans-serif';
+        const tw = ctx.measureText(txt).width + 8;
+        const px = align === 'left' ? tx + 2 : tx - tw - 2;
+        ctx.fillStyle = 'rgba(255,255,255,0.96)';
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 0.7;
+        ctx.beginPath(); ctx.roundRect(px, ty - 7.5, tw, 14, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.textAlign = 'left';
+        ctx.fillText(txt, px + 4, ty + 3);
         ctx.restore();
       };
-      drawCallout([xL0 + m.landingW * 0.4, yA0 + 0.3, zM], -42, -38, `Landing Thk: ${Math.round(m.landingDEff * 100)} ซม.`);
-      drawCallout([xL1, yB1, zM - m.lbD / 2], -46, 22, `คานชานพัก LB (${st.lbSize})`);
-      drawCallout([xL1 + m.reqRunLen * 0.55, yA0, zM + m.floorH * 0.28], 38, -28, `Waist Slab: ${Math.round(m.waist * 100)} ซม.`);
-      drawCallout([xEnd - m.treadM * 1.5, yB1, z0 + m.stepH * 2], 42, 24, `R=${m.actualRiserCm.toFixed(1)} / T=${m.treadCm.toFixed(0)} ซม.`);
+      drawCallout([xL0 + m.landingW * 0.4, yA0 + 0.3, zM], isoCx - 102, mrg + 52, `Landing Thk: ${Math.round(m.landingDEff * 100)} ซม.`, 'right');
+      drawCallout([xL1, yB1, zM - m.lbD / 2], isoCx - 98, mrg + 258, `คานชานพัก LB (${st.lbSize})`, 'right');
+      drawCallout([xL1 + m.reqRunLen * 0.55, yA0, zM + m.floorH * 0.28], isoCx + 96, mrg + 58, `Waist Slab: ${Math.round(m.waist * 100)} ซม.`, 'left');
+      drawCallout([xEnd - m.treadM * 1.5, yB1, z0 + m.stepH * 2], isoCx + 96, mrg + 258, `R=${m.actualRiserCm.toFixed(1)} / T=${m.treadCm.toFixed(0)} ซม.`, 'left');
 
       ctx.save();
       ctx.fillStyle = '#0f172a'; ctx.font = 'bold 10.5px sans-serif'; ctx.textAlign = 'center';
@@ -14858,16 +14870,31 @@
       ctx.restore();
 
       // =========================================================
-      // 3. LONGITUDINAL SECTION (ล่างซ้าย — Scale 1:25)
+      // 3. LONGITUDINAL SECTION — EP.430 REBAR (ล่างซ้าย — Scale 1:25)
       // =========================================================
-      const secX0 = mrg + 66, secBaseY = mrg + 665;
-      const scS = Math.min(265 / Math.max(m.totalReqLen, 2.5), 255 / Math.max(m.floorH, 2.5));
+      const epSupportSel = document.getElementById('stairdetail-ep430-support')?.value || (window.stState && window.stState.supportType) || 'landing_2';
+      const epSpec = (typeof buildStairEp430Spec === 'function')
+        ? buildStairEp430Spec({
+            widthMm: Math.round(m.flightWidth * 1000),
+            spanHorizMm: Math.round((m.reqRunLen + m.landingW) * 1000),
+            riseMm: Math.round(m.floorH * 1000),
+            waistMm: Math.round(m.waist * 1000),
+            supportType: epSupportSel,
+            mainSpacingMm: 150,
+            distSpacingMm: 200,
+            barDiaMm: 12
+          })
+        : null;
+      const topEnds = epSpec ? epSpec.starterBars.top.ends : 'both';
+
+      const secX0 = mrg + 66, secBaseY = mrg + 642;
+      const scS = Math.min(265 / Math.max(m.totalReqLen, 2.5), 240 / Math.max(m.floorH, 2.5));
       const sLandW = m.landingW * scS;
       const sRunW = m.reqRunLen * scS;
       const sH = m.floorH * scS;
       const sMidY = secBaseY - sH / 2;
       const sTopY = secBaseY - sH;
-      const sWaistPx = m.waistVert * scS;
+      const sWaistPx = Math.max(14, m.waistVert * scS);
 
       // Floor level reference lines
       ctx.save();
@@ -14883,15 +14910,29 @@
       ctx.fillText(`FL.${st.floor + 1} (${formatElev(m.zTop)})`, secX0 + sLandW + sRunW + 6, sTopY + 3);
       ctx.restore();
 
-      // Landing & LB Beam in section
+      // Landing & LB Beam in section (+ landing EP.430 bottom/top bars)
+      const sLandH = Math.max(12, Math.min(28, m.landingDEff * scS));
       ctx.fillStyle = '#f1f5f9'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.4;
-      ctx.fillRect(secX0, sMidY, sLandW, m.landingDEff * scS);
-      ctx.strokeRect(secX0, sMidY, sLandW, m.landingDEff * scS);
+      ctx.fillRect(secX0, sMidY, sLandW, sLandH);
+      ctx.strokeRect(secX0, sMidY, sLandW, sLandH);
       ctx.fillStyle = '#ede9fe';
       ctx.fillRect(secX0 + sLandW - m.lbW * scS, sMidY, m.lbW * scS, m.lbD * scS);
       ctx.strokeRect(secX0 + sLandW - m.lbW * scS, sMidY, m.lbW * scS, m.lbD * scS);
 
-      // Flight 1 & Flight 2 stepped profile + rebar (สีแดง)
+      // Landing bottom main bar (blue) + starter extension & green dist dots
+      ctx.save();
+      ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(secX0 + 4, sMidY + sLandH - 4);
+      ctx.lineTo(secX0 + sLandW + 10, sMidY + sLandH - 4);
+      ctx.stroke();
+      ctx.fillStyle = '#15803d';
+      for (let gx = secX0 + 14; gx < secX0 + sLandW - 6; gx += 16) {
+        ctx.beginPath(); ctx.arc(gx, sMidY + sLandH - 7, 2.0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+
+      // Flight 1 & Flight 2 stepped profile + EP.430 rebar (blue main bottom, red dashed L/4 top, green dist dots, starters)
       const drawFlightSection = (startX, startY, dirX, dirY) => {
         const dx = (sRunW / m.treadsPerFlight) * dirX;
         const dy = ((sH / 2) / m.stepsPerFlight) * dirY;
@@ -14908,26 +14949,66 @@
         ctx.lineTo(startX, startY + sWaistPx);
         ctx.closePath(); ctx.fill(); ctx.stroke();
 
-        // Main longitudinal rebar (เส้นสีแดง)
-        ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.5;
+        // 1) Main bottom rebar (BLUE #1d4ed8) + 12d starter hook at both ends
+        ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.moveTo(startX, startY + sWaistPx - 4);
+        ctx.moveTo(startX - dirX * 14, startY + sWaistPx - 4);
+        ctx.lineTo(startX, startY + sWaistPx - 4);
         ctx.lineTo(cx, cy + sWaistPx - 4);
+        ctx.lineTo(cx + dirX * 14, cy + sWaistPx - 4);
         ctx.stroke();
+
+        // 2) Distribution bars (GREEN #15803d dots)
+        ctx.fillStyle = '#15803d';
+        for (let k = 1; k <= 5; k++) {
+          const t = k / 6;
+          const bx = startX + (cx - startX) * t;
+          const by = startY + (cy - startY) * t + sWaistPx - 7;
+          ctx.beginPath(); ctx.arc(bx, by, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // 3) Top negative-moment L/4 bars (RED #dc2626 dashed) per EP.430 supportType
+        if (topEnds === 'one' || topEnds === 'both') {
+          ctx.save();
+          ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2.0; ctx.setLineDash([5, 3]);
+          const q1x = startX + (cx - startX) * 0.25, q1y = startY + (cy - startY) * 0.25;
+          ctx.beginPath();
+          ctx.moveTo(startX - dirX * 16, startY + 5);
+          ctx.lineTo(q1x, q1y + 5);
+          ctx.stroke();
+          if (topEnds === 'both') {
+            const q2x = startX + (cx - startX) * 0.75, q2y = startY + (cy - startY) * 0.75;
+            ctx.beginPath();
+            ctx.moveTo(q2x, q2y + 5);
+            ctx.lineTo(cx + dirX * 16, cy + 5);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
         ctx.restore();
       };
       drawFlightSection(secX0 + sLandW + sRunW, secBaseY, -1, -1);
       drawFlightSection(secX0 + sLandW, sMidY, 1, -1);
 
-      // Vertical Height Dim
+      // Vertical Height Dim & EP.430 Legend + NOT FOR ISSUE Stamp
       ctx.save();
       ctx.strokeStyle = '#334155'; ctx.lineWidth = 0.8;
       ctx.beginPath(); ctx.moveTo(secX0 - 14, secBaseY); ctx.lineTo(secX0 - 14, sTopY); ctx.stroke();
       ctx.fillStyle = '#0f172a'; ctx.font = 'bold 8.5px monospace'; ctx.textAlign = 'center';
       ctx.save(); ctx.translate(secX0 - 20, (secBaseY + sTopY) / 2); ctx.rotate(-Math.PI / 2);
       ctx.fillText(`H = ${Math.round(m.floorH * 1000)} mm`, 0, 0); ctx.restore();
-      ctx.font = 'bold 10.5px sans-serif';
-      ctx.fillText(`รูปตัดบันได ${stairCode} (Section A-A) — SCALE 1:25`, secX0 + (sLandW + sRunW) / 2, secBaseY + 34);
+      const secCx = secX0 + (sLandW + sRunW) / 2;
+      ctx.font = 'bold 10px sans-serif';
+      ctx.fillText(`รูปตัดบันได ${stairCode} (Section A-A · EP.430 ${epSupportSel}) — SCALE 1:25`, secCx, secBaseY + 26);
+      ctx.font = 'bold 8.1px monospace';
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillText(`■ เหล็กหลักล่าง+เดือย`, secCx - 125, secBaseY + 41);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillText(`-- บน L/4 (${topEnds})`, secCx, secBaseY + 41);
+      ctx.fillStyle = '#15803d';
+      ctx.fillText(`● เหล็กกระจาย ขอ 135°`, secCx + 115, secBaseY + 41);
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillText(`NOT FOR ISSUE${epSpec && epSpec.needsReview ? ' * รอวิศวกรยืนยัน' : ' *'}`, secCx, secBaseY + 55);
       ctx.restore();
 
       // =========================================================
@@ -14937,14 +15018,14 @@
       ctx.fillStyle = '#f3e8ff'; ctx.strokeStyle = '#7e22ce'; ctx.lineWidth = 1.1;
       ctx.fillRect(schX, schY, schW, 20); ctx.strokeRect(schX, schY, schW, 20);
       ctx.fillStyle = '#581c87'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(`Stair Structural & Rebar Schedule (${stairCode})`, schX + schW / 2, schY + 13.5);
+      ctx.fillText(`Stair Structural & EP.430 Rebar Schedule (${stairCode})`, schX + schW / 2, schY + 13.5);
 
       const schRows = [
         ['รายการ (Item)', 'รายละเอียดสเปก (Specification)', 'ปริมาณ / หมายเหตุ'],
         ['จำนวนขั้น / ลูกตั้ง-ลูกนอน', `${m.numSteps} ขั้น (${m.stepsPerFlight}+${m.stepsPerFlight}) | R=${m.actualRiserCm.toFixed(1)} ซม., T=${m.treadCm.toFixed(0)} ซม.`, `2R+T = ${(2 * m.actualRiserCm + m.treadCm).toFixed(1)} ซม.`],
         ['ท้องบันได / ชานพัก', `Waist = ${Math.round(m.waist * 100)} ซม. (${m.soffitType === 'flat' ? 'ท้องเรียบ' : 'พับผ้า'}) | Landing = ${Math.round(m.landingDEff * 100)} ซม.`, `คอนกรีต ${m.stairConcVol.toFixed(2)} ลบ.ม.`],
-        ['เหล็กเสริมหลัก / กันร้าว', 'Main: DB12 @ 0.15 ม. (บน-ล่าง) | Temp: RB9 @ 0.20 ม.', `เหล็ก ≈ ${Math.round(m.stairConcVol * REBAR_RATIO.stair)} กก.`],
-        ['คานชานพัก (LB)', `หน้าตัด ${st.lbSize} ม. | บน 2-DB16, ล่าง 2-DB16, ปลอก RB6@0.15`, `W = ${m.wLandingBeam.toLocaleString()} kg/m`],
+        ['เหล็กเสริม EP.430', `ล่าง DB12@15 | บน L/4 (${topEnds}) | RB9@20`, `ขอ 135° • NOT FOR ISSUE`],
+        ['คานชานพัก (LB)', `${st.lbSize} ม. | บน/ล่าง 2-DB16 | ปลอก RB6@0.15`, `ขอ 135° | W=${m.wLandingBeam.toLocaleString()}`],
         ['เสารับชานพัก (SC1)', m.hasSC1 ? `2 ต้น หน้าตัด ${m.scW.toFixed(2)}x${m.scL.toFixed(2)} ม. (วิ่งผ่านชั้น) | 4-DB12 + RB6@0.15` : 'ไม่มี (ฝากผนัง/คานข้าง)', m.hasSC1 ? `R = ${Math.round((m.wLandingBeam * m.bayWidth) / 2).toLocaleString()} kg/ต้น` : '-']
       ];
       const scCols = [schX, schX + 128, schX + 356, schX + schW];
@@ -14963,7 +15044,7 @@
         ctx.fillText(row[2], scCols[2] + 6, ry + 14.5);
       });
 
-      // Enlarged Step Reinforcement Detail (Scale 1:10) ใต้ตาราง Schedule
+      // Enlarged Step Reinforcement Detail (Scale 1:10 — EP.430 colors)
       const dtX = schX + 45, dtY = schY + 255;
       ctx.save();
       ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5;
@@ -14974,21 +15055,27 @@
       ctx.lineTo(dtX + 132, dtY - 52); ctx.lineTo(dtX + 42, dtY + 12);
       ctx.closePath(); ctx.fill(); ctx.stroke();
 
-      // Main bar (red) + temp bar dots (blue)
-      ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2;
+      // Main bottom bar (BLUE #1d4ed8) + Distribution bar dots (GREEN #15803d) + Top L/4 (RED #dc2626 dashed)
+      ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2.2;
       ctx.beginPath(); ctx.moveTo(dtX + 26, dtY + 4); ctx.lineTo(dtX + 134, dtY - 70); ctx.stroke();
-      ctx.fillStyle = '#0284c7';
+      ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.8; ctx.setLineDash([4, 2]);
+      ctx.beginPath(); ctx.moveTo(dtX + 8, dtY - 38); ctx.lineTo(dtX + 62, dtY - 72); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#15803d';
       [0.2, 0.5, 0.8].forEach(t => {
         const bx = dtX + 26 + t * 108, by = dtY + 4 - t * 74 - 5;
         ctx.beginPath(); ctx.arc(bx, by, 3, 0, Math.PI * 2); ctx.fill();
       });
-      ctx.fillStyle = '#0f172a'; ctx.font = 'bold 8.5px monospace'; ctx.textAlign = 'left';
-      ctx.fillText(`• เหล็กหลัก DB12@0.15 (Cov=2.0ซม.)`, dtX + 150, dtY - 62);
-      ctx.fillText(`• เหล็กกันร้าว RB9@0.20 (จุดสีฟ้า)`, dtX + 150, dtY - 44);
-      ctx.fillText(`• ลูกตั้ง R = ${m.actualRiserCm.toFixed(1)} ซม. / ลูกนอน T = ${m.treadCm.toFixed(0)} ซม.`, dtX + 150, dtY - 26);
-      ctx.fillText(`• ท้องบันไดหนา ${Math.round(m.waist * 100)} ซม. (${m.soffitType === 'flat' ? 'ท้องเรียบ' : 'พับผ้า'})`, dtX + 150, dtY - 8);
-      ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(`แบบขยายขั้นบันได & เหล็กเสริม (Step Detail) — SCALE 1:10`, schX + schW / 2, dtY + 34);
+      ctx.fillStyle = '#1d4ed8'; ctx.font = 'bold 8.4px monospace'; ctx.textAlign = 'left';
+      ctx.fillText(`■ เหล็กหลักล่าง DB12@0.15 (Cov=2.0ซม.)`, dtX + 148, dtY - 66);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillText(`-- เหล็กบน L/4 / เดือยฝาก (${topEnds})`, dtX + 148, dtY - 48);
+      ctx.fillStyle = '#15803d';
+      ctx.fillText(`● เหล็กกระจาย RB9@0.20 (ขอ 135°)`, dtX + 148, dtY - 30);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText(`• R=${m.actualRiserCm.toFixed(1)} / T=${m.treadCm.toFixed(0)} ซม. · Waist ${Math.round(m.waist * 100)} ซม.`, dtX + 148, dtY - 12);
+      ctx.font = 'bold 9.8px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`แบบขยายขั้นบันได & เหล็กเสริม EP.430 (Step Detail) — SCALE 1:10`, schX + schW / 2, dtY + 34);
       ctx.restore();
 
       // =========================================================

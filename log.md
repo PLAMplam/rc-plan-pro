@@ -167,6 +167,20 @@
   - `runInternalSelfAudit()` → `4/4 passed` (`510 IDs, ซ้ำ 0`, `Data v10.83 | Title ตรงกัน`)
   - Playwright `390×844` mobile check → all 7 groups present, `S-301` & `S-201` (`ST117`) contain `ยังไม่เผื่อเศษ`, `135°`, `NOT FOR ISSUE`, `*`; `p10SendAllBbsAndStairToA3L()` created `['S-201', 'S-301'..'S-308']`; zero overflow (`390 === 390`) on document & `#sd-modal`; `0` console/page errors.
 
+## 2026-12-27 — Post-Mortem Fix (`v10.83.1`): `ST-01` A3 Stair Sheet EP.430 Rebar & ISO Callouts
+- **Scope / File:** `index.html` (`drawStairShopDrawingSheet()` & `#stairdetail-control-bar`), `RC_Plan_Pro_v10.83.html`, `sw.js`.
+- **Symptom:** The actual `ST-01` A3 Stair Sheet (`viewMode === 'stairdetail'`) still rendered bare concrete `Section A-A` and `Step Detail` without EP.430 rebar, and 3D ISO callouts (`Landing Thk: 36`, `R=17.8 / T=25`) risked overlapping the stair body.
+- **Root Cause:** `core/stair-ep430.js` had been wired into `#st-modal` and the 3D X-Ray view, but `drawStairShopDrawingSheet()` in `index.html` was still drawing the legacy bare concrete section.
+- **Fix:**
+  - Added `#stairdetail-ep430-support` dropdown (`landing_2` default, `continuous_slab`, `landing_1`, `hinge`) inside `#stairdetail-control-bar`.
+  - Replaced legacy bare `Section A-A` and `Step Detail` in `drawStairShopDrawingSheet()` with EP.430 reinforcement driven by `buildStairEp430Spec()` (blue main bottom + starter extensions, red dashed top `L/4` bars, green distribution dots, `ขอ 135°`, `NOT FOR ISSUE`, and `*`).
+  - Repositioned all 4 3D ISO callouts into outer margins with white rounded pill backgrounds so labels never overlap stairs.
+  - Bumped `CACHE_NAME` in `sw.js` to `rc-plan-pro-v10.83.1` and synced `index.html` ↔ `RC_Plan_Pro_v10.83.html` byte-for-byte (`calculateBOQ()` untouched, `0.00` diff).
+- **Verified By:**
+  - `node --check sw.js`, `cmp -s index.html RC_Plan_Pro_v10.83.html`, `git diff core/rc-design.js` (empty)
+  - `runInternalSelfAudit()` → `4/4 passed` (`511 IDs, ซ้ำ 0`, `Data v10.83 | Title ตรงกัน`)
+  - Playwright desktop screenshot of actual `ST-01` A3 canvas (`st01_a3_ep430_zoom.png`) + `390×844` mobile check (`0` overflow, `0` console/page errors).
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
