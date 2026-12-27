@@ -68,6 +68,22 @@
   - `runInternalSelfAudit()` → `4/4 passed` (`451 IDs, ซ้ำ 0`, `Data v10.78 | Title ตรงกัน`)
   - Playwright `390×844` mobile check → all modes verified (`my`: `B1(F1) -9.89 kN·m`, `vz`: `B1(F1) +12.36 kN`, `axial`: `C1(F1) +19.62 kN`, `deflect`: `B1(F1) -0.12 mm`, `none`: `Off`), Scale `1.5×`, collapse/expand toggles work, auto-cull enabled at `zoom3D = 0.4`, zero horizontal overflow (`390 === 390`), `0` console/page errors.
 
+## 2026-12-27 — Phase 6 (`v10.79`) — B/W Architectural View & Layer Checklist
+- **Status:** Completed on `v10.79` (`calculateBOQ()` untouched, `0.00` diff; no ES modules).
+- **Changes:**
+  - Added floating collapsible **Grouped Layer Visibility Checklist Card** (`#p6-layer-card`, `toggleP6LayerCard()`, `setP6Layer()`, `updateP6LayerCardVisibility()`) with **Construction B/W** / **Color** quick toggle synced to `setLineStyle()`.
+  - Grouped toggles wired directly into `renderPlanContent()`: **Structure** (`grid`, `footings`, `columns`, `beams`, `slabs`) and **Annotations & Scale** (`footingElev`, `labels`, `autoScale`).
+  - Added **zoom-aware typography/stroke scaling** (`zScale`, `strokeScale`, `pxF()`) bounded cleanly for legibility.
+  - Added **footing `PC` / `Top` / `Bot` elevation callouts** with nearest-neighbor auto-compact/hide (`>=115px` full, `72–114px` compact, `<72px` hidden so labels never overlap).
+  - Added read-only **complete footing summary schedule** (`#p6-ftg-summary-wrap`, `computeP6FootingSummaryRows()`, `renderP6FootingSummaryTable()`) inside `#fl-footing-legend` showing **Concrete, Lean Concrete, Coarse Sand, Formwork, Rebar** columns + grand totals (`calculateBOQ()` unchanged).
+  - Renamed `RC_Plan_Pro_v10.78.html` → `RC_Plan_Pro_v10.79.html` (byte-for-byte synced with `index.html`), updated version strings in `index.html`, `manifest.json`, `render/svg-sheet.js`, `RULES.md`, and bumped `CACHE_NAME` in `sw.js` to `rc-plan-pro-v10.79`.
+- **Verified By:**
+  - `node --check render/svg-sheet.js sw.js` → passed
+  - `cmp -s index.html RC_Plan_Pro_v10.79.html` → passed (identical)
+  - `git diff core/rc-design.js` → empty (`calculateBOQ()` unchanged)
+  - `runInternalSelfAudit()` → `4/4 passed` (`467 IDs, ซ้ำ 0`, `Data v10.79 | Title ตรงกัน`)
+  - Playwright `390×844` mobile check → `#p6-layer-card` visible, `B/W` synced, all 5 footing summary columns present (`F1`: `0.32 m³`, lean `0.0405 m³`, sand `0.0405 m³`, formwork `1.60 m²`, rebar `36.32 kg`), zero horizontal overflow (`390 === 390`), `0` console/page errors.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**

@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <title>RC Plan Pro v10.78 — Rebar Shop Drawing (T-1 Exploded Bars, T-2 BBS, T-4 Joints), Quick Win UX, 2D Overlays (δ/Col Load/Rebar), DeepSeek AI &amp; Parametric RC Joint Details PWA</title>
+  <title>RC Plan Pro v10.79 — Rebar Shop Drawing (T-1 Exploded Bars, T-2 BBS, T-4 Joints), Quick Win UX, 2D Overlays (δ/Col Load/Rebar), DeepSeek AI &amp; Parametric RC Joint Details PWA</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @media print {
@@ -291,7 +291,7 @@
     body.theme-light #r3d-cam-bar .r3d-cam-idle { color: #0f172a !important; }
     body.theme-light #r3d-layers .text-amber-300 { color: #b45309 !important; }
     body.theme-light #r3d-layers .bg-slate-800 { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #0369a1 !important; }
-    /* Beam Rebar Shop Drawing Modal (#sd-modal) — Light Theme Support (v10.78) */
+    /* Beam Rebar Shop Drawing Modal (#sd-modal) — Light Theme Support (v10.79) */
     body.theme-light #sd-modal { background-color: #f1f5f9 !important; color: #0f172a !important; }
     body.theme-light #sd-topbar,
     body.theme-light #sd-controls-bar,
@@ -363,7 +363,7 @@
   <header class="bg-slate-900 text-white px-3 py-1.5 flex items-center justify-between shadow-md shrink-0 gap-2 flex-wrap border-b border-slate-800 relative z-40">
     <div class="flex items-center gap-1.5 shrink-0">
       <button id="btn-toggle-left-sb" type="button" onclick="toggleSidebar('left')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผงควบคุมซ้าย (เครื่องมือ/โครงสร้าง)">◧ ซ้าย</button>
-      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.78</div>
+      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.79</div>
       <span id="stage-badge" class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-semibold px-2 py-0.5 rounded-full">ฐานราก/ตอม่อ</span>
       <button id="btn-toggle-right-sb" type="button" onclick="toggleSidebar('right')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผง BOQ ขวา">ขวา ◨</button>
     </div>
@@ -1424,13 +1424,47 @@
           </div>
         </div>
 
-        <!-- Color-Coded Footing Plan Floating Legend Card (v10.72) -->
-        <div id="fl-footing-legend" class="hidden absolute bottom-2 left-2 sm:bottom-3 sm:left-3 z-20 bg-white/95 backdrop-blur border border-slate-300 rounded-xl shadow-lg px-2.5 py-2 w-[238px] max-w-[calc(100%-1rem)] text-slate-800 print:hidden">
+        <!-- Color-Coded Footing Plan Floating Legend Card (v10.72 + Phase 6 Summary Columns) -->
+        <div id="fl-footing-legend" class="hidden absolute bottom-2 left-2 sm:bottom-3 sm:left-3 z-20 bg-white/95 backdrop-blur border border-slate-300 rounded-xl shadow-lg px-2.5 py-2 w-[268px] max-w-[calc(100%-1rem)] text-slate-800 print:hidden">
           <div onclick="toggleFootingLegendCard()" class="flex items-center justify-between gap-2 cursor-pointer select-none">
             <span class="text-[11px] font-black text-slate-900 flex items-center gap-1">🧱 สีตามเบอร์ฐานราก</span>
-            <button id="fl-legend-toggle" type="button" class="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] flex items-center justify-center" aria-label="พับ/ขยาย Legend ฐานราก">▾</button>
+            <div class="flex items-center gap-1">
+              <button id="btn-p6-ftg-tbl" type="button" onclick="event.stopPropagation(); toggleP6FootingSummary()" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[9.5px]" title="แสดง/ซ่อนตารางสรุปวัสดุฐานราก">📊 สรุป</button>
+              <button id="fl-legend-toggle" type="button" class="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] flex items-center justify-center" aria-label="พับ/ขยาย Legend ฐานราก">▾</button>
+            </div>
           </div>
           <div id="fl-legend-body" class="mt-1.5 pt-1.5 border-t border-slate-200 space-y-0.5 max-h-[34vh] overflow-y-auto"></div>
+          <div id="p6-ftg-summary-wrap" class="hidden mt-1.5 pt-1.5 border-t border-slate-200 overflow-x-auto max-h-[32vh]"></div>
+        </div>
+
+        <!-- Phase 6: B/W Architectural View & Grouped Layer Visibility Checklist -->
+        <div id="p6-layer-card" class="hidden absolute top-2 right-2 sm:top-3 sm:right-3 z-20 bg-white/95 backdrop-blur border border-slate-300 rounded-xl shadow-lg px-2.5 py-2 w-[228px] max-w-[calc(100%-1rem)] text-slate-800 text-[10.5px] print:hidden">
+          <div id="p6-layer-hdr" onclick="toggleP6LayerCard()" class="flex items-center justify-between gap-2 cursor-pointer select-none">
+            <span class="font-black text-slate-900 flex items-center gap-1">🗂️ เลเยอร์ &amp; เส้นแบบ (B/W)</span>
+            <button id="btn-p6-layer-toggle" type="button" class="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] flex items-center justify-center leading-none" aria-label="พับ/ขยายรายการเลเยอร์">▾</button>
+          </div>
+          <div id="p6-layer-body" class="mt-1.5 pt-1.5 border-t border-slate-200 space-y-1.5">
+            <div class="grid grid-cols-2 gap-1 bg-slate-100 p-0.5 rounded-lg">
+              <button id="p6-btn-bw" type="button" onclick="setLineStyle('bw')" class="py-1 rounded-md font-bold text-[10px] bg-slate-900 text-white transition">B/W ก่อสร้าง</button>
+              <button id="p6-btn-color" type="button" onclick="setLineStyle('color')" class="py-1 rounded-md font-semibold text-[10px] text-slate-600 hover:text-slate-900 transition">สี (Color)</button>
+            </div>
+            <div class="space-y-0.5">
+              <div class="text-[9.5px] font-bold text-slate-400 uppercase tracking-wide">โครงสร้าง (Structure)</div>
+              <div class="grid grid-cols-2 gap-x-2 gap-y-0.5">
+                <label class="flex items-center gap-1 cursor-pointer"><input id="p6-lyr-grid" type="checkbox" checked onchange="setP6Layer('grid', this.checked)" class="rounded text-slate-700" /><span>กริดไลน์</span></label>
+                <label class="flex items-center gap-1 cursor-pointer"><input id="p6-lyr-footings" type="checkbox" checked onchange="setP6Layer('footings', this.checked)" class="rounded text-slate-700" /><span>ฐานราก/เข็ม</span></label>
+                <label class="flex items-center gap-1 cursor-pointer"><input id="p6-lyr-columns" type="checkbox" checked onchange="setP6Layer('columns', this.checked)" class="rounded text-slate-700" /><span>เสา</span></label>
+                <label class="flex items-center gap-1 cursor-pointer"><input id="p6-lyr-beams" type="checkbox" checked onchange="setP6Layer('beams', this.checked)" class="rounded text-slate-700" /><span>คาน</span></label>
+                <label class="flex items-center gap-1 cursor-pointer"><input id="p6-lyr-slabs" type="checkbox" checked onchange="setP6Layer('slabs', this.checked)" class="rounded text-slate-700" /><span>พื้น</span></label>
+              </div>
+            </div>
+            <div class="space-y-0.5 pt-1 border-t border-slate-100">
+              <div class="text-[9.5px] font-bold text-slate-400 uppercase tracking-wide">ป้าย &amp; มาตราส่วน</div>
+              <label class="flex items-center gap-1 cursor-pointer"><input id="p6-lyr-footingElev" type="checkbox" checked onchange="setP6Layer('footingElev', this.checked)" class="rounded text-sky-600" /><span>ระดับฐาน PC / Top / Bot</span></label>
+              <label class="flex items-center gap-1 cursor-pointer"><input id="p6-lyr-labels" type="checkbox" checked onchange="setP6Layer('labels', this.checked)" class="rounded text-sky-600" /><span>ป้ายข้อความ/ขนาด</span></label>
+              <label class="flex items-center gap-1 cursor-pointer"><input id="p6-lyr-autoScale" type="checkbox" checked onchange="setP6Layer('autoScale', this.checked)" class="rounded text-emerald-600" /><span>ปรับตัวอักษร/เส้นตามซูม</span></label>
+            </div>
+          </div>
         </div>
 
         <!-- Jump-to-Fail Popover (fixed positioning — never clipped on mobile) -->
@@ -2177,14 +2211,14 @@
     </div>
   </div>
 
-  <!-- Parametric RC Joint Details Modal (Phase 1 + Phase 2 + Phase 3 + T-4 - v10.78) -->
+  <!-- Parametric RC Joint Details Modal (Phase 1 + Phase 2 + Phase 3 + T-4 - v10.79) -->
   <div id="jd-modal" class="hidden fixed inset-0 z-[10003] bg-slate-950 text-slate-100 flex flex-col overflow-hidden" style="max-width:100vw;overflow-x:hidden;">
     <!-- Top Bar -->
     <div id="jd-topbar" class="bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0">
       <div class="min-w-0">
         <h2 id="jd-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 flex-wrap">
           <span class="truncate">🔗 ดีเทลจุดต่อโครงสร้าง คสล.</span>
-          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">Pure SVG • v10.78</span>
+          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">Pure SVG • v10.79</span>
           <span id="jd-draft-badge" class="inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0">NOT FOR ISSUE</span>
         </h2>
         <p id="jd-subtitle" class="text-[10.5px] text-slate-400 truncate">ACI 318 / วสท. / มยผ. 1302 — ฐานราก, คาน–เสา, คานซอย–คานหลัก (Hanger Bar) &amp; พื้น–คาน • <span class="text-amber-300 font-semibold">* รอวิศวกรยืนยัน</span></p>
@@ -2264,14 +2298,14 @@
     </div>
   </div>
 
-  <!-- Beam Rebar Shop Drawing Modal (Phase A: T-1 Exploded Bars & T-2 Sections/BBS - v10.78) -->
+  <!-- Beam Rebar Shop Drawing Modal (Phase A: T-1 Exploded Bars & T-2 Sections/BBS - v10.79) -->
   <div id="sd-modal" class="hidden fixed inset-0 z-[10004] bg-slate-950 text-slate-100 flex flex-col overflow-hidden" style="max-width:100vw;overflow-x:hidden;">
     <!-- Top Bar -->
     <div id="sd-topbar" class="bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0">
       <div class="min-w-0">
         <h2 id="sd-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 flex-wrap">
           <span class="truncate">📏 แบบผูกเหล็กคานต่อเนื่อง (Rebar Shop Drawing)</span>
-          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">T-1 / T-2 • Pure SVG • v10.78</span>
+          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">T-1 / T-2 • Pure SVG • v10.79</span>
         </h2>
         <p id="sd-subtitle" class="text-[10.5px] text-slate-400 truncate">คลี่เหล็กทีละเส้น (ทาบเยื้อง ≤50% คู่ริม/คู่ใน), เขตปลอกขอ 135°, รูปตัด 1-1 / 2-2 / 3-3 และตาราง BBS</p>
       </div>
@@ -2864,7 +2898,7 @@
     function getSerializableProjectData() {
       return {
         app: 'RC_PLAN_PRO',
-        version: '10.78',
+        version: '10.79',
         schemaVersion: 175,
         savedAt: new Date().toISOString(),
         designMethod, concreteGradeDPT, projectName, sheetNo, projectOwner, projectLocation, projectEngineer, projectLicense, gridX, gridY, LEVEL_Z, FLOOR_NAMES,
@@ -3938,11 +3972,21 @@
       const btnColor = document.getElementById('btn-style-color');
       const btnBw = document.getElementById('btn-style-bw');
       if (style === 'color') {
-        btnColor.className = 'px-2 py-1 rounded-md bg-emerald-600 text-white font-medium transition';
-        btnBw.className = 'px-2 py-1 rounded-md text-slate-300 hover:text-white font-medium transition';
+        if (btnColor) btnColor.className = 'px-2 py-1 rounded-md bg-emerald-600 text-white font-medium transition';
+        if (btnBw) btnBw.className = 'px-2 py-1 rounded-md text-slate-300 hover:text-white font-medium transition';
       } else {
-        btnBw.className = 'px-2 py-1 rounded-md bg-slate-100 text-slate-900 font-bold transition';
-        btnColor.className = 'px-2 py-1 rounded-md text-slate-300 hover:text-white font-medium transition';
+        if (btnBw) btnBw.className = 'px-2 py-1 rounded-md bg-slate-100 text-slate-900 font-bold transition';
+        if (btnColor) btnColor.className = 'px-2 py-1 rounded-md text-slate-300 hover:text-white font-medium transition';
+      }
+      const p6Bw = document.getElementById('p6-btn-bw');
+      const p6Col = document.getElementById('p6-btn-color');
+      if (p6Bw && p6Col) {
+        p6Bw.className = style === 'bw'
+          ? 'py-1 rounded-md font-bold text-[10px] bg-slate-900 text-white transition'
+          : 'py-1 rounded-md font-semibold text-[10px] text-slate-600 hover:text-slate-900 transition';
+        p6Col.className = style === 'color'
+          ? 'py-1 rounded-md font-bold text-[10px] bg-emerald-600 text-white transition'
+          : 'py-1 rounded-md font-semibold text-[10px] text-slate-600 hover:text-slate-900 transition';
       }
       draw();
     }
@@ -6547,7 +6591,7 @@
         `รายละเอียดการสั่งซื้อเหล็กเสริม (เผื่อตัด 5%):`,
         rebarSummaryLines,
         ``,
-        `จัดทำโดย RC PLAN v10.78`
+        `จัดทำโดย RC PLAN v10.79`
       ].join('\n');
 
       const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(mailBody)}`;
@@ -6748,7 +6792,7 @@
 
         <div class="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
           <div class="bg-blue-950 text-white p-6">
-            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.78 (${designMethod})</div>
+            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.79 (${designMethod})</div>
             <h2 class="text-2xl font-black mt-1">รายการคำนวณโครงสร้างคอนกรีตเสริมเหล็ก (${designMethod === 'SDM' ? 'วิธีกำลัง SDM' : 'วิธีหน่วยแรงใช้งาน WSD'})</h2>
             <p class="text-blue-200 text-sm mt-1">โครงการ: <b>${projectName}</b> | แผ่นแบบอ้างอิง: <b>${sheetNo}</b> | วันที่จัดทำ: ${todayStr}</p>
           </div>
@@ -8078,7 +8122,7 @@
             ${typeof buildReportJointDetailsSectionHtml === 'function' ? buildReportJointDetailsSectionHtml() : ''}
 
             <div class="border-t border-slate-300 pt-3 flex justify-between text-[11px] text-slate-500">
-              <span>จัดทำด้วย RC PLAN v10.78 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
+              <span>จัดทำด้วย RC PLAN v10.79 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
               <span>โครงการ: ${projectName}</span>
             </div>
           </div>
@@ -9179,48 +9223,56 @@
       const isBW = lineStyle === 'bw' && !isDCView;
       const takedown = calculateLoadTakedown();
       const activeOv = (viewMode === '2d') ? planOverlay : 'model';
+      const lyr = (typeof p6Layers !== 'undefined' && p6Layers) ? p6Layers : { grid: true, footings: true, footingElev: true, slabs: true, beams: true, columns: true, labels: true, autoScale: true };
+      const zScale = lyr.autoScale ? Math.max(0.75, Math.min(1.40, (scale || 45) / 45)) : 1.0;
+      const strokeScale = lyr.autoScale ? Math.max(0.75, Math.min(1.55, zScale)) : 1.0;
+      const pxF = (sz) => (sz * zScale).toFixed(1);
 
-      ctx.font = 'bold 11px sans-serif';
+      if (lyr.grid) {
+      ctx.font = `bold ${pxF(11)}px sans-serif`;
       ctx.textAlign = 'center';
+      ctx.lineWidth = 1.0 * strokeScale;
       for (let i = 0; i < xs.length; i++) {
-        ctx.strokeStyle = '#cbd5e1';
+        ctx.strokeStyle = isBW ? '#94a3b8' : '#cbd5e1';
         ctx.setLineDash([6, 4]);
         ctx.beginPath(); ctx.moveTo(xs[i], oy - 28); ctx.lineTo(xs[i], ys[ys.length - 1] + 28); ctx.stroke();
         ctx.setLineDash([]);
 
         ctx.strokeStyle = '#1e293b';
         ctx.fillStyle = '#1e293b';
-        ctx.beginPath(); ctx.arc(xs[i], oy - 42, 11, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillText(getGridLabelX(i), xs[i], oy - 38);
+        ctx.beginPath(); ctx.arc(xs[i], oy - 42, 11 * Math.min(1.2, zScale), 0, Math.PI * 2); ctx.stroke();
+        if (lyr.labels) ctx.fillText(getGridLabelX(i), xs[i], oy - 38);
 
-        if (i < gridX.length) {
+        if (i < gridX.length && lyr.labels) {
           ctx.fillStyle = '#475569';
-          ctx.font = '10px monospace';
+          ctx.font = `${pxF(10)}px monospace`;
           ctx.fillText(`${gridX[i].toFixed(2)} ม.`, (xs[i] + xs[i + 1]) / 2, oy - 16);
-          ctx.font = 'bold 11px sans-serif';
+          ctx.font = `bold ${pxF(11)}px sans-serif`;
         }
       }
 
       for (let j = 0; j < ys.length; j++) {
-        ctx.strokeStyle = '#cbd5e1';
+        ctx.strokeStyle = isBW ? '#94a3b8' : '#cbd5e1';
         ctx.setLineDash([6, 4]);
         ctx.beginPath(); ctx.moveTo(ox - 28, ys[j]); ctx.lineTo(xs[xs.length - 1] + 28, ys[j]); ctx.stroke();
         ctx.setLineDash([]);
 
         ctx.strokeStyle = '#1e293b';
         ctx.fillStyle = '#1e293b';
-        ctx.beginPath(); ctx.arc(ox - 42, ys[j], 11, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillText(getGridLabelY(j), ox - 42, ys[j] + 4);
+        ctx.beginPath(); ctx.arc(ox - 42, ys[j], 11 * Math.min(1.2, zScale), 0, Math.PI * 2); ctx.stroke();
+        if (lyr.labels) ctx.fillText(getGridLabelY(j), ox - 42, ys[j] + 4);
 
-        if (j < gridY.length) {
+        if (j < gridY.length && lyr.labels) {
           ctx.fillStyle = '#475569';
-          ctx.font = '10px monospace';
+          ctx.font = `${pxF(10)}px monospace`;
           ctx.fillText(`${gridY[j].toFixed(2)}`, ox - 20, (ys[j] + ys[j + 1]) / 2 + 4);
-          ctx.font = 'bold 11px sans-serif';
+          ctx.font = `bold ${pxF(11)}px sans-serif`;
         }
       }
+      ctx.lineWidth = 1.0;
+      }
 
-      if (currentFloor >= 1) {
+      if (currentFloor >= 1 && lyr.slabs) {
         slabs.filter(s => s.floor === currentFloor).forEach(s => {
           const x0 = xs[s.i], y0 = ys[s.j], wPx = s.w * scale, hPx = s.h * scale;
           const sDet = computeSlabRebarDetail(s);
@@ -9299,7 +9351,7 @@
         ? computeBeamLoadPathHierarchy(currentFloor)
         : null;
 
-      if (currentFloor >= 1) {
+      if (currentFloor >= 1 && lyr.beams) {
         beams.filter(b => b.floor === currentFloor).forEach(b => {
           const [bw] = b.size.split('x').map(Number);
           const bDet = computeBeamRebarDetail(b);
@@ -9407,8 +9459,13 @@
       }
 
       window._footingHitBoxes = [];
-      const showFootingOverlay = (currentFloor === 0 || activeOv === 'footingplan' || activeOv === 'footingload');
+      const showFootingOverlay = (currentFloor === 0 || activeOv === 'footingplan' || activeOv === 'footingload') && lyr.footings;
       if (showFootingOverlay) {
+        const ftgPtsPx = takedown.footingChecks.map(fc => ({
+          x: xs[fc.footing.i] + (fc.footing.eccX || 0) * scale,
+          y: ys[fc.footing.j] + (fc.footing.eccY || 0) * scale
+        }));
+        const ftgTopElev = Number.isFinite(LEVEL_Z[0]) ? LEVEL_Z[0] : -1.20;
         takedown.footingChecks.forEach((fc, fIdx) => {
           const f = fc.footing;
           const det = computeFootingRebarDetail(f);
@@ -9547,10 +9604,34 @@
               ctx.fillText(`D/C=${fc.ratio.toFixed(2)} | P=${fc.totalLoadTon.toFixed(1)}/${fc.capacityTon.toFixed(0)}t`, gx, gy + lblOffY + 20);
             }
           }
+
+          // Phase 6: Footing PC / Top / Bot elevation callouts (auto-compact/hide on tight grids)
+          if (lyr.footingElev && lyr.labels && activeOv !== 'footingload') {
+            let minDistPx = Infinity;
+            for (let oi = 0; oi < ftgPtsPx.length; oi++) {
+              if (oi === fIdx) continue;
+              const dd = Math.hypot(ftgPtsPx[oi].x - gx, ftgPtsPx[oi].y - gy);
+              if (dd < minDistPx) minDistPx = dd;
+            }
+            const botEl = ftgTopElev - d;
+            const pcEl = botEl - 0.05;
+            if (minDistPx >= 72) {
+              const elevTxt = (minDistPx >= 115)
+                ? `Top ${ftgTopElev.toFixed(2)} | Bot ${botEl.toFixed(2)} | PC ${pcEl.toFixed(2)}`
+                : `T${ftgTopElev.toFixed(2)} B${botEl.toFixed(2)}`;
+              const elevY = gy + lblOffY + (activeOv === 'colload' ? 11 : 30);
+              ctx.save();
+              ctx.font = `600 ${pxF(7.8)}px monospace`;
+              ctx.textAlign = 'center';
+              ctx.fillStyle = isBW ? '#0f172a' : '#475569';
+              ctx.fillText(elevTxt, gx, elevY);
+              ctx.restore();
+            }
+          }
         });
       }
 
-      if (currentFloor < getRoofFloor()) {
+      if (currentFloor < getRoofFloor() && lyr.columns) {
         columns.filter(c => c.floor === currentFloor).forEach(c => {
           const { w, l } = getColDims(c);
           const sl = analyzeColumnSlenderness(c);
@@ -12326,7 +12407,7 @@
 
       ctx.fillStyle = '#0f172a';
       ctx.font = '9.5px sans-serif';
-      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.78)', rx + 10, tbY + 99);
+      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.79)', rx + 10, tbY + 99);
       ctx.fillText(`วันที่พิมพ์: ${new Date().toLocaleDateString('th-TH')}`, rx + 10, tbY + 115);
 
       ctx.textAlign = 'center';
@@ -21861,7 +21942,131 @@
       updateFootingLegendCard();
     }
 
+    // --- Phase 6: B/W Architectural View, Grouped Layer Checklist & Footing Summary Columns ---
+    const p6Layers = {
+      grid: true,
+      footings: true,
+      footingElev: true,
+      slabs: true,
+      beams: true,
+      columns: true,
+      labels: true,
+      autoScale: true
+    };
+    let _p6LayerCollapsed = (typeof window !== 'undefined' && window.innerWidth < 768);
+    let _p6FtgSummaryOpen = false;
+
+    function toggleP6LayerCard(forceState) {
+      _p6LayerCollapsed = (typeof forceState === 'boolean') ? forceState : !_p6LayerCollapsed;
+      const body = document.getElementById('p6-layer-body');
+      const btn = document.getElementById('btn-p6-layer-toggle');
+      if (body) body.classList.toggle('hidden', !!_p6LayerCollapsed);
+      if (btn) btn.innerText = _p6LayerCollapsed ? '▸' : '▾';
+    }
+
+    function setP6Layer(key, val) {
+      if (!(key in p6Layers)) return;
+      p6Layers[key] = !!val;
+      if (typeof draw === 'function') draw();
+    }
+
+    function updateP6LayerCardVisibility() {
+      const card = document.getElementById('p6-layer-card');
+      const body = document.getElementById('p6-layer-body');
+      const btn = document.getElementById('btn-p6-layer-toggle');
+      if (!card) return;
+      const show = (typeof viewMode !== 'undefined' && (viewMode === '2d' || viewMode === 'dc'));
+      card.classList.toggle('hidden', !show);
+      if (show) {
+        if (body) body.classList.toggle('hidden', !!_p6LayerCollapsed);
+        if (btn) btn.innerText = _p6LayerCollapsed ? '▸' : '▾';
+      }
+    }
+
+    function toggleP6FootingSummary(forceState) {
+      _p6FtgSummaryOpen = (typeof forceState === 'boolean') ? forceState : !_p6FtgSummaryOpen;
+      renderP6FootingSummaryTable();
+    }
+
+    function computeP6FootingSummaryRows() {
+      // Read-only summary from existing footing geometry/rebar detail (NEVER mutates calculateBOQ())
+      const map = new Map();
+      (Array.isArray(footings) ? footings : []).forEach(f => {
+        const { w, l, d } = getFootingDims(f);
+        const det = computeFootingRebarDetail(f);
+        const tag = f.tag || 'F1';
+        if (!map.has(tag)) {
+          map.set(tag, { tag, count: 0, concM3: 0, leanM3: 0, sandM3: 0, formM2: 0, rebarKg: 0 });
+        }
+        const row = map.get(tag);
+        row.count += 1;
+        row.concM3 += w * l * d;
+        row.leanM3 += (w + 0.10) * (l + 0.10) * 0.05;
+        row.sandM3 += (w + 0.10) * (l + 0.10) * 0.05;
+        row.formM2 += 2 * (w + l) * d;
+        row.rebarKg += (Number(det && det.totalWeightKg) || 0);
+      });
+      return Array.from(map.values()).sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }));
+    }
+
+    function renderP6FootingSummaryTable() {
+      const wrap = document.getElementById('p6-ftg-summary-wrap');
+      const btn = document.getElementById('btn-p6-ftg-tbl');
+      if (!wrap) return;
+      wrap.classList.toggle('hidden', !_p6FtgSummaryOpen);
+      if (btn) {
+        btn.className = _p6FtgSummaryOpen
+          ? 'px-1.5 py-0.5 rounded bg-slate-900 text-white font-bold text-[9.5px]'
+          : 'px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[9.5px]';
+      }
+      if (!_p6FtgSummaryOpen) return;
+      const rows = computeP6FootingSummaryRows();
+      const tot = rows.reduce((a, r) => ({
+        count: a.count + r.count,
+        concM3: a.concM3 + r.concM3,
+        leanM3: a.leanM3 + r.leanM3,
+        sandM3: a.sandM3 + r.sandM3,
+        formM2: a.formM2 + r.formM2,
+        rebarKg: a.rebarKg + r.rebarKg
+      }), { count: 0, concM3: 0, leanM3: 0, sandM3: 0, formM2: 0, rebarKg: 0 });
+      wrap.innerHTML = `
+        <table class="w-full text-[9px] font-mono border-collapse text-right whitespace-nowrap">
+          <thead class="bg-slate-100 text-slate-700 font-sans font-bold">
+            <tr>
+              <th class="px-1 py-0.5 text-left">เบอร์</th>
+              <th class="px-1 py-0.5">คอนกรีต</th>
+              <th class="px-1 py-0.5">หยาบ</th>
+              <th class="px-1 py-0.5">ทราย</th>
+              <th class="px-1 py-0.5">ไม้แบบ</th>
+              <th class="px-1 py-0.5">เหล็ก</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(r => `<tr class="border-t border-slate-100 text-slate-800">
+              <td class="px-1 py-0.5 text-left font-bold">${r.tag}×${r.count}</td>
+              <td class="px-1 py-0.5">${r.concM3.toFixed(2)}</td>
+              <td class="px-1 py-0.5">${r.leanM3.toFixed(2)}</td>
+              <td class="px-1 py-0.5">${r.sandM3.toFixed(2)}</td>
+              <td class="px-1 py-0.5">${r.formM2.toFixed(2)}</td>
+              <td class="px-1 py-0.5">${r.rebarKg.toFixed(1)}</td>
+            </tr>`).join('')}
+          </tbody>
+          <tfoot class="border-t border-slate-300 bg-slate-50 font-black text-slate-900">
+            <tr>
+              <td class="px-1 py-0.5 text-left">รวม</td>
+              <td class="px-1 py-0.5">${tot.concM3.toFixed(2)}</td>
+              <td class="px-1 py-0.5">${tot.leanM3.toFixed(2)}</td>
+              <td class="px-1 py-0.5">${tot.sandM3.toFixed(2)}</td>
+              <td class="px-1 py-0.5">${tot.formM2.toFixed(2)}</td>
+              <td class="px-1 py-0.5">${tot.rebarKg.toFixed(1)}</td>
+            </tr>
+          </tfoot>
+        </table>
+        <div class="text-[8.5px] text-slate-500 font-sans mt-1">หน่วย: ลบ.ม. (คอนกรีต/หยาบ/ทราย) · ตร.ม. (ไม้แบบ) · กก. (เหล็ก)</div>`;
+    }
+
     function updateFootingLegendCard() {
+      updateP6LayerCardVisibility();
       const card = document.getElementById('fl-footing-legend');
       const body = document.getElementById('fl-legend-body');
       const tog = document.getElementById('fl-legend-toggle');
@@ -21903,6 +22108,7 @@
 
       body.classList.toggle('hidden', !!_flLegendCollapsed);
       if (tog) tog.innerText = _flLegendCollapsed ? '▸' : '▾';
+      renderP6FootingSummaryTable();
     }
 
     // --- 1B. One-Click Copy Image to Clipboard (with PNG Download Fallback) ---
