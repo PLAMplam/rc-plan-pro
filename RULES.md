@@ -13,9 +13,9 @@ These rules apply to all changes in `rc-plan-pro`, including upcoming Phase 3A w
 
 ## 3. Verification Before Commit
 - **JavaScript syntax check.** Run `node --check` on every modified `.js` file (e.g., `core/*.js`, `render/*.js`, `sw.js`).
-- **HTML entry sync.** Keep `index.html` and the active versioned HTML file (`RC_Plan_Pro_v10.80.html` currently) byte-for-byte identical, verified with:
+- **HTML entry sync.** Keep `index.html` and the active versioned HTML file (`RC_Plan_Pro_v10.81.html` currently) byte-for-byte identical, verified with:
   ```bash
-  cmp -s index.html RC_Plan_Pro_v10.80.html
+  cmp -s index.html RC_Plan_Pro_v10.81.html
   ```
 - **Service worker bump.** Bump `CACHE_NAME` in [sw.js](file:///home/antigravity/PLAMplam/rc-plan-pro/sw.js) (and update `PRECACHE_ASSETS` if files are added/renamed) whenever release assets change or a new version is shipped.
 

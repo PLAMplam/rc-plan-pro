@@ -613,6 +613,7 @@
         idx: sIdx,
         tag: b.tag || 'B1',
         bwMm, bhMm,
+        elevOffsetM: Number(b.elevOffset) || 0,
         supLeft: supL,
         supRight: supR,
         ccLenMm,
@@ -1171,6 +1172,11 @@
         out.push(`<rect x="${(midPx - 20).toFixed(1)}" y="${(beamTopY + hPx / 2 - 9).toFixed(1)}" width="40" height="18" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="${pal.concStroke}" stroke-width="0.8"/>`);
         out.push(`<text x="${midPx.toFixed(1)}" y="${(beamTopY + hPx / 2 + 3).toFixed(1)}" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.8" font-weight="800" fill="${pal.text}">${_sdEsc(sp.tag)}</text>`);
       }
+      // Phase 8: per-span depth & elevation offset note below C/C dim (clear of section cut markers)
+      if (spanPx >= 95) {
+        const elTxt = sp.elevOffsetM ? `${sp.elevOffsetM > 0 ? '+' : ''}${sp.elevOffsetM.toFixed(2)} ม.` : '±0.00 ม.';
+        out.push(`<text x="${midPx.toFixed(1)}" y="${(yB + 16).toFixed(1)}" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="${pal.subText}">${sp.bwMm}×${sp.bhMm} · ระดับ ${elTxt}</text>`);
+      }
 
       // Section Cut Markers (1-1 on first span left, 2-2 on widest mid-span center, 3-3 on last span right)
       if (sIdx === 0) {
@@ -1313,12 +1319,12 @@
 
         out.push(`<polyline points="${pts.join(' ')}" fill="none" stroke="${barCol}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"${row.isExtra && pal.bw ? ' stroke-dasharray="6,3"' : ''}/>`);
 
-        // Hook length callouts
+        // Hook length callouts (explicit 12d hook note)
         if (p.hookLeftMm > 0) {
-          out.push(`<text x="${(xA - 4).toFixed(1)}" y="${(py + hookSign * 10 + 3).toFixed(1)}" text-anchor="end" font-family="ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="${barCol}">ขา ${p.hookLeftMm}</text>`);
+          out.push(`<text x="${(xA - 4).toFixed(1)}" y="${(py + hookSign * 10 + 3).toFixed(1)}" text-anchor="end" font-family="ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="${barCol}">12d=${p.hookLeftMm}</text>`);
         }
         if (p.hookRightMm > 0) {
-          out.push(`<text x="${(xB + 4).toFixed(1)}" y="${(py + hookSign * 10 + 3).toFixed(1)}" text-anchor="start" font-family="ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="${barCol}">ขา ${p.hookRightMm}</text>`);
+          out.push(`<text x="${(xB + 4).toFixed(1)}" y="${(py + hookSign * 10 + 3).toFixed(1)}" text-anchor="start" font-family="ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="${barCol}">12d=${p.hookRightMm}</text>`);
         }
 
         // Piece label pill (circled mark + qty-dia + cut length)
@@ -1482,6 +1488,169 @@
     </svg>`;
   }
 
+  // Phase 8: Model-driven "ต้องตรวจ" anchorage / embedment check helper
+  function _sdComputeEmbedmentChecks(shopData) {
+    const items = [];
+    const spans = (shopData && Array.isArray(shopData.spans)) ? shopData.spans : [];
+    const covMm = Number(shopData && shopData.coverMm) || 30;
+    const fc = Number(shopData && shopData.fcKsc) || 240;
+    const fy = Number(shopData && shopData.fyKsc) || 4000;
+
+    if (spans.length > 0) {
+      const first = spans[0];
+      const last = spans[spans.length - 1];
+      const reqLdhL = _sdCalcLdhMm(first.topBar ? first.topBar.mm : 16, fc, fy);
+      const availL = Math.max(80, Math.round((first.supLeft && first.supLeft.wMm ? first.supLeft.wMm : 250) - covMm - 20));
+      items.push({
+        code: 'EMB-L',
+        severity: availL >= reqLdhL ? 'OK' : 'FAIL',
+        title: `ระยะฝังหัวคานซ้าย (${first.supLeft ? first.supLeft.label : 'Start'})`,
+        detail: `มี ${availL} มม. เทียบเกณฑ์ l_dh = ${reqLdhL} มม.${availL < reqLdhL ? ' — ต้องตรวจ / เพิ่มขนาดเสาหรือลดขนาดเหล็ก *' : ''}`,
+        availMm: availL,
+        requiredMm: reqLdhL,
+        needsStar: availL < reqLdhL
+      });
+      const reqLdhR = _sdCalcLdhMm(last.topBar ? last.topBar.mm : 16, fc, fy);
+      const availR = Math.max(80, Math.round((last.supRight && last.supRight.wMm ? last.supRight.wMm : 250) - covMm - 20));
+      items.push({
+        code: 'EMB-R',
+        severity: availR >= reqLdhR ? 'OK' : 'FAIL',
+        title: `ระยะฝังหัวคานขวา (${last.supRight ? last.supRight.label : 'End'})`,
+        detail: `มี ${availR} มม. เทียบเกณฑ์ l_dh = ${reqLdhR} มม.${availR < reqLdhR ? ' — ต้องตรวจ / เพิ่มขนาดเสาหรือลดขนาดเหล็ก *' : ''}`,
+        availMm: availR,
+        requiredMm: reqLdhR,
+        needsStar: availR < reqLdhR
+      });
+    }
+
+    for (let i = 0; i < spans.length - 1; i++) {
+      const a = spans[i], b = spans[i + 1];
+      const dH = Math.abs((a.bhMm || 0) - (b.bhMm || 0));
+      const dEl = Math.abs((a.elevOffsetM || 0) - (b.elevOffsetM || 0));
+      if (dH >= 20 || dEl >= 0.02) {
+        items.push({
+          code: `STEP-${i + 1}`,
+          severity: 'WARN',
+          title: `เปลี่ยนระดับ/ความลึก (${a.tag} → ${b.tag})`,
+          detail: `Δh = ${dH} มม., ΔElev = ${(dEl * 1000).toFixed(0)} มม. — ต้องตรวจจุดบาก/ทาบเหล็ก *`,
+          availMm: dH,
+          requiredMm: 0,
+          needsStar: true
+        });
+      }
+    }
+
+    if (shopData && shopData.anyNeedsConfirm) {
+      items.push({
+        code: 'SPL-CHK',
+        severity: 'WARN',
+        title: 'จุดทาบเหล็ก/ปลอกใน (*)',
+        detail: 'มีรายการเหล็กทาบเกิน 50% หรือปลอก 4 ขา — รอวิศวกรยืนยันก่อนก่อสร้าง *',
+        availMm: 0,
+        requiredMm: 0,
+        needsStar: true
+      });
+    }
+
+    const mustCheckCount = items.filter(it => it.severity !== 'OK').length;
+    return { items, hasIssue: mustCheckCount > 0, mustCheckCount };
+  }
+
+  // Phase 8: Compact ISO 3D wireframe beam reference for overflow (-T01) schedule sheets
+  function _sdRenderCompactIsoRefSvg(shopData, x, y, w, h, pal) {
+    const spans = (shopData && Array.isArray(shopData.spans) && shopData.spans.length > 0) ? shopData.spans : [];
+    if (spans.length === 0) return '';
+    const totMm = Math.max(1000, spans.reduce((a, s) => a + (s.ccLenMm || 4000), 0));
+    const maxBh = Math.max(300, ...spans.map(s => s.bhMm || 500));
+    const scaleX = (w - 58) / totMm;
+    const scaleZ = Math.min(28, h * 0.36) / maxBh;
+    const baseY = y + h * 0.56;
+    const parts = [
+      `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#f8fafc" stroke="#0f172a" stroke-width="1"/>`,
+      `<text x="${x + 8}" y="${y + 13}" font-family="ui-monospace, Menlo, monospace" font-size="8.2" font-weight="800" fill="${pal.text}">ISO 3D REF (${spans.length} ช่วง)</text>`
+    ];
+    let accMm = 0;
+    const dxIso = 14, dyIso = -9;
+    spans.forEach(sp => {
+      const sx = x + 18 + accMm * scaleX;
+      const sw = Math.max(18, (sp.ccLenMm || 4000) * scaleX);
+      const sh = Math.max(10, (sp.bhMm || 500) * scaleZ);
+      const elOff = -Math.round((sp.elevOffsetM || 0) * 18);
+      const yT = baseY - sh * 0.5 + elOff;
+      parts.push(`<rect x="${sx.toFixed(1)}" y="${yT.toFixed(1)}" width="${sw.toFixed(1)}" height="${sh.toFixed(1)}" fill="${pal.bw ? '#e2e8f0' : '#dbeafe'}" stroke="#0f172a" stroke-width="0.9"/>`);
+      parts.push(`<polygon points="${sx.toFixed(1)},${yT.toFixed(1)} ${(sx + dxIso).toFixed(1)},${(yT + dyIso).toFixed(1)} ${(sx + sw + dxIso).toFixed(1)},${(yT + dyIso).toFixed(1)} ${(sx + sw).toFixed(1)},${yT.toFixed(1)}" fill="${pal.bw ? '#f1f5f9' : '#bfdbfe'}" stroke="#0f172a" stroke-width="0.8"/>`);
+      parts.push(`<text x="${(sx + sw / 2).toFixed(1)}" y="${(yT + sh + 10).toFixed(1)}" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="7.2" font-weight="700" fill="${pal.subText}">${_sdEsc(sp.tag)}</text>`);
+      accMm += (sp.ccLenMm || 4000);
+    });
+    return parts.join('\n');
+  }
+
+  // Phase 8: Overflow Schedule Page (-T01 style) with compact ISO 3D reference + "ต้องตรวจ" box
+  function buildShopDrawingOverflowSvg(shopData, pageItems, pageNum = 1, totalPages = 1, styleMode = 'bw') {
+    const pal = _sdPalette(styleMode);
+    const items = Array.isArray(pageItems) ? pageItems : [];
+    const emb = _sdComputeEmbedmentChecks(shopData);
+    const W = 1140;
+    const rowH = 24;
+    const tblTop = 148;
+    const tblH = 28 + Math.max(1, items.length) * rowH;
+    const chkH = 26 + Math.max(1, emb.items.length) * 16 + 8;
+    const stampH = window.rcHideDraftStamp ? 0 : 26;
+    const H = tblTop + tblH + 14 + chkH + 16 + stampH;
+
+    const cols = [
+      { x: 16,  w: 66,  align: 'middle', label: 'เบอร์' },
+      { x: 82,  w: 128, align: 'start',  label: 'ชนิด' },
+      { x: 210, w: 68,  align: 'middle', label: 'ขนาด' },
+      { x: 278, w: 66,  align: 'end',    label: 'จำนวน' },
+      { x: 344, w: 84,  align: 'end',    label: 'ยาวตัด (ม.)' },
+      { x: 428, w: 88,  align: 'end',    label: 'รวม (ม.)' },
+      { x: 516, w: 94,  align: 'end',    label: 'น้ำหนัก (กก.)' },
+      { x: 610, w: 514, align: 'start',  label: 'รูปเหล็ก / รายละเอียด (หน่วย: มม.)' }
+    ];
+    const parts = [];
+    parts.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>`);
+    parts.push(`<rect x="4" y="4" width="${W - 8}" height="${H - 8}" fill="#ffffff" stroke="#0f172a" stroke-width="2" rx="4"/>`);
+    parts.push(`<rect x="4" y="4" width="${W - 8}" height="44" fill="${pal.bw ? '#f8fafc' : '#0f172a'}"/>`);
+    parts.push(`<text x="18" y="25" font-family="system-ui, sans-serif" font-size="14.5" font-weight="800" fill="${pal.bw ? '#0f172a' : '#ffffff'}">T-2-T${String(pageNum).padStart(2, '0')} ตารางรายการเหล็กต่อเนื่อง (Overflow ${pageNum}/${totalPages}) — ${_sdEsc(shopData.lineTitle)}</text>`);
+    parts.push(`<text x="18" y="41" font-family="ui-monospace, Menlo, monospace" font-size="10.2" fill="${pal.bw ? '#475569' : '#cbd5e1'}">${_sdEsc(shopData.floorLabel)} | สต็อก ${shopData.stockLenM.toFixed(0)} ม. | ปลอกขอ 135° | f'c=${shopData.fcKsc}, fy=${shopData.fyKsc} ksc</text>`);
+
+    // Compact ISO 3D reference card
+    parts.push(_sdRenderCompactIsoRefSvg(shopData, 796, 56, 328, 76, pal));
+    parts.push(`<text x="18" y="76" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="${pal.text}">หน้าต่อเนื่องสำหรับตารางเหล็กหนาแน่น (ป้องกันการทับเส้นบอกระยะ/กรอบแบบ)</text>`);
+    parts.push(`<text x="18" y="96" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="${pal.subText}">จำนวนรายการในหน้านี้: ${items.length} รายการ | รวมทั้งแนว: ${(shopData.bbs || []).length} รายการ (${shopData.totalWeightKg.toFixed(2)} กก. สุทธิ)</text>`);
+
+    // Table Header
+    parts.push(`<rect x="16" y="${tblTop}" width="1108" height="26" fill="${pal.bw ? '#e2e8f0' : '#0f172a'}" stroke="#0f172a" stroke-width="1.2"/>`);
+    cols.forEach(c => {
+      const tx = c.align === 'middle' ? (c.x + c.w / 2) : (c.align === 'end' ? (c.x + c.w - 8) : (c.x + 8));
+      parts.push(`<text x="${tx.toFixed(1)}" y="${tblTop + 17}" text-anchor="${c.align}" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="${pal.bw ? '#0f172a' : '#ffffff'}">${_sdEsc(c.label)}</text>`);
+    });
+    items.forEach((it, idx) => {
+      const ry = tblTop + 26 + idx * rowH;
+      parts.push(`<rect x="16" y="${ry}" width="1108" height="${rowH}" fill="${idx % 2 === 1 ? '#f8fafc' : '#ffffff'}" stroke="#cbd5e1" stroke-width="0.8"/>`);
+      const vals = [`${it.circleMark} ${it.mark}`, it.role, it.dia, String(it.qty), it.cutLenM.toFixed(2), it.totalLenM.toFixed(2), it.weightKg.toFixed(2), it.shapeText + (it.needsConfirm ? '  *' : '')];
+      vals.forEach((v, ci) => {
+        const c = cols[ci];
+        const tx = c.align === 'middle' ? (c.x + c.w / 2) : (c.align === 'end' ? (c.x + c.w - 8) : (c.x + 8));
+        parts.push(`<text x="${tx.toFixed(1)}" y="${ry + 16}" text-anchor="${c.align}" font-family="${(ci === 0 || (ci >= 2 && ci <= 6)) ? 'ui-monospace, Menlo, monospace' : 'system-ui, sans-serif'}" font-size="10" font-weight="${ci === 0 || ci === 6 ? '800' : '600'}" fill="${pal.text}">${_sdEsc(v)}</text>`);
+      });
+    });
+
+    // "ต้องตรวจ" Embedment / Anchorage Callout Box
+    const chkY = tblTop + tblH + 10;
+    const chkFill = emb.hasIssue ? (pal.bw ? '#f1f5f9' : '#fffbeb') : (pal.bw ? '#f8fafc' : '#ecfdf5');
+    const chkStroke = emb.hasIssue ? (pal.bw ? '#0f172a' : '#d97706') : (pal.bw ? '#0f172a' : '#059669');
+    parts.push(`<rect x="16" y="${chkY}" width="1108" height="${chkH}" rx="4" fill="${chkFill}" stroke="${chkStroke}" stroke-width="1.2"/>`);
+    parts.push(`<text x="26" y="${chkY + 17}" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="${chkStroke}">${emb.hasIssue ? '⚠ ต้องตรวจ (Anchorage / Embedment Check) *' : '✓ ตรวจสอบระยะฝัง/ยึดรั้ง (ผ่านเกณฑ์เบื้องต้น)'}</text>`);
+    emb.items.forEach((ci, idx) => {
+      parts.push(`<text x="30" y="${chkY + 34 + idx * 16}" font-family="ui-monospace, Menlo, monospace" font-size="9.2" font-weight="${ci.needsStar ? '800' : '600'}" fill="${pal.text}">[${ci.severity}] ${ci.code} — ${_sdEsc(ci.title)}: ${_sdEsc(ci.detail)}</text>`);
+    });
+
+    parts.push(_sdDraftStampBanner(W, H - 28, pal));
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${parts.join('\n')}</svg>`;
+  }
+
   function buildShopDrawingT2Svg(shopData, styleMode = 'bw') {
     const pal = _sdPalette(styleMode);
     const secSvg = renderBeamSectionsSVG(shopData, styleMode);
@@ -1546,7 +1715,9 @@
     tblParts.push(`<text x="${(516 + 94 - 8).toFixed(1)}" y="${totY + 17}" text-anchor="end" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="900" fill="${pal.bw ? '#0f172a' : '#1d4ed8'}">${shopData.totalWeightKg.toFixed(2)} กก.</text>`);
     tblParts.push(`<text x="618" y="${totY + 17}" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="${pal.subText}">ปลอกทั้งหมดใช้ขอ 135°${shopData.anyNeedsConfirm ? ' • * รอวิศวกรยืนยัน' : ''}</text>`);
 
-    // Compact Lap-Length Reference Box (มยผ. vs ACI 318 Class B)
+    // Compact Lap-Length Reference Box (มยผ. vs ACI 318 Class B) + Model-Driven "ต้องตรวจ" Box
+    const emb = _sdComputeEmbedmentChecks(shopData);
+    const embBoxH = 24 + Math.max(1, emb.items.length) * 15 + 8;
     const lapY = tblTop + tblH + 8;
     const lapParts = [];
     lapParts.push(`<rect x="16" y="${lapY}" width="1108" height="${lapBoxH}" rx="4" fill="${pal.bw ? '#f8fafc' : '#f1f5f9'}" stroke="#0f172a" stroke-width="1"/>`);
@@ -1555,16 +1726,26 @@
     const lapSummary = lapRows.map(r => `${r.dia}: ${r.aciClassBMm} / ${r.dpt40Mm} / ${r.dpt50Mm} มม.`).join('   |   ');
     lapParts.push(`<text x="26" y="${lapY + 52}" font-family="ui-monospace, Menlo, monospace" font-size="9.6" font-weight="800" fill="${pal.text}">${_sdEsc(lapSummary)}</text>`);
 
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
-      <rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>
-      <rect x="4" y="4" width="${W - 8}" height="${H - 8}" fill="#ffffff" stroke="#0f172a" stroke-width="2" rx="4"/>
+    const embY = lapY + lapBoxH + 8;
+    const embFill = emb.hasIssue ? (pal.bw ? '#f1f5f9' : '#fffbeb') : (pal.bw ? '#f8fafc' : '#ecfdf5');
+    const embStroke = emb.hasIssue ? (pal.bw ? '#0f172a' : '#d97706') : (pal.bw ? '#0f172a' : '#059669');
+    lapParts.push(`<rect x="16" y="${embY}" width="1108" height="${embBoxH}" rx="4" fill="${embFill}" stroke="${embStroke}" stroke-width="1.2"/>`);
+    lapParts.push(`<text x="26" y="${embY + 16}" font-family="system-ui, sans-serif" font-size="10.2" font-weight="800" fill="${embStroke}">${emb.hasIssue ? '4) ⚠ ต้องตรวจ (ระยะฝัง / Anchorage Check) *' : '4) ✓ ตรวจสอบระยะฝัง/ยึดรั้ง (ผ่านเกณฑ์เบื้องต้น)'}</text>`);
+    emb.items.forEach((ci, idx) => {
+      lapParts.push(`<text x="30" y="${embY + 32 + idx * 15}" font-family="ui-monospace, Menlo, monospace" font-size="9.1" font-weight="${ci.needsStar ? '800' : '600'}" fill="${pal.text}">[${ci.severity}] ${ci.code} — ${_sdEsc(ci.title)}: ${_sdEsc(ci.detail)}</text>`);
+    });
+    const H2 = embY + embBoxH + 14 + stampH;
+
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H2}" width="${W}" height="${H2}">
+      <rect x="0" y="0" width="${W}" height="${H2}" fill="#ffffff"/>
+      <rect x="4" y="4" width="${W - 8}" height="${H2 - 8}" fill="#ffffff" stroke="#0f172a" stroke-width="2" rx="4"/>
       <rect x="4" y="4" width="${W - 8}" height="44" fill="${pal.bw ? '#f8fafc' : '#0f172a'}"/>
       <text x="18" y="25" font-family="system-ui, sans-serif" font-size="15" font-weight="800" fill="${pal.bw ? '#0f172a' : '#ffffff'}">T-2 รูปตัดหน้าตัดคาน &amp; ตารางรายการเหล็ก (BBS) — ${_sdEsc(shopData.lineTitle)}</text>
       <text x="18" y="41" font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="${pal.bw ? '#475569' : '#cbd5e1'}">${_sdEsc(shopData.floorLabel)} | สต็อก ${shopData.stockLenM.toFixed(0)} ม. | f'c=${shopData.fcKsc} ksc, fy=${shopData.fyKsc} ksc</text>
       <svg x="10" y="54" width="1120" height="${secH}" viewBox="0 0 1120 ${secH}">${stripRoot(secSvg)}</svg>
       ${tblParts.join('\n')}
       ${lapParts.join('\n')}
-      ${_sdDraftStampBanner(W, H - 28, pal)}
+      ${_sdDraftStampBanner(W, H2 - 28, pal)}
     </svg>`;
   }
 
@@ -1769,7 +1950,20 @@
                 </tr>`).join('')}
             </tbody>
           </table>
-        </div>`;
+        </div>
+        ${(() => {
+          const emb = _sdComputeEmbedmentChecks(shopData);
+          const boxCls = emb.hasIssue
+            ? 'border-amber-500/60 bg-amber-950/35 text-amber-100'
+            : 'border-emerald-500/60 bg-emerald-950/30 text-emerald-100';
+          return `<div id="sd-emb-check-box" class="mt-3 rounded-xl border p-2.5 text-[11px] space-y-1 ${boxCls}">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="font-black">${emb.hasIssue ? '⚠ ต้องตรวจ (Anchorage / Embedment Check) *' : '✓ ตรวจสอบระยะฝัง/ยึดรั้ง (ผ่านเกณฑ์เบื้องต้น)'}</span>
+              <span class="font-mono text-[9.5px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold">NOT FOR ISSUE</span>
+            </div>
+            ${emb.items.map(ci => `<div class="font-mono text-[10px]"><b>[${ci.severity}] ${ci.code}</b> — ${_sdEsc(ci.title)}: ${_sdEsc(ci.detail)}</div>`).join('')}
+          </div>`;
+        })()}`;
     }
   }
 
@@ -1921,8 +2115,8 @@
     const aT2 = upsertAsset(`sd_t2_${safeKey}_f${data.floor}`, `T-2 ${data.lineTitle}`, t2Svg);
 
     slState.paper = 'A3L';
-    // Replace previous auto-generated S-SD1 / S-SD2 sheets cleanly so re-sending doesn't clutter
-    slState.sheets = slState.sheets.filter(sh => !/^S-SD[12]$/i.test(sh.id || ''));
+    // Replace previous auto-generated S-SD* / S-014* / S-015* sheets cleanly so re-sending doesn't clutter
+    slState.sheets = slState.sheets.filter(sh => !/^(S-SD[12]|S-014|S-015(-T\d+)?)$/i.test(sh.id || ''));
     if (slState.sheets.length === 0) {
       slState.sheets.push({ id: 'S-01', title: 'แบบขยายหน้าตัดคานและฐานราก คสล.', items: [] });
     }
@@ -1930,8 +2124,8 @@
     const firstIdx = slState.sheets.length;
     // Safe A3L placement: x=12, y=12, wMm=396, hMm=238 -> y+h = 250 mm < 255 mm (clear of A3L Title Block)
     slState.sheets.push({
-      id: 'S-SD1',
-      title: `T-1 แบบผูกเหล็กคาน & คลี่เหล็ก — ${data.lineTitle}`,
+      id: 'S-014',
+      title: `S-014 (T-1) แบบผูกเหล็กคานต่อเนื่อง & คลี่เหล็ก — ${data.lineTitle}`,
       items: [{
         id: `it_sd_t1_${Date.now().toString(36)}`,
         name: aT1.name,
@@ -1948,8 +2142,8 @@
       }]
     });
     slState.sheets.push({
-      id: 'S-SD2',
-      title: `T-2 รูปตัดคาน & รายการเหล็ก BBS — ${data.lineTitle}`,
+      id: 'S-015',
+      title: `S-015 (T-2) รูปตัดคาน & รายการเหล็ก BBS — ${data.lineTitle}`,
       items: [{
         id: `it_sd_t2_${(Date.now() + 1).toString(36)}`,
         name: aT2.name,
@@ -1966,12 +2160,42 @@
       }]
     });
 
+    // Phase 8: Automatic overflow schedule pages (-T01, -T02, ...) when BBS > 10 rows
+    const ROWS_PER_PAGE = 10;
+    const allBbs = Array.isArray(data.bbs) ? data.bbs : [];
+    const overflowCount = Math.max(0, Math.ceil((allBbs.length - ROWS_PER_PAGE) / ROWS_PER_PAGE));
+    for (let p = 0; p < overflowCount; p++) {
+      const slice = allBbs.slice((p + 1) * ROWS_PER_PAGE, (p + 2) * ROWS_PER_PAGE);
+      const ovId = `S-015-T${String(p + 1).padStart(2, '0')}`;
+      const ovSvg = buildShopDrawingOverflowSvg(data, slice, p + 1, overflowCount, sdState.styleMode);
+      const aOv = upsertAsset(`sd_ov_${safeKey}_f${data.floor}_p${p + 1}`, `${ovId} ${data.lineTitle}`, ovSvg);
+      slState.sheets.push({
+        id: ovId,
+        title: `${ovId} ตารางรายการเหล็กต่อเนื่อง (Overflow ${p + 1}/${overflowCount}) — ${data.lineTitle}`,
+        items: [{
+          id: `it_sd_ov_${p}_${Date.now().toString(36)}`,
+          name: aOv.name,
+          type: 'imported_svg',
+          assetId: aOv.id,
+          x: 12,
+          y: 12,
+          sourceScale: 25,
+          scaleFactor: 1.0,
+          originPreset: 'Top-Left',
+          wMm: 396,
+          hMm: 238,
+          props: { shopDrawingSheet: ovId, lineKey: data.lineKey }
+        }]
+      });
+    }
+
     slState.activeSheetIdx = firstIdx;
     slState.selectedItemId = slState.sheets[firstIdx].items[0].id;
     if (typeof slRenderAll === 'function' && !document.getElementById('sheet-layout-modal')?.classList.contains('hidden')) {
       slRenderAll();
     }
-    sdShowToast(`ส่งแบบผูกเหล็กคานลงแผ่น A3L (S-SD1: T-1 และ S-SD2: T-2) แล้ว`, firstIdx);
+    const ovNote = overflowCount > 0 ? ` + แผ่นต่อ ${overflowCount} แผ่น (S-015-T01…)` : '';
+    sdShowToast(`ส่งแบบผูกเหล็กคานลงแผ่น A3L (S-014, S-015${ovNote}) แล้ว`, firstIdx);
   }
 
   // Close #sd-modal cleanly on Escape
@@ -1992,6 +2216,8 @@
   window.renderBeamSectionsSVG = renderBeamSectionsSVG;
   window.buildShopDrawingT1Svg = buildShopDrawingT1Svg;
   window.buildShopDrawingT2Svg = buildShopDrawingT2Svg;
+  window.computeBeamEmbedmentChecks = _sdComputeEmbedmentChecks;
+  window.buildShopDrawingOverflowSvg = buildShopDrawingOverflowSvg;
   window.openBeamShopDrawingModal = openBeamShopDrawingModal;
   window.closeBeamShopDrawingModal = closeBeamShopDrawingModal;
   window.sdRenderModal = sdRenderModal;

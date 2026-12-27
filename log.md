@@ -116,6 +116,23 @@
   - `runInternalSelfAudit()` → `4/4 passed` (`508 IDs, ซ้ำ 0`, `Data v10.80 | Title ตรงกัน`)
   - Playwright `390×844` mobile check → all 4 `supportType` modes verified (`hinge`: top `none`/0, `landing_1`: top `one`/9, `continuous_slab`/`landing_2`: top `both`/9; bottom starter 9, `L/4 = 860 mm`, `135°`, `NOT FOR ISSUE`, thin-waist `* รอวิศวกรยืนยัน`), zero overflow (`390 === 390`), `0` console/page errors.
 
+## 2026-12-27 — Phase 8 (`v10.81`) — A3 Multi-Span Beam Schedule & Embedment Check
+- **Status:** Completed on `v10.81` (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes:**
+  - `core/shop-drawing.js`:
+    - Stored `elevOffsetM` per span in `generateBeamShopDrawing()` and rendered per-span `bw×bh · ระดับ ±0.00 ม.` notes in `renderBeamElevationSVG()`.
+    - Upgraded exploded bar hook callouts in `renderBeamExplodedBarsSVG()` to explicit `12d=<mm>`.
+    - Added model-driven `_sdComputeEmbedmentChecks()` (exposed as `window.computeBeamEmbedmentChecks`) checking exterior support available embedment vs required `l_dh`, adjacent span depth/elevation steps (`STEP-*`), and splice confirmation flags (`SPL-CHK`), rendered in `#sd-emb-check-box` (`sdRenderModal`), T-2 SVG export (`buildShopDrawingT2Svg`), and overflow pages (`buildShopDrawingOverflowSvg`).
+    - Added `_sdRenderCompactIsoRefSvg()` and `buildShopDrawingOverflowSvg()` (`-T01` overflow schedule pages with compact ISO 3D wireframe reference, `ต้องตรวจ` box, `NOT FOR ISSUE`, and `*` markers).
+    - Updated `sdSendToA3L()` to emit `S-014` (T-1), `S-015` (T-2), and automatic `S-015-T01`, `S-015-T02`, ... overflow pages when `bbs.length > 10`.
+  - Renamed `RC_Plan_Pro_v10.80.html` → `RC_Plan_Pro_v10.81.html` (byte-for-byte synced with `index.html`), updated version strings in `index.html`, `manifest.json`, `render/svg-sheet.js`, `RULES.md`, and bumped `CACHE_NAME` in `sw.js` to `rc-plan-pro-v10.81`.
+- **Verified By:**
+  - `node --check core/shop-drawing.js render/svg-sheet.js sw.js` → passed
+  - `cmp -s index.html RC_Plan_Pro_v10.81.html` → identical
+  - `git diff core/rc-design.js` → empty (`calculateBOQ()` unchanged)
+  - `runInternalSelfAudit()` → `4/4 passed` (`508 IDs, ซ้ำ 0`, `Data v10.81 | Title ตรงกัน`)
+  - Playwright `390×844` mobile check → T-1 has `ระดับ` & `12d=`, T-2 has `EMB-L` & `NOT FOR ISSUE`, overflow page has `ISO 3D REF` & `T-2-T01`; model-driven embedment check flips from `hasIssue: true` (`EMB-L:FAIL, EMB-R:FAIL, STEP-1:WARN, STEP-2:WARN`) on narrow/stepped model to `hasIssue: false` on wide/uniform model; `S-014` & `S-015` created; zero overflow (`390 === 390`), `0` console/page errors.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
