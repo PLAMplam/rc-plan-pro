@@ -54,6 +54,20 @@
   - `#r3d-cam-bar` (`Iso`/`Top`/`Front`/`Side`/`Fit`), `#r3d-layers`, `#r3d-jd-tab`, `#r3d-jd-snap-btn` (`r3dSendJointSnapshotToA3L` → `r3dCaptureJoint3DSnapshotSvg` PNG-in-SVG) all verified present.
   - Playwright `390×844` mobile check → zero horizontal overflow on document and `#jd-modal`; `0` console/page errors.
 
+## 2026-12-27 — Phase 5 (`v10.78`) — Lapin-Style 3D Analysis Results Panel
+- **Status:** Completed on `v10.78` (`calculateBOQ()` untouched, `0.00` diff; no ES modules).
+- **Changes:**
+  - Added collapsible Lapin-style Analysis Results Card (`#lapin-3d-results-card`, `toggleLapin3DResultsCard()`) inside `#dc-3d-overlay-body` with 5-mode switcher (`Off` / `Moment` / `Shear` / `Axial` / `Deflection`, `setLapin3DForceMode()`), polar legend (`+ แดง` / `− น้ำเงิน`), Scale slider (`#rng-3d-diag-scale` + `#lbl-3d-diag-scale`), live peak/critical callout (`#lapin-3d-peak-val`), and auto-cull toggle (`#chk-3d-label-cull`, default ON).
+  - Upgraded `draw3DSingle()` to render **Axial** (`Pu` in kN from `takedown.colAxialTon`) and **Deflection** (`δ` in mm from `bInfo.deltaMm`) alongside **Moment** (`My`, kN·m) and **Shear** (`Vz`, kN), with zoom-based distance culling (`zoom3D < 0.72` hides secondary diagram labels, `< 0.45` hides automatic peak pill, `< 0.60` hides column load tags).
+  - Kept `<select id="sel-3d-diagram">` synced for backward compatibility.
+  - Renamed `RC_Plan_Pro_v10.77.html` → `RC_Plan_Pro_v10.78.html` (byte-for-byte synced with `index.html`), updated version strings in `index.html`, `manifest.json`, `render/svg-sheet.js`, `RULES.md`, and bumped `CACHE_NAME` in `sw.js` to `rc-plan-pro-v10.78`.
+- **Verified By:**
+  - `node --check render/svg-sheet.js sw.js` → passed
+  - `cmp -s index.html RC_Plan_Pro_v10.78.html` → passed (identical)
+  - `git diff core/rc-design.js` → empty (`calculateBOQ()` unchanged)
+  - `runInternalSelfAudit()` → `4/4 passed` (`451 IDs, ซ้ำ 0`, `Data v10.78 | Title ตรงกัน`)
+  - Playwright `390×844` mobile check → all modes verified (`my`: `B1(F1) -9.89 kN·m`, `vz`: `B1(F1) +12.36 kN`, `axial`: `C1(F1) +19.62 kN`, `deflect`: `B1(F1) -0.12 mm`, `none`: `Off`), Scale `1.5×`, collapse/expand toggles work, auto-cull enabled at `zoom3D = 0.4`, zero horizontal overflow (`390 === 390`), `0` console/page errors.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
