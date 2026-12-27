@@ -21193,8 +21193,142 @@
       });
     }
 
+    // --- PHASE 11 (S-11 STYLE): PRECAST PLANK SLAB (PS) DUAL CROSS-SECTION SVG ---
+    function renderPrecastSlabS11SVG(spec, styleMode = 'bw') {
+      const pal = _jdPalette(styleMode);
+      const W = 760, H = 560;
+      const d = (spec && spec.dims) ? spec.dims : {};
+      const slabTag = d.slabRTag || d.slabLTag || 'S1';
+      const customMesh = d.slabRTemp || d.slabLTemp || '';
+      const meshLabel = customMesh ? `ตะแกรง ${customMesh} (ลวดตะแกรงหรือเหล็ก)` : 'ตะแกรง RB6@0.20 (ลวดตะแกรงหรือเหล็ก)';
+      const meshAssumed = !customMesh;
+      const llKgM2 = Number(d.liveLoadKgM2 || (typeof window !== 'undefined' && window.slabLiveLoadKgM2) || 200);
+      const llAssumed = !d.liveLoadKgM2;
+      const plankThkM = 0.05;
+      const toppingThkM = 0.05;
+      const totalThkM = plankThkM + toppingThkM;
+      const spanLM = Math.max(1.5, Number(d.refSpanM) || 3.50);
+      const widthBM = Math.max(1.5, Number(d.widthBM) || spanLM);
+      const anyStar = meshAssumed || llAssumed;
+
+      const frame = _jdSvgWrapHeader(
+        W, H, pal,
+        `แบบขยายแผ่นพื้นสำเร็จรูป PS (${slabTag}) — S-11 Style`,
+        `รูปตัด A-A (แนว L) & รูปตัด B-B (แนว B) • SCALE 1:20 • ความหนารวม ${totalThkM.toFixed(2)} ม.`,
+        (spec && spec.status) ? spec.status : 'OK'
+      );
+      const ink = '#0f172a';
+      const sub = pal.bw ? '#334155' : '#475569';
+      const plankFill = pal.bw ? '#e2e8f0' : '#f1f5f9';
+      const topFill = pal.bw ? '#f8fafc' : '#dbeafe';
+      const meshCol = pal.bw ? '#0f172a' : '#dc2626';
+      const body = [];
+
+      // Reusable 3 crisp dashed leader callouts at top-right of each section
+      const drawS11Callouts = (sx, sy, sw, topH, plankH) => {
+        const lx = sx + sw * 0.62;
+        const textX = sx + sw + 28;
+        const leaders = [
+          { yTarget: sy + topH * 0.52, yLbl: sy - 28, txt: meshLabel + (meshAssumed ? ' *' : ''), col: meshCol },
+          { yTarget: sy + topH * 0.24, yLbl: sy - 8,  txt: `คอนกรีตทับหน้าหนา ${toppingThkM.toFixed(2)}`, col: ink },
+          { yTarget: sy + topH + plankH * 0.55, yLbl: sy + 14, txt: `แผ่นพื้นสำเร็จรูป PS หนา ${plankThkM.toFixed(2)} (นน.จร ${llKgM2} กก./ตร.ม.)${llAssumed ? ' *' : ''}`, col: ink }
+        ];
+        leaders.forEach((ld, idx) => {
+          const hitX = lx + idx * 14;
+          body.push(`<polyline points="${hitX.toFixed(1)},${ld.yTarget.toFixed(1)} ${hitX.toFixed(1)},${ld.yLbl.toFixed(1)} ${(textX - 4).toFixed(1)},${ld.yLbl.toFixed(1)}" fill="none" stroke="${ld.col}" stroke-width="1.05" stroke-dasharray="4,2"/>`);
+          body.push(`<circle cx="${hitX.toFixed(1)}" cy="${ld.yTarget.toFixed(1)}" r="2.2" fill="${ld.col}"/>`);
+          body.push(`<text x="${textX.toFixed(1)}" y="${(ld.yLbl + 3.5).toFixed(1)}" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="${ld.col}">${_jdEscXml(ld.txt)}</text>`);
+        });
+      };
+
+      const drawSectionShell = (secTitle, dimTxt, sx, sy, sw, isTransverse) => {
+        const topH = 26;
+        const plankH = 26;
+        const totalH = topH + plankH;
+
+        // Concrete topping (0.05) + Precast PS plank (0.05)
+        body.push(`<rect x="${sx}" y="${sy}" width="${sw}" height="${topH}" fill="${topFill}" stroke="${ink}" stroke-width="1.35"/>`);
+        body.push(`<rect x="${sx}" y="${sy + topH}" width="${sw}" height="${plankH}" fill="${plankFill}" stroke="${ink}" stroke-width="1.5"/>`);
+
+        // Left & right bearing seat hints on A-A longitudinal view
+        if (!isTransverse) {
+          body.push(`<rect x="${sx - 18}" y="${sy + topH}" width="18" height="${plankH + 26}" fill="${pal.bw ? '#f1f5f9' : '#e2e8f0'}" stroke="${ink}" stroke-width="1.2" stroke-dasharray="4,2"/>`);
+          body.push(`<rect x="${sx + sw}" y="${sy + topH}" width="18" height="${plankH + 26}" fill="${pal.bw ? '#f1f5f9' : '#e2e8f0'}" stroke="${ink}" stroke-width="1.2" stroke-dasharray="4,2"/>`);
+          // Longitudinal wiremesh bar line in topping
+          body.push(`<line x1="${sx + 4}" y1="${sy + topH * 0.52}" x2="${sx + sw - 4}" y2="${sy + topH * 0.52}" stroke="${meshCol}" stroke-width="1.8"/>`);
+          // Bottom prestressed strand hint
+          body.push(`<line x1="${sx + 4}" y1="${sy + topH + plankH - 7}" x2="${sx + sw - 4}" y2="${sy + topH + plankH - 7}" stroke="${ink}" stroke-width="1.2" stroke-dasharray="6,3"/>`);
+        } else {
+          // Transverse view B-B: PS plank joints (every ~0.35m) + wiremesh dots spaced @0.20
+          const nPlanks = Math.max(4, Math.min(10, Math.round(widthBM / 0.35)));
+          for (let p = 1; p < nPlanks; p++) {
+            const jx = sx + (sw * p) / nPlanks;
+            body.push(`<line x1="${jx.toFixed(1)}" y1="${sy + topH}" x2="${jx.toFixed(1)}" y2="${sy + totalH}" stroke="${ink}" stroke-width="1.35"/>`);
+          }
+          const nDots = Math.max(6, Math.min(16, Math.round(widthBM / 0.20)));
+          body.push(`<line x1="${sx + 4}" y1="${sy + topH * 0.52}" x2="${sx + sw - 4}" y2="${sy + topH * 0.52}" stroke="${meshCol}" stroke-width="1.2" stroke-dasharray="3,2"/>`);
+          for (let i = 1; i < nDots; i++) {
+            const dx = sx + (sw * i) / nDots;
+            body.push(`<circle cx="${dx.toFixed(1)}" cy="${(sy + topH * 0.52).toFixed(1)}" r="2.6" fill="${meshCol}"/>`);
+          }
+        }
+
+        // Total thickness dimension 0.10 at left edge
+        const tDimX = sx - 32;
+        body.push(`<line x1="${tDimX}" y1="${sy}" x2="${tDimX}" y2="${sy + totalH}" stroke="${ink}" stroke-width="1"/>`);
+        body.push(`<line x1="${tDimX - 5}" y1="${sy}" x2="${sx - 2}" y2="${sy}" stroke="${sub}" stroke-width="0.8"/>`);
+        body.push(`<line x1="${tDimX - 5}" y1="${sy + totalH}" x2="${sx - 2}" y2="${sy + totalH}" stroke="${sub}" stroke-width="0.8"/>`);
+        body.push(`<text x="${tDimX - 7}" y="${(sy + totalH / 2 + 3.5).toFixed(1)}" text-anchor="end" font-family="ui-monospace, Menlo, monospace" font-size="10.2" font-weight="800" fill="${ink}">${totalThkM.toFixed(2)}</text>`);
+
+        // Overall span/width dimension line (L or B) below
+        const dy = sy + totalH + 34;
+        body.push(`<line x1="${sx}" y1="${dy}" x2="${sx + sw}" y2="${dy}" stroke="${ink}" stroke-width="1.1"/>`);
+        body.push(`<line x1="${sx}" y1="${sy + totalH + 4}" x2="${sx}" y2="${dy + 6}" stroke="${sub}" stroke-width="0.8"/>`);
+        body.push(`<line x1="${sx + sw}" y1="${sy + totalH + 4}" x2="${sx + sw}" y2="${dy + 6}" stroke="${sub}" stroke-width="0.8"/>`);
+        body.push(`<line x1="${sx - 4}" y1="${dy + 4}" x2="${sx + 4}" y2="${dy - 4}" stroke="${ink}" stroke-width="1.3"/>`);
+        body.push(`<line x1="${sx + sw - 4}" y1="${dy + 4}" x2="${sx + sw + 4}" y2="${dy - 4}" stroke="${ink}" stroke-width="1.3"/>`);
+        body.push(`<text x="${(sx + sw / 2).toFixed(1)}" y="${dy - 5}" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="800" fill="${ink}">${_jdEscXml(dimTxt)}</text>`);
+
+        // 3 crisp dashed leader callouts at top-right
+        drawS11Callouts(sx, sy, sw, topH, plankH);
+
+        // Section title
+        body.push(`<text x="${(sx + sw / 2).toFixed(1)}" y="${dy + 22}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="${ink}">${_jdEscXml(secTitle)}</text>`);
+        body.push(`<text x="${(sx + sw / 2).toFixed(1)}" y="${dy + 36}" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="700" fill="${sub}">SCALE 1:20</text>`);
+      };
+
+      // Section 1: รูปตัด A-A S1 (แนว L)
+      drawSectionShell(`รูปตัด A-A ${slabTag} (แนว L)`, `L = ${spanLM.toFixed(2)} ม.`, 82, 134, 340, false);
+
+      // Divider
+      body.push(`<line x1="24" y1="290" x2="${W - 24}" y2="290" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="6,4"/>`);
+
+      // Section 2: รูปตัด B-B S1 (แนว B)
+      drawSectionShell(`รูปตัด B-B ${slabTag} (แนว B)`, `B = ${widthBM.toFixed(2)} ม.`, 82, 360, 340, true);
+
+      // Footer draft stamp & * note
+      if (!window.rcHideDraftStamp) {
+        const stCol = pal.bw ? '#0f172a' : '#b91c1c';
+        body.push(`<rect x="16" y="${H - 36}" width="${W - 32}" height="24" rx="3" fill="${pal.bw ? '#f8fafc' : '#fef2f2'}" stroke="${stCol}" stroke-width="1.2"/>`);
+        body.push(`<text x="${W / 2}" y="${H - 20}" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="800" fill="${stCol}">NOT FOR ISSUE — แบบช่วยออกแบบ ห้ามใช้ก่อสร้างจนกว่าวิศวกรจะลงนาม${anyStar ? '  (* รอวิศวกรยืนยัน)' : ''}</text>`);
+      }
+
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+        ${frame.defs || ''}
+        <rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>
+        <rect x="4" y="4" width="${W - 8}" height="${H - 8}" fill="none" stroke="#0f172a" stroke-width="1.6" rx="4"/>
+        ${frame.header || ''}
+        ${body.join('\n')}
+        ${frame.footer || ''}
+      </svg>`;
+    }
+    window.renderPrecastSlabS11SVG = renderPrecastSlabS11SVG;
+
     // --- PHASE 2 LAYER 3A: PURE SVG RENDERER — SLAB–BEAM ---
     function renderSlabBeamSVG(spec, styleMode = 'color') {
+      if (spec && spec.type === 'SL-PRECAST') {
+        return renderPrecastSlabS11SVG(spec, styleMode);
+      }
       const pal = _jdPalette(styleMode);
       const W = 760, H = 520;
       const d = spec.dims;

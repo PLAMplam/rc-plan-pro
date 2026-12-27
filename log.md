@@ -181,6 +181,19 @@
   - `runInternalSelfAudit()` → `4/4 passed` (`511 IDs, ซ้ำ 0`, `Data v10.83 | Title ตรงกัน`)
   - Playwright desktop screenshot of actual `ST-01` A3 canvas (`st01_a3_ep430_zoom.png`) + `390×844` mobile check (`0` overflow, `0` console/page errors).
 
+## 2026-12-27 — S-11 Style Precast Plank Slab (`PS`) Detail (`v10.83.2`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes:**
+  - Added `renderPrecastSlabS11SVG(spec, styleMode)` (exposed as `window.renderPrecastSlabS11SVG`) and delegated `spec.type === 'SL-PRECAST'` inside `renderSlabBeamSVG()` in `index.html` (synced byte-for-byte to `RC_Plan_Pro_v10.83.html`):
+    - Renders both **`รูปตัด A-A S1 (แนว L)`** (`1:20`) and **`รูปตัด B-B S1 (แนว B)`** (`1:20`) with `0.05` PS plank + `0.05` topping = **`0.10`** total thickness, plank joints, and wiremesh dots spaced `@0.20`.
+    - 3 crisp dashed leader callouts at top-right reading actual model mesh/live load when customized (defaulting to `ตะแกรง RB6@0.20 (ลวดตะแกรงหรือเหล็ก) *` & `แผ่นพื้นสำเร็จรูป PS หนา 0.05 (นน.จร 200 กก./ตร.ม.) *` with `*` assumption markers).
+    - Overall `L` / `B` dimension lines below, `0.10` total thickness at left edge, crisp outer frame, and `NOT FOR ISSUE` stamp.
+  - Bumped `CACHE_NAME` in `sw.js` to `rc-plan-pro-v10.83.2`.
+- **Verified By:**
+  - `node --check sw.js`, `cmp -s index.html RC_Plan_Pro_v10.83.html`, `git diff core/rc-design.js` (empty)
+  - `runInternalSelfAudit()` → `4/4 passed` (`512 IDs, ซ้ำ 0`, `Data v10.83 | Title ตรงกัน`)
+  - Playwright visual screenshot (`ps_slab_s11_v2.png`) + `390×844` mobile check (`0` overflow, `0` console/page errors).
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
