@@ -84,6 +84,24 @@
   - `runInternalSelfAudit()` → `4/4 passed` (`467 IDs, ซ้ำ 0`, `Data v10.79 | Title ตรงกัน`)
   - Playwright `390×844` mobile check → `#p6-layer-card` visible, `B/W` synced, all 5 footing summary columns present (`F1`: `0.32 m³`, lean `0.0405 m³`, sand `0.0405 m³`, formwork `1.60 m²`, rebar `36.32 kg`), zero horizontal overflow (`390 === 390`), `0` console/page errors.
 
+## 2026-12-27 — Phase 7 (`v10.80`) — 3D Stair + X-Ray + A4 KaTeX
+- **Status:** Completed on `v10.80` (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes:**
+  - Added classic global script `core/stair-design.js` (also added to `sw.js` `PRECACHE_ASSETS`):
+    - Stair engine (`calculateStairSpec`) supporting `Straight` / `U-turn` / `L-shape` / `Cantilever`, beam-supported & cantilevered landing, inputs (`W`, `H`, `t`, `R`, `T`, `Ll`, `SDL`, `LL`, `fc'`, `fy`).
+    - Thai Ministerial Regulation 2566 & ACI 318 checks (`W >= 0.90 m`, `R <= 200 mm`, `T >= 220 mm`, `2R+T`, `h_min = L/20` or `L/10` cantilever, `d`, horizontal-projection loads `w_waist`/`w_step`/`w_u`, `M_u`), bar/tie counts via `ceil(span/spacing)+1`, `ขอ 135°` default hooks, `NOT FOR ISSUE` stamp, and `*` markers.
+    - Connected 3D stair flights & landings (`drawStairIn3D`) hooked into `draw3DSingle()`, with translucent X-Ray concrete shell (`opacity: 0.18`, `depthWrite: false` via `getStair3DGeometry()`) and visible interior stair rebar.
+    - 2D plan rotation toggle (`0° / 90° / 180° / 270°`, `stCycleRotation()`, `drawStairIn2DPlan`) hooked into `renderPlanContent()`.
+    - Printable A4 calculation report (`stBuildA4ReportHtml`) using **KaTeX** (classic script) with automatic offline-safe formatted HTML math fallback for `file://`.
+  - Added `#st-nav-btn` and `#st-modal` (all new HTML IDs prefixed with `st-`) in `index.html`.
+  - Renamed `RC_Plan_Pro_v10.79.html` → `RC_Plan_Pro_v10.80.html` (byte-for-byte synced with `index.html`), updated version strings in `index.html`, `manifest.json`, `render/svg-sheet.js`, `RULES.md`, and bumped `CACHE_NAME` in `sw.js` to `rc-plan-pro-v10.80`.
+- **Verified By:**
+  - `node --check core/stair-design.js render/svg-sheet.js sw.js` → passed
+  - `cmp -s index.html RC_Plan_Pro_v10.80.html` → passed (identical)
+  - `git diff core/rc-design.js` → empty (`calculateBOQ()` unchanged)
+  - `runInternalSelfAudit()` → `4/4 passed` (`504 IDs, ซ้ำ 0`, `Data v10.80 | Title ตรงกัน`)
+  - Playwright `390×844` mobile check → all 4 stair types verified (`straight`, `uturn`, `lshape`, `cantilever`), SVG has `NOT FOR ISSUE` & `ขอ 135°`, A4 KaTeX rendered cleanly (`h_min`, `d`, `w_waist`, `w_step`), rotation cycled `[0, 90, 180, 270, 0]`, `getStair3DGeometry()` returns `opacity: 0.18, depthWrite: false`, zero horizontal overflow (`390 === 390`) on document & `#st-modal`, `0` console/page errors.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
