@@ -14906,7 +14906,17 @@
       ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = '#0f172a'; ctx.font = 'bold 8.5px monospace'; ctx.textAlign = 'left';
       ctx.fillText(`FL.${st.floor} (${formatElev(m.zBot)})`, secX0 + sLandW + sRunW + 6, secBaseY + 3);
-      ctx.fillText(`MID (${formatElev(m.zMid)})`, secX0 - 52, sMidY + 3);
+      // Clean white halo & offset above landing + scissor-bar label so MID never overlaps H = 3200 mm or callouts
+      const midTxt = `MID (${formatElev(m.zMid)})`;
+      ctx.font = 'bold 8px monospace';
+      const midTw = ctx.measureText(midTxt).width + 6;
+      ctx.fillStyle = 'rgba(255,255,255,0.96)';
+      ctx.fillRect(secX0 + 1, sMidY - 31, midTw, 12);
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'left';
+      ctx.fillText(midTxt, secX0 + 4, sMidY - 22);
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 8.5px monospace';
       ctx.fillText(`FL.${st.floor + 1} (${formatElev(m.zTop)})`, secX0 + sLandW + sRunW + 6, sTopY + 3);
       ctx.restore();
 
@@ -15048,17 +15058,40 @@
       ctx.fillText('เหล็กไขว้ที่จุดหัก ≥0.30ม.', secX0 + 4, sMidY - 8);
       ctx.fillStyle = '#6d28d9';
       ctx.fillText('LB 200×350 · 12d / lap 500 mm', secX0 + 4, sMidY + lbDpx + 12);
+      // DB10@0.25 label moved up-left into open white space with short leader arrow
+      const db10TargetX = secX0 + sLandW + sRunW * 0.50;
+      const db10TargetY = sMidY - (sH / 2) * 0.50 + 5;
+      const db10LblX = secX0 + sLandW + 4;
+      const db10LblY = sTopY + 14;
+      const db10Txt = 'DB10@0.25 (กันร้าว/ยึดกลางช่วง)';
+      ctx.font = 'bold 7.2px monospace';
+      const db10Tw = ctx.measureText(db10Txt).width + 8;
+      ctx.strokeStyle = '#b45309'; ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(db10LblX + db10Tw * 0.55, db10LblY + 4);
+      ctx.lineTo(db10TargetX - 4, db10TargetY - 4);
+      ctx.stroke();
       ctx.fillStyle = '#b45309';
-      ctx.textAlign = 'center';
-      ctx.fillText('DB10@0.25 (กันร้าว/ยึดกลางช่วง)', secX0 + sLandW + sRunW * 0.56, sTopY + sH * 0.22);
+      ctx.beginPath(); ctx.arc(db10TargetX - 2, db10TargetY - 2, 2.0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.96)';
+      ctx.strokeStyle = '#d97706'; ctx.lineWidth = 0.65;
+      ctx.beginPath(); ctx.roundRect(db10LblX - 4, db10LblY - 8.5, db10Tw, 12, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#b45309';
+      ctx.textAlign = 'left';
+      ctx.fillText(db10Txt, db10LblX, db10LblY);
       ctx.restore();
 
-      // Vertical Height Dim & EP.430 Legend + NOT FOR ISSUE Stamp
+      // Vertical Height Dim (shifted further left so it never collides with MID label) & EP.430 Legend + NOT FOR ISSUE Stamp
       ctx.save();
       ctx.strokeStyle = '#334155'; ctx.lineWidth = 0.8;
-      ctx.beginPath(); ctx.moveTo(secX0 - 14, secBaseY); ctx.lineTo(secX0 - 14, sTopY); ctx.stroke();
+      const hDimX = secX0 - 44;
+      ctx.beginPath();
+      ctx.moveTo(hDimX, secBaseY); ctx.lineTo(hDimX, sTopY);
+      ctx.moveTo(hDimX - 4, secBaseY); ctx.lineTo(secX0 - 26, secBaseY);
+      ctx.moveTo(hDimX - 4, sTopY); ctx.lineTo(secX0 - 26, sTopY);
+      ctx.stroke();
       ctx.fillStyle = '#0f172a'; ctx.font = 'bold 8.5px monospace'; ctx.textAlign = 'center';
-      ctx.save(); ctx.translate(secX0 - 20, (secBaseY + sTopY) / 2); ctx.rotate(-Math.PI / 2);
+      ctx.save(); ctx.translate(hDimX - 8, (secBaseY + sTopY) / 2); ctx.rotate(-Math.PI / 2);
       ctx.fillText(`H = ${Math.round(m.floorH * 1000)} mm`, 0, 0); ctx.restore();
       const secCx = secX0 + (sLandW + sRunW) / 2;
       ctx.font = 'bold 9.6px sans-serif';
@@ -15121,14 +15154,19 @@
       ctx.closePath(); ctx.fill(); ctx.stroke();
 
       // Main bottom bar (BLUE #1d4ed8) + Distribution bar dots (GREEN #15803d) + Top L/4 (RED #dc2626 dashed)
+      // Strictly inside concrete polygon: (0,0)-(0,-46)-(66,-46)-(66,-92)-(132,-92)-(132,-52)-(42,12)
       ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.moveTo(dtX + 26, dtY + 4); ctx.lineTo(dtX + 134, dtY - 70); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(dtX + 36, dtY + 2); ctx.lineTo(dtX + 124, dtY - 60); ctx.stroke();
       ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.8; ctx.setLineDash([4, 2]);
-      ctx.beginPath(); ctx.moveTo(dtX + 8, dtY - 38); ctx.lineTo(dtX + 62, dtY - 72); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(dtX + 10, dtY - 22);
+      ctx.lineTo(dtX + 74, dtY - 40);
+      ctx.lineTo(dtX + 124, dtY - 78);
+      ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = '#15803d';
       [0.2, 0.5, 0.8].forEach(t => {
-        const bx = dtX + 26 + t * 108, by = dtY + 4 - t * 74 - 5;
+        const bx = dtX + 36 + t * 88, by = dtY + 2 - t * 62 - 5;
         ctx.beginPath(); ctx.arc(bx, by, 3, 0, Math.PI * 2); ctx.fill();
       });
       ctx.fillStyle = '#1d4ed8'; ctx.font = 'bold 8.2px monospace'; ctx.textAlign = 'left';

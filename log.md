@@ -207,6 +207,18 @@
   - `runInternalSelfAudit()` → `4/4 passed` (`511 IDs, ซ้ำ 0`, `Data v10.83 | Title ตรงกัน`)
   - Playwright screenshot (`st01_a3_rev2.png`) + `390×844` mobile check (`0` overflow, `0` console/page errors).
 
+## 2026-12-27 — `ST-01` A3 Stair Sheet Visual Polish (`v10.83.4`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes (`index.html` synced byte-for-byte to `RC_Plan_Pro_v10.83.html`):**
+  - `Section A-A`: shifted vertical `H = 3200 mm` dimension line to `hDimX = secX0 - 44` (label at `hDimX - 8`) and moved `MID (+1.60)` into a clean white halo pill at `secX0 + 4, sMidY - 22` (above the `เหล็กไขว้ที่จุดหัก ≥0.30ม.` callout) so labels never overlap.
+  - `Section A-A`: moved `DB10@0.25 (กันร้าว/ยึดกลางช่วง)` up-left into open white space (`secX0 + sLandW + 4, sTopY + 14`) with a rounded white pill and amber leader arrow pointing to Flight 2.
+  - `Step Detail`: repositioned the red dashed top bar strictly inside the concrete step/waist polygon (`(dtX+10, dtY-22) → (dtX+74, dtY-40) → (dtX+124, dtY-78)`) alongside the blue main bottom bar and green distribution dots.
+  - Bumped `CACHE_NAME` in `sw.js` to `rc-plan-pro-v10.83.4`.
+- **Verified By:**
+  - `node --check sw.js`, `cmp -s index.html RC_Plan_Pro_v10.83.html`, `git diff core/rc-design.js` (empty)
+  - `runInternalSelfAudit()` → `4/4 passed` (`511 IDs, ซ้ำ 0`, `Data v10.83 | Title ตรงกัน`)
+  - Playwright screenshot (`st01_a3_rev3.png`) visually inspected + `390×844` mobile check (`0` overflow, `0` console/page errors).
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
