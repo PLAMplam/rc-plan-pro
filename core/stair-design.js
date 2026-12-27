@@ -11,6 +11,7 @@
   const stState = {
     type: 'uturn',            // 'straight' | 'uturn' | 'lshape' | 'cantilever'
     landingSupport: 'beam',   // 'beam' | 'cantilever'
+    supportType: 'hinge',     // EP.430: 'hinge' | 'continuous_slab' | 'landing_1' | 'landing_2'
     widthM: 1.20,
     heightM: 3.20,
     waistM: 0.15,
@@ -28,8 +29,9 @@
     showInPlan: true,
     showIn3D: true,
     xray: true,
-    activeTab: 'calc',        // 'calc' | 'svg' | 'a4'
-    lastSpec: null
+    activeTab: 'calc',        // 'calc' | 'svg' | 'ep430' | 'a4'
+    lastSpec: null,
+    lastEp430Spec: null
   };
 
   function _stEsc(s) {
@@ -391,15 +393,48 @@
       }
     }
 
-    // Interior X-Ray rebar lines for Flight 1 (visible through translucent concrete)
+    // Interior X-Ray rebar lines for Flight 1 (EP.430 main bottom + starter + top L/4 negative-moment bars)
     if (useXRay) {
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 1.6;
+      const ep = (typeof buildStairEp430Spec === 'function')
+        ? buildStairEp430Spec({
+            widthMm: spec.W * 1000,
+            spanHorizMm: (spec.runF1 + spec.Ll) * 1000,
+            riseMm: (f1TopZ - g.zBase) * 1000,
+            waistMm: spec.t * 1000,
+            supportType: stState.supportType,
+            mainSpacingMm: Math.round(spec.mainSpaceM * 1000),
+            distSpacingMm: Math.round(spec.distSpaceM * 1000),
+            barDiaMm: spec.mainDiaMm
+          })
+        : null;
+      // Main bottom bars (blue) + bottom starter lap extension
+      ctx.strokeStyle = '#1d4ed8';
+      ctx.lineWidth = 1.7;
       for (let i = 0; i <= 2; i++) {
         const yOff = 0.12 + (i * (spec.W - 0.24)) / 2;
-        const r0 = project(g.rotPt(0, yOff).x, g.rotPt(0, yOff).y, g.zBase - 0.03);
+        const r0 = project(g.rotPt(-0.20, yOff).x, g.rotPt(-0.20, yOff).y, g.zBase - 0.03);
         const r1 = project(g.rotPt(spec.runF1 + spec.Ll * 0.85, yOff).x, g.rotPt(spec.runF1 + spec.Ll * 0.85, yOff).y, f1TopZ - 0.03);
         ctx.beginPath(); ctx.moveTo(r0.x, r0.y); ctx.lineTo(r1.x, r1.y); ctx.stroke();
+      }
+      // Top L/4 negative-moment / starter bars (red dashed) per EP.430 supportType
+      const topEnds = ep ? ep.starterBars.top.ends : 'none';
+      if (topEnds === 'one' || topEnds === 'both') {
+        ctx.save();
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 1.9;
+        ctx.setLineDash([5, 3]);
+        const yMid = spec.W * 0.5;
+        const zL4 = g.zBase + (f1TopZ - g.zBase) * 0.25;
+        const pStartA = project(g.rotPt(-0.25, yMid).x, g.rotPt(-0.25, yMid).y, g.zBase + 0.03);
+        const pStartB = project(g.rotPt(spec.runF1 * 0.25, yMid).x, g.rotPt(spec.runF1 * 0.25, yMid).y, zL4 + 0.03);
+        ctx.beginPath(); ctx.moveTo(pStartA.x, pStartA.y); ctx.lineTo(pStartB.x, pStartB.y); ctx.stroke();
+        if (topEnds === 'both') {
+          const zTopL4 = f1TopZ - (f1TopZ - g.zBase) * 0.25;
+          const pEndA = project(g.rotPt(spec.runF1 * 0.75, yMid).x, g.rotPt(spec.runF1 * 0.75, yMid).y, zTopL4 + 0.03);
+          const pEndB = project(g.rotPt(spec.runF1 + spec.Ll * 0.45, yMid).x, g.rotPt(spec.runF1 + spec.Ll * 0.45, yMid).y, f1TopZ + 0.03);
+          ctx.beginPath(); ctx.moveTo(pEndA.x, pEndA.y); ctx.lineTo(pEndB.x, pEndB.y); ctx.stroke();
+        }
+        ctx.restore();
       }
       // Step ticks
       ctx.strokeStyle = 'rgba(248,250,252,0.35)';
@@ -452,6 +487,7 @@
     const g = (id) => document.getElementById(id);
     if (g('st-type')) stState.type = g('st-type').value;
     if (g('st-landing-sup')) stState.landingSupport = g('st-landing-sup').value;
+    if (g('st-support-type')) stState.supportType = g('st-support-type').value;
     if (g('st-w')) stState.widthM = _stSafeNum(g('st-w').value, stState.widthM, 0.60);
     if (g('st-h')) stState.heightM = _stSafeNum(g('st-h').value, stState.heightM, 1.20);
     if (g('st-t')) stState.waistM = _stSafeNum(g('st-t').value, stState.waistM, 0.08);
@@ -478,8 +514,8 @@
   }
 
   function stSetTab(tab) {
-    stState.activeTab = ['calc', 'svg', 'a4'].includes(tab) ? tab : 'calc';
-    ['calc', 'svg', 'a4'].forEach(k => {
+    stState.activeTab = ['calc', 'svg', 'ep430', 'a4'].includes(tab) ? tab : 'calc';
+    ['calc', 'svg', 'ep430', 'a4'].forEach(k => {
       const btn = document.getElementById(`st-tab-${k}`);
       const pane = document.getElementById(`st-pane-${k}`);
       if (btn) {
@@ -497,6 +533,20 @@
     stState.lastSpec = spec;
     const rotLbl = document.getElementById('st-rot-label');
     if (rotLbl) rotLbl.innerText = `${stState.rotationDeg}°`;
+
+    const ep430Spec = (typeof buildStairEp430Spec === 'function')
+      ? buildStairEp430Spec({
+          widthMm: Math.round(spec.W * 1000),
+          spanHorizMm: Math.round((spec.runF1 + spec.Ll) * 1000),
+          riseMm: Math.round(spec.H * 1000),
+          waistMm: Math.round(spec.t * 1000),
+          supportType: stState.supportType,
+          mainSpacingMm: Math.round(spec.mainSpaceM * 1000),
+          distSpacingMm: Math.round(spec.distSpaceM * 1000),
+          barDiaMm: spec.mainDiaMm
+        })
+      : null;
+    stState.lastEp430Spec = ep430Spec;
 
     const calcWrap = document.getElementById('st-checks-wrap');
     if (calcWrap) {
@@ -525,6 +575,29 @@
 
     const svgWrap = document.getElementById('st-svg-wrap');
     if (svgWrap) svgWrap.innerHTML = renderStairPreviewSvg(spec, stState.xray);
+
+    const epWrap = document.getElementById('st-ep430-wrap');
+    if (epWrap && ep430Spec && typeof renderStairEp430Svg === 'function') {
+      const topEndsTxt = ep430Spec.starterBars.top.ends === 'both'
+        ? 'ทั้ง 2 ด้าน (L/4 หัว-ท้าย)'
+        : (ep430Spec.starterBars.top.ends === 'one' ? '1 ด้าน (L/4)' : 'ไม่มีเหล็กบนฝาก (Hinge)');
+      epWrap.innerHTML = `
+        <div class="bg-white rounded-xl p-2 shadow-lg overflow-x-auto border border-slate-700/60">
+          ${renderStairEp430Svg(ep430Spec)}
+        </div>
+        <div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+          <div class="bg-slate-900 border border-slate-700 rounded-lg p-2.5 space-y-0.5">
+            <div class="font-black text-sky-300">🔩 เหล็กเดือยฝากล่าง (Starter Bottom)</div>
+            <div class="font-mono text-slate-200">${ep430Spec.starterBars.bottom.count} เส้น (DB${ep430Spec.barDiaMm}@${ep430Spec.mainSpacingMm} มม.)</div>
+            <div class="font-mono text-slate-400">Ld = ${ep430Spec.lapLdMm} มม. • 12d = ${ep430Spec.hook12dMm} มม. • ขอ ${ep430Spec.hookDefault}</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-700 rounded-lg p-2.5 space-y-0.5">
+            <div class="font-black text-rose-300">↗ เหล็กบน L/4 (Negative / Starter Top)</div>
+            <div class="font-mono text-slate-200">${topEndsTxt} • ${ep430Spec.starterBars.top.count} เส้น</div>
+            <div class="font-mono text-slate-400">ระยะ L/4 = ${ep430Spec.negZoneMm} มม. • ${ep430Spec.draftStamp}${ep430Spec.needsReview ? ' * รอวิศวกรยืนยัน' : ' *'}</div>
+          </div>
+        </div>`;
+    }
 
     const a4Wrap = document.getElementById('st-a4-wrap');
     if (a4Wrap) a4Wrap.innerHTML = stBuildA4ReportHtml(spec);

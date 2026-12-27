@@ -102,6 +102,20 @@
   - `runInternalSelfAudit()` → `4/4 passed` (`504 IDs, ซ้ำ 0`, `Data v10.80 | Title ตรงกัน`)
   - Playwright `390×844` mobile check → all 4 stair types verified (`straight`, `uturn`, `lshape`, `cantilever`), SVG has `NOT FOR ISSUE` & `ขอ 135°`, A4 KaTeX rendered cleanly (`h_min`, `d`, `w_waist`, `w_step`), rotation cycled `[0, 90, 180, 270, 0]`, `getStair3DGeometry()` returns `opacity: 0.18, depthWrite: false`, zero horizontal overflow (`390 === 390`) on document & `#st-modal`, `0` console/page errors.
 
+## 2026-12-27 — EP.430 Stair Reinforcement Integration (`v10.80.1`)
+- **Status:** Completed (`calculateBOQ()` untouched, `0.00` diff; no ES modules).
+- **Changes:**
+  - Added classic global script `core/stair-ep430.js` (`buildStairEp430Spec`, `renderStairEp430Svg`, `ceilCount`).
+  - Wired into `core/stair-design.js` (`stState.supportType`, `drawStairIn3D()` X-Ray main bottom + starter bars + dashed red top `L/4` negative-moment bars, and `stRenderModal()` EP.430 tab/cards).
+  - Added `#st-tab-ep430`, `#st-support-type` (`hinge` | `continuous_slab` | `landing_1` | `landing_2`), `#st-pane-ep430` / `#st-ep430-wrap`, and `<script src="core/stair-ep430.js"></script>` in `index.html` (synced byte-for-byte to `RC_Plan_Pro_v10.80.html`).
+  - Updated `sw.js` (`CACHE_NAME = 'rc-plan-pro-v10.80.1'`, precached `./core/stair-ep430.js`).
+- **Verified By:**
+  - `node --check core/stair-ep430.js core/stair-design.js sw.js` → passed
+  - `cmp -s index.html RC_Plan_Pro_v10.80.html` → identical
+  - `git diff core/rc-design.js` → empty (`calculateBOQ()` unchanged)
+  - `runInternalSelfAudit()` → `4/4 passed` (`508 IDs, ซ้ำ 0`, `Data v10.80 | Title ตรงกัน`)
+  - Playwright `390×844` mobile check → all 4 `supportType` modes verified (`hinge`: top `none`/0, `landing_1`: top `one`/9, `continuous_slab`/`landing_2`: top `both`/9; bottom starter 9, `L/4 = 860 mm`, `135°`, `NOT FOR ISSUE`, thin-waist `* รอวิศวกรยืนยัน`), zero overflow (`390 === 390`), `0` console/page errors.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
