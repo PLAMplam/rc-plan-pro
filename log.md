@@ -149,6 +149,24 @@
   - `runInternalSelfAudit()` → `4/4 passed` (`509 IDs, ซ้ำ 0`, `Data v10.82 | Title ตรงกัน`)
   - Playwright `390×844` mobile check → `S-028` (`1:20`, `TOP SECTION CUT`, `COMPACT SPEC TABLE`, `135°`, `NOT FOR ISSUE`, no `???`), `S-037 Fallback` (no-footing column), out-of-range grid `i:99,j:99` cleanly omitted (`gridLabels: []`, no `???`), `cdSendAllColumnSheetsToA3L()` emits `['S-028', 'S-029']`, zero overflow (`390 === 390`) on document & `#jd-modal`, `0` console/page errors.
 
+## 2026-12-27 — Phase 10 (`v10.83`) — A3 BBS Multi-Column Schedule (`S-301..S-308`) & Stair Schedule (`S-201`)
+- **Status:** Completed on `v10.83` (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes:**
+  - Added classic global script `core/bbs-schedule-sheets.js` (precached in `sw.js`):
+    - `buildBbsMultiColumnData()` aggregates all 7 required element groups (`footing`, `pedestal`, `grade_beam`, `column`, `slab`, `stair`, `lintel`) + total-length summary by bar size marked **`ยังไม่เผื่อเศษ`**.
+    - `renderCompactBarShapeSvg()` draws compact inline SVG bending shapes (`straight`, `hook90`, `ubend`, `stirrup135`, `lbar`, `stair_z`).
+    - `buildBbsSheetSvg()` renders multi-column A3L sheets (`S-301..S-308`) with `135°` default hooks, `NOT FOR ISSUE`, `*`, and `"ยังไม่เผื่อเศษ"`.
+    - `buildStairScheduleS201Svg()` renders `S-201` / `ST117` stair detail + schedule sheet reading live `calculateStairSpec()` & `buildStairEp430Spec()`.
+    - `p10SendAllBbsAndStairToA3L()` batch-exports `S-201` and `S-301..S-308` to `slState.sheets`.
+  - Added `#bbs-btn-send-a3` button to `#sd-modal` toolbar and loaded `core/bbs-schedule-sheets.js` in `index.html`.
+  - Renamed `RC_Plan_Pro_v10.82.html` → `RC_Plan_Pro_v10.83.html` (byte-for-byte synced with `index.html`), updated version strings in `index.html`, `manifest.json`, `render/svg-sheet.js`, `RULES.md`, and bumped `CACHE_NAME` in `sw.js` to `rc-plan-pro-v10.83`.
+- **Verified By:**
+  - `node --check core/bbs-schedule-sheets.js render/svg-sheet.js sw.js` → passed
+  - `cmp -s index.html RC_Plan_Pro_v10.83.html` → identical
+  - `git diff core/rc-design.js` → empty (`calculateBOQ()` unchanged)
+  - `runInternalSelfAudit()` → `4/4 passed` (`510 IDs, ซ้ำ 0`, `Data v10.83 | Title ตรงกัน`)
+  - Playwright `390×844` mobile check → all 7 groups present, `S-301` & `S-201` (`ST117`) contain `ยังไม่เผื่อเศษ`, `135°`, `NOT FOR ISSUE`, `*`; `p10SendAllBbsAndStairToA3L()` created `['S-201', 'S-301'..'S-308']`; zero overflow (`390 === 390`) on document & `#sd-modal`; `0` console/page errors.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
