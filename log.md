@@ -133,6 +133,22 @@
   - `runInternalSelfAudit()` → `4/4 passed` (`508 IDs, ซ้ำ 0`, `Data v10.81 | Title ตรงกัน`)
   - Playwright `390×844` mobile check → T-1 has `ระดับ` & `12d=`, T-2 has `EMB-L` & `NOT FOR ISSUE`, overflow page has `ISO 3D REF` & `T-2-T01`; model-driven embedment check flips from `hasIssue: true` (`EMB-L:FAIL, EMB-R:FAIL, STEP-1:WARN, STEP-2:WARN`) on narrow/stepped model to `hasIssue: false` on wide/uniform model; `S-014` & `S-015` created; zero overflow (`390 === 390`), `0` console/page errors.
 
+## 2026-12-27 — Phase 9 (`v10.82`) — Column & Pedestal Detail Sheets (`S-028..S-037`)
+- **Status:** Completed on `v10.82` (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes:**
+  - Added classic global script `core/column-detail-sheet.js` (also added to `sw.js` `PRECACHE_ASSETS`):
+    - `buildColumnSheetSpecs()` groups columns/pedestals with matching footings at `(i, j)`, computes `135°` tie counts via `Math.ceil(heightMm / tieSpaceMm) + 1`, omits unresolved/out-of-range grid labels (NEVER `???`), and flags columns without footings for automatic **`S-037` fallback**.
+    - `buildColumnDetailSheetSvg()` renders A3L Pure SVG sheet with **Elevation**, **Magnified Joint View (`1:20`)**, **Top Section Cut** (with `135°` hook ticks), **Compact Spec Table**, `NOT FOR ISSUE` banner, and `*` review notes.
+    - `cdSendAllColumnSheetsToA3L()` batch-exports `S-028..S-037` sheets into `slState.sheets`.
+  - Added `#cd-btn-send-a3` to `#jd-modal` toolbar and loaded `core/column-detail-sheet.js` in `index.html`.
+  - Renamed `RC_Plan_Pro_v10.81.html` → `RC_Plan_Pro_v10.82.html` (byte-for-byte synced with `index.html`), updated version strings in `index.html`, `manifest.json`, `render/svg-sheet.js`, `RULES.md`, and bumped `CACHE_NAME` in `sw.js` to `rc-plan-pro-v10.82`.
+- **Verified By:**
+  - `node --check core/column-detail-sheet.js render/svg-sheet.js sw.js` → passed
+  - `cmp -s index.html RC_Plan_Pro_v10.82.html` → identical
+  - `git diff core/rc-design.js` → empty (`calculateBOQ()` unchanged)
+  - `runInternalSelfAudit()` → `4/4 passed` (`509 IDs, ซ้ำ 0`, `Data v10.82 | Title ตรงกัน`)
+  - Playwright `390×844` mobile check → `S-028` (`1:20`, `TOP SECTION CUT`, `COMPACT SPEC TABLE`, `135°`, `NOT FOR ISSUE`, no `???`), `S-037 Fallback` (no-footing column), out-of-range grid `i:99,j:99` cleanly omitted (`gridLabels: []`, no `???`), `cdSendAllColumnSheetsToA3L()` emits `['S-028', 'S-029']`, zero overflow (`390 === 390`) on document & `#jd-modal`, `0` console/page errors.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
