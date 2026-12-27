@@ -1,0 +1,32 @@
+# log.md — RC Plan Pro Engineering Log
+
+## 2026-12-27 — Baseline & Guardrails Setup
+- **Status:** Baseline before Phase 3A (Shop Drawing T-1/T-2 + T-4)
+- **Active Invariants:** Static HTML/JS (`file://` & GitHub Pages), no ES modules, `calculateBOQ()` / ปร.4 / ปร.5 unchanged (`0.00` diff), stirrup hooks default to `135°` (`ขอ 135`), stirrup/bar counts use `ceil(span / spacing) + 1`.
+- **Carryover Context:**
+  - `FTG-PED` full `l_dc` embedment and `F1_CAGE` basket-cage logic preserved.
+  - Shop Drawing queue locked: Phase 3A (`T-1`, `T-2`, `T-4`) -> Phase 3B (`T-3` + 4-legged stirrups) -> Phase 4 (3D Rebar Studio) -> Phase 5 (Lapin 3D Results) -> Phase 6 (B/W & Layer checklist).
+- **Pending Verification:** `node --check`, zero duplicate HTML IDs, `cmp -s RC_Plan_Pro_v<NEXT>.html index.html`, `sw.js` cache key bump, `runInternalSelfAudit()`, and `390×844` mobile overflow check.
+
+## 2026-12-27 — Phase 3A Verification & Hardening (Beam Shop Drawing T-1/T-2 + T-4)
+- **Status:** Completed on baseline `v10.75` (`calculateBOQ()` untouched, `0.00` diff).
+- **Note:** Core T-1/T-2/T-4 engine was already present from `v10.73` (`6f1307d`); this pass closed the remaining Phase 3A gaps:
+  - Added `_sdBuildLapRefRows()` and compact **มยผ. vs ACI 318 Class B** lap-length reference box (`DB12`, `DB16`, `DB20`, `DB25`, with `* รอวิศวกรยืนยัน`) to both T-2 modal HTML (`sdRenderModal`) and T-2 SVG export (`buildShopDrawingT2Svg`) in `core/shop-drawing.js`.
+  - Added explicit `Math.ceil(clearLenMm / sMidMm) + 1` minimum stirrup count guard in `core/shop-drawing.js`.
+  - Added visible `NOT FOR ISSUE` badge (`#jd-draft-badge`) and `* รอวิศวกรยืนยัน` legend to `#jd-modal` header in `index.html` (synced to `RC_Plan_Pro_v10.75.html`).
+  - Bumped `CACHE_NAME` in `sw.js` to `rc-plan-pro-v10.75.1`.
+- **Verified By:**
+  - `node --check core/shop-drawing.js` & `node --check sw.js` → passed
+  - `cmp -s index.html RC_Plan_Pro_v10.75.html` → passed (identical)
+  - `git diff core/rc-design.js` → empty (`calculateBOQ()` unchanged)
+  - Duplicate HTML ID check → `0` duplicates (`441` IDs)
+  - `runInternalSelfAudit()` → `4/4 passed, 0 failed` (`A1-DOM`, `A2-VER`, `A3-MOD`, `A4-NAN`)
+  - Playwright `390×844` mobile check → zero horizontal overflow (`390 === 390`) in doc, `#sd-modal`, and `#jd-modal`; `0` console/page errors; exported T-2 SVG contains `<svg>...</svg>`, `ACI Class B`, `มยผ. 40db`, `มยผ. 50db`, `NOT FOR ISSUE`, `* รอวิศวกรยืนยัน`, and `ขอ 135°`.
+
+## Post-Mortem Template (Append On Real Bugs)
+- **Date:** YYYY-MM-DD
+- **Scope / File:**
+- **Symptom:**
+- **Root Cause:**
+- **Fix:**
+- **Verified By:** (command / visual check)

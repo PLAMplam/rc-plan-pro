@@ -100,6 +100,17 @@
     return _sdRoundUp10(ldMm * ((spliceCls === 'A') ? 1.0 : 1.3));
   }
 
+  function _sdBuildLapRefRows(fcKsc, fyKsc) {
+    const fc = Math.max(100, Number(fcKsc) || 240);
+    const fy = Math.max(2400, Number(fyKsc) || 4000);
+    return [12, 16, 20, 25].map(diaMm => {
+      const aciClassBMm = _sdCalcLapMm(diaMm, fc, fy, 'B');
+      const dpt40Mm = _sdRoundUp10(Math.max(300, 40 * diaMm));
+      const dpt50Mm = _sdRoundUp10(Math.max(300, 50 * diaMm));
+      return { dia: `DB${diaMm}`, diaMm, aciClassBMm, dpt40Mm, dpt50Mm };
+    });
+  }
+
   function _sdPalette(styleMode) {
     const bw = styleMode !== 'color';
     return {
@@ -560,7 +571,9 @@
       const midClearMm = Math.max(0, clearLenMm - 2 * actualEndReachMm);
       const nMidSpaces = midClearMm > 20 ? Math.max(1, Math.ceil(midClearMm / sMidMm)) : 0;
       const sMidActualMm = nMidSpaces > 0 ? Math.round(midClearMm / nMidSpaces) : sMidMm;
-      const totalStirrups = (nEndSpaces + 1) + (nEndSpaces + 1) + Math.max(0, nMidSpaces - 1);
+      const totalStirrupsRaw = (nEndSpaces + 1) + (nEndSpaces + 1) + Math.max(0, nMidSpaces - 1);
+      const totalStirrupsGuard = Math.ceil(Math.max(0, clearLenMm) / Math.max(1, sMidMm)) + 1;
+      const totalStirrups = Math.max(totalStirrupsRaw, totalStirrupsGuard);
 
       const stirOutW = Math.max(80, bwMm - 2 * coverMm);
       const stirOutH = Math.max(100, bhMm - 2 * coverMm);
@@ -1478,9 +1491,11 @@
     const rowH = 24;
     const tblTop = 44 + secH + 28;
     const tblH = 28 + (bbs.length + 1) * rowH + 16;
+    const lapRows = _sdBuildLapRefRows(shopData.fcKsc, shopData.fyKsc);
+    const lapBoxH = 66;
     const stampH = window.rcHideDraftStamp ? 0 : 26;
     const W = 1140;
-    const H = tblTop + tblH + 20 + stampH;
+    const H = tblTop + tblH + 14 + lapBoxH + 14 + stampH;
 
     // Build crisp SVG vector BBS table
     const cols = [
@@ -1531,6 +1546,15 @@
     tblParts.push(`<text x="${(516 + 94 - 8).toFixed(1)}" y="${totY + 17}" text-anchor="end" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="900" fill="${pal.bw ? '#0f172a' : '#1d4ed8'}">${shopData.totalWeightKg.toFixed(2)} กก.</text>`);
     tblParts.push(`<text x="618" y="${totY + 17}" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="${pal.subText}">ปลอกทั้งหมดใช้ขอ 135°${shopData.anyNeedsConfirm ? ' • * รอวิศวกรยืนยัน' : ''}</text>`);
 
+    // Compact Lap-Length Reference Box (มยผ. vs ACI 318 Class B)
+    const lapY = tblTop + tblH + 8;
+    const lapParts = [];
+    lapParts.push(`<rect x="16" y="${lapY}" width="1108" height="${lapBoxH}" rx="4" fill="${pal.bw ? '#f8fafc' : '#f1f5f9'}" stroke="#0f172a" stroke-width="1"/>`);
+    lapParts.push(`<text x="26" y="${lapY + 17}" font-family="system-ui, sans-serif" font-size="10.2" font-weight="800" fill="${pal.text}">3) อ้างอิงระยะทาบเหล็กข้ออ้อย (มยผ. vs ACI 318 Class B — f'c=${shopData.fcKsc}, fy=${shopData.fyKsc} ksc) * รอวิศวกรยืนยัน</text>`);
+    lapParts.push(`<text x="26" y="${lapY + 34}" font-family="ui-monospace, Menlo, monospace" font-size="9.4" font-weight="700" fill="${pal.subText}">ขนาด | ACI Class B (1.3·ld) | มยผ. 40db (ทั่วไป) | มยผ. 50db (เหล็กบน/ทาบ&gt;50%)</text>`);
+    const lapSummary = lapRows.map(r => `${r.dia}: ${r.aciClassBMm} / ${r.dpt40Mm} / ${r.dpt50Mm} มม.`).join('   |   ');
+    lapParts.push(`<text x="26" y="${lapY + 52}" font-family="ui-monospace, Menlo, monospace" font-size="9.6" font-weight="800" fill="${pal.text}">${_sdEsc(lapSummary)}</text>`);
+
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
       <rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>
       <rect x="4" y="4" width="${W - 8}" height="${H - 8}" fill="#ffffff" stroke="#0f172a" stroke-width="2" rx="4"/>
@@ -1539,6 +1563,7 @@
       <text x="18" y="41" font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="${pal.bw ? '#475569' : '#cbd5e1'}">${_sdEsc(shopData.floorLabel)} | สต็อก ${shopData.stockLenM.toFixed(0)} ม. | f'c=${shopData.fcKsc} ksc, fy=${shopData.fyKsc} ksc</text>
       <svg x="10" y="54" width="1120" height="${secH}" viewBox="0 0 1120 ${secH}">${stripRoot(secSvg)}</svg>
       ${tblParts.join('\n')}
+      ${lapParts.join('\n')}
       ${_sdDraftStampBanner(W, H - 28, pal)}
     </svg>`;
   }
@@ -1718,6 +1743,31 @@
                 <td class="px-2.5 py-2 text-[10.5px] font-normal text-slate-300 sd-bbs-sub">ไม่รวมเผื่อตัด/เผื่อเศษ${shopData.anyNeedsConfirm ? ' • * รอวิศวกรยืนยัน' : ''}</td>
               </tr>
             </tfoot>
+          </table>
+        </div>
+        <div class="mt-3 rounded-xl border border-slate-700 bg-slate-900/80 p-2.5 overflow-x-auto">
+          <div class="flex items-center justify-between gap-2 flex-wrap mb-1.5">
+            <span class="text-[11px] font-black text-slate-200">📏 อ้างอิงระยะทาบเหล็กข้ออ้อย (มยผ. vs ACI 318 Class B)</span>
+            <span class="text-[10px] font-mono text-amber-300 font-bold">f'c=${shopData.fcKsc}, fy=${shopData.fyKsc} ksc • * รอวิศวกรยืนยัน</span>
+          </div>
+          <table class="w-full text-[11px] font-mono border-collapse text-center">
+            <thead class="bg-slate-800 text-slate-300">
+              <tr>
+                <th class="px-2 py-1 text-left">ขนาด</th>
+                <th class="px-2 py-1">ACI Class B (1.3·ld)</th>
+                <th class="px-2 py-1">มยผ. 40db (ทั่วไป)</th>
+                <th class="px-2 py-1">มยผ. 50db (เหล็กบน/ทาบ&gt;50%)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${_sdBuildLapRefRows(shopData.fcKsc, shopData.fyKsc).map(r => `
+                <tr class="border-t border-slate-800 text-slate-200">
+                  <td class="px-2 py-1 text-left font-bold text-sky-300">${_sdEsc(r.dia)}</td>
+                  <td class="px-2 py-1 font-bold text-emerald-300">${r.aciClassBMm} มม.</td>
+                  <td class="px-2 py-1">${r.dpt40Mm} มม.</td>
+                  <td class="px-2 py-1">${r.dpt50Mm} มม.</td>
+                </tr>`).join('')}
+            </tbody>
           </table>
         </div>`;
     }
