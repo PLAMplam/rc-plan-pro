@@ -236,6 +236,14 @@
   - `runInternalSelfAudit()` → `4 / 4 passed` (`524 IDs, ซ้ำ 0`, `Data v10.83 | Title ตรงกัน`).
   - Playwright screenshot (`st_wsd_hca.png`) + `390×844` mobile check (`doc: 0 px`, `st_modal: 0 px` overflow, `0` console/page errors).
 
+## 2026-12-27 — Hotfix: Stray Duplicate Tail After `</html>` (`v10.83.6`)
+- **Date:** 2026-12-27
+- **Scope / File:** `index.html`, `RC_Plan_Pro_v10.83.html`, `sw.js`
+- **Symptom:** Raw JS text starting with `, 68, 68, ${(alpha * 0.22).toFixed(2)})`; ... function jtfJumpToItem(idx)` leaked visibly into the page body and froze/broke the app on mobile.
+- **Root Cause:** Commit `4adbfc2` left 95 trailing bytes/lines from an older tail appended after the legitimate closing `</body></html>` at line 23066, causing browsers to render the unenclosed JS text as body content and reload Layers 5–6 scripts a second time.
+- **Fix:** Removed lines 23067–23161 after `</html>` in `index.html`, synced byte-for-byte to `RC_Plan_Pro_v10.83.html`, and bumped `sw.js` cache key to `rc-plan-pro-v10.83.6`.
+- **Verified By:** `node --check` on all external & extracted inline `<script>` blocks, `cmp -s index.html RC_Plan_Pro_v10.83.html`, `runInternalSelfAudit()` 4/4, and Playwright `390×844` mobile check (0 raw JS text, 2D canvas rendered, 0 console/page errors).
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
