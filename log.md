@@ -39,6 +39,21 @@
   - `jdChSendAllT3ToA3L()` → filters `!j.isSample` and generates `S-T3-*` sheets
   - Playwright `390×844` mobile check → zero horizontal overflow (`390 === 390`) on `#jd-modal` and `#sd-modal`; `0` console/page errors.
 
+## 2026-12-27 — Phase 4 Verification & Release Bump (`v10.77`) — 3D Rebar Studio
+- **Status:** Completed on `v10.77` (`calculateBOQ()` untouched, `0.00` diff; no `.rb`/`.glb` export changes in this pass).
+- **Note:** Core 3D Rebar Studio (`render/rebar-3d.js`) was already implemented from `v10.75` (`34f81d5`). This pass verified all Phase 4 requirements and bumped the patch version to `v10.77`:
+  - Renamed `RC_Plan_Pro_v10.76.html` → `RC_Plan_Pro_v10.77.html` and synced byte-for-byte with `index.html`.
+  - Updated version strings to `v10.77` in `index.html`, `manifest.json`, `render/svg-sheet.js`, and `RULES.md`.
+  - Bumped `CACHE_NAME` in `sw.js` to `rc-plan-pro-v10.77`.
+- **Verified By:**
+  - `node --check render/rebar-3d.js render/svg-sheet.js sw.js` → passed
+  - `cmp -s index.html RC_Plan_Pro_v10.77.html` → passed (identical)
+  - `git diff core/rc-design.js` → empty (`calculateBOQ()` unchanged)
+  - `runInternalSelfAudit()` → `4/4 passed` (`Data v10.77 | Title ตรงกัน`, `441 IDs, ซ้ำ 0`)
+  - `collectModelRebarData3D()` (loaded footing+column+beam test model) → `393` segments, `4` boxes (`1` footing, `1` translucent `pedestal` connecting footing top to floor 1 grade beam base), `4` color groups (`<= 7`: `footing`, `column`, `stirrup`, `beamX`), `0` NaN/Infinity segments or boxes; `radialSegs = window.innerWidth < 768 ? 6 : 8`; F1 hooks bend inward inside `0.075 m` (`7.5 cm`) side cover.
+  - `#r3d-cam-bar` (`Iso`/`Top`/`Front`/`Side`/`Fit`), `#r3d-layers`, `#r3d-jd-tab`, `#r3d-jd-snap-btn` (`r3dSendJointSnapshotToA3L` → `r3dCaptureJoint3DSnapshotSvg` PNG-in-SVG) all verified present.
+  - Playwright `390×844` mobile check → zero horizontal overflow on document and `#jd-modal`; `0` console/page errors.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
