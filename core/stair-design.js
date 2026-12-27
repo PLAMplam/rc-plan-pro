@@ -514,8 +514,8 @@
   }
 
   function stSetTab(tab) {
-    stState.activeTab = ['calc', 'svg', 'ep430', 'a4'].includes(tab) ? tab : 'calc';
-    ['calc', 'svg', 'ep430', 'a4'].forEach(k => {
+    stState.activeTab = ['calc', 'svg', 'ep430', 'a4', 'wsd'].includes(tab) ? tab : 'calc';
+    ['calc', 'svg', 'ep430', 'a4', 'wsd'].forEach(k => {
       const btn = document.getElementById(`st-tab-${k}`);
       const pane = document.getElementById(`st-pane-${k}`);
       if (btn) {
@@ -526,6 +526,57 @@
       if (pane) pane.classList.toggle('hidden', k !== stState.activeTab);
     });
     stRenderModal();
+  }
+
+  function stGetWsdInput(spec) {
+    const g = (id) => document.getElementById(id);
+    const grade = g('st-wsd-grade') ? g('st-wsd-grade').value : 'SD30';
+    const sup = g('st-wsd-sup') ? g('st-wsd-sup').value : 'simple';
+    const diaMm = g('st-wsd-dia') ? _stSafeNum(g('st-wsd-dia').value, 12, 12) : 12;
+    const spCm = g('st-wsd-sp') ? _stSafeNum(g('st-wsd-sp').value, 15, 7.5) : 15;
+    const dlOther = g('st-wsd-dl') ? _stSafeNum(g('st-wsd-dl').value, 100, 0) : 100;
+    const cc = g('st-wsd-cc') ? _stSafeNum(g('st-wsd-cc').value, 2431, 500) : 2431;
+    const csRaw = g('st-wsd-cs') ? String(g('st-wsd-cs').value || '').trim() : '';
+    const cf = g('st-wsd-cf') ? _stSafeNum(g('st-wsd-cf').value, 770, 100) : 770;
+    const prices = {
+      concretePerM3: cc,
+      formworkPerM2: cf
+    };
+    if (csRaw !== '' && Number.isFinite(Number(csRaw)) && Number(csRaw) > 0) {
+      const csVal = Number(csRaw);
+      prices.steelPerKg = { 9: csVal, 10: csVal, 12: csVal, 16: csVal, 20: csVal, 25: csVal, 28: csVal };
+    }
+    const flightH = spec.type === 'uturn' ? spec.H / 2 : spec.H;
+    const flightL = Math.max(0.8, spec.runF1 || 3.0);
+    const nr = Math.max(2, Math.round(flightH / Math.max(0.12, spec.R || 0.175)));
+    return {
+      fcPrime: spec.fcKsc || 240,
+      steelGrade: grade,
+      H_m: flightH,
+      L_m: flightL,
+      landing_m: spec.Ll || 1.0,
+      W_m: spec.W || 1.2,
+      Nr: nr,
+      S_cm: Math.max(8, (spec.t || 0.15) * 100),
+      cover_cm: 2.5,
+      DL_other: dlOther,
+      LL: Math.round((spec.llKnM2 || 3.0) * 100),
+      supportCondition: sup,
+      dia_mm: diaMm,
+      spacing_cm: spCm,
+      tempDia_mm: 9,
+      tempSpacing_cm: 20,
+      cornerDia_mm: 9,
+      prices
+    };
+  }
+
+  function stRunHcaOptimizer() {
+    if (typeof optimizeStairWsdHCA !== 'function') return;
+    const spec = stState.lastSpec || calculateStairSpec(stState);
+    const inp = stGetWsdInput(spec);
+    stState.lastHcaResult = optimizeStairWsdHCA(inp, { maxSteps: 3000 });
+    stSetTab('wsd');
   }
 
   function stRenderModal() {
@@ -601,6 +652,14 @@
 
     const a4Wrap = document.getElementById('st-a4-wrap');
     if (a4Wrap) a4Wrap.innerHTML = stBuildA4ReportHtml(spec);
+
+    const wsdWrap = document.getElementById('st-wsd-wrap');
+    if (wsdWrap && typeof calculateStairWsd === 'function' && typeof renderStairWsdReportHtml === 'function') {
+      const wsdInp = stGetWsdInput(spec);
+      const wsdRes = calculateStairWsd(wsdInp);
+      stState.lastWsdResult = wsdRes;
+      wsdWrap.innerHTML = renderStairWsdReportHtml(wsdRes, stState.lastHcaResult || null);
+    }
   }
 
   function openStairModal() {
@@ -637,4 +696,6 @@
   window.openStairModal = openStairModal;
   window.closeStairModal = closeStairModal;
   window.stPrintA4Report = stPrintA4Report;
+  window.stGetWsdInput = stGetWsdInput;
+  window.stRunHcaOptimizer = stRunHcaOptimizer;
 })();

@@ -219,6 +219,23 @@
   - `runInternalSelfAudit()` → `4/4 passed` (`511 IDs, ซ้ำ 0`, `Data v10.83 | Title ตรงกัน`)
   - Playwright screenshot (`st01_a3_rev3.png`) visually inspected + `390×844` mobile check (`0` overflow, `0` console/page errors).
 
+## 2026-12-27 — Stair WSD (EIT 011007-19) & HCA Optimizer (`v10.83.5`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes:**
+  - Added classic global script `core/stair-wsd-hca.js` (precached in `sw.js`):
+    - Exact 7-step WSD calculation (`calculateStairWsd`): Materials (`Ec`, `Es`, `n`, `fc`, `fs` SR24/SD30/SD40), Geometry & Min Thickness (`Sr <= 20`, `Th >= 25`, `T_less`: `L/20` / `L/24` / `L/28` / `L/10`), Horizontal Load (`Wt = Wr + Ws + DL_other + LL`), Flexure & Depth (`k, j, R, M, d_req, dr`), Shear (`V <= Vc`), Main Steel (`As_req` vs `As_prov`, `ceil(W/sp)+1`), Shrinkage/Temp & Step Steel (`rho_t`, zigzag, `RB9 = 2 * Nt` corner bars, `ขอ 135°`).
+    - Optional deterministic **HCA Optimizer** (`optimizeStairWsdHCA`): starts from `S = 30 cm` & dense large steel (`DB28@10` + feasible temp steel), up to `3,000` neighbor steps minimizing `f(x) = Vc*Cc + Ws*Cs + Vf*Cf` with editable unit prices (`Cc=2431`, `Cs=31.19–33.33`, `Cf=770`).
+    - Clean printable Thai report (`renderStairWsdReportHtml`) titled `รายการคำนวณบันได คสล. — วิธีหน่วยแรงใช้งาน (WSD, วสท. 011007-19)` with `PASS`/`FAIL` badges, `NOT FOR ISSUE`, `* รอวิศวกรยืนยัน`, and side-by-side **HCA vs. Current/Manual** comparison table (`%` diff).
+  - Wired `#st-tab-wsd`, `#st-pane-wsd` (all new IDs prefixed `st-`), and `<script src="core/stair-wsd-hca.js"></script>` into `#st-modal` in `index.html` (synced byte-for-byte to `RC_Plan_Pro_v10.83.html`) and `core/stair-design.js`.
+  - Bumped `CACHE_NAME` in `sw.js` to `rc-plan-pro-v10.83.5` and precached `./core/stair-wsd-hca.js`.
+- **Verified By:**
+  - `node --check core/stair-wsd-hca.js core/stair-design.js sw.js` → passed
+  - `cmp -s index.html RC_Plan_Pro_v10.83.html` → identical (`CMP_OK`)
+  - `git diff core/rc-design.js` → empty (`calculateBOQ()` unchanged)
+  - Paper Example 1 unit test (`LL=300, landing=1.0m, L=3.0m, H=1.35m, fc'=180, SD30`): Manual `S=18, DB16@15` (`11,654 ฿`, PASS) vs HCA `S=19, DB12@20, DB10@20` (`10,727 ฿`, PASS, **`-7.96%`**, 19 accepted moves from start `23,040 ฿`).
+  - `runInternalSelfAudit()` → `4 / 4 passed` (`524 IDs, ซ้ำ 0`, `Data v10.83 | Title ตรงกัน`).
+  - Playwright screenshot (`st_wsd_hca.png`) + `390×844` mobile check (`doc: 0 px`, `st_modal: 0 px` overflow, `0` console/page errors).
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**

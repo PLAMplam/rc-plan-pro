@@ -2404,6 +2404,7 @@
         <button id="st-tab-svg" type="button" onclick="stSetTab('svg')" class="px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 hover:text-white font-bold text-xs transition">📐 รูปตัด SVG</button>
         <button id="st-tab-ep430" type="button" onclick="stSetTab('ep430')" class="px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 hover:text-white font-bold text-xs transition">🔩 EP.430 Starter/L4</button>
         <button id="st-tab-a4" type="button" onclick="stSetTab('a4')" class="px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 hover:text-white font-bold text-xs transition">📄 A4 KaTeX</button>
+        <button id="st-tab-wsd" type="button" onclick="stSetTab('wsd')" class="px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 hover:text-white font-bold text-xs transition">🧮 WSD / HCA</button>
       </div>
       <div class="flex items-center gap-2 text-[11px] flex-wrap">
         <label class="flex items-center gap-1 cursor-pointer"><input id="st-chk-xray" type="checkbox" checked onchange="stSyncFromInputs()" class="rounded text-sky-500" /><span>X-Ray</span></label>
@@ -2459,6 +2460,46 @@
       </div>
       <div id="st-pane-a4" class="hidden max-w-[1100px] mx-auto">
         <div id="st-a4-wrap" class="overflow-x-auto"></div>
+      </div>
+      <div id="st-pane-wsd" class="hidden max-w-[1100px] mx-auto space-y-2.5">
+        <div id="st-wsd-controls" class="bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-[11px] space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="font-bold text-sky-300">🧮 WSD วสท. 011007-19 &amp; HCA Optimizer <span class="text-amber-300 font-normal">* ไม่กระทบยอด BOQ</span></div>
+            <button id="st-btn-run-hca" type="button" onclick="stRunHcaOptimizer()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow transition">⚡ หาหน้าตัดประหยัด (HCA)</button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+            <label class="space-y-0.5"><span class="text-slate-400">เกรดเหล็ก</span>
+              <select id="st-wsd-grade" onchange="stRenderModal()" class="w-full bg-slate-800 border border-slate-700 rounded px-1.5 py-1 text-white font-bold">
+                <option value="SR24">SR24</option>
+                <option value="SD30" selected>SD30</option>
+                <option value="SD40">SD40</option>
+              </select>
+            </label>
+            <label class="space-y-0.5"><span class="text-slate-400">การรองรับ</span>
+              <select id="st-wsd-sup" onchange="stRenderModal()" class="w-full bg-slate-800 border border-slate-700 rounded px-1.5 py-1 text-white font-bold">
+                <option value="simple" selected>Simple (L/20)</option>
+                <option value="one_end">1-End (L/24)</option>
+                <option value="two_end">2-End (L/28)</option>
+                <option value="cantilever">Cantilever (L/10)</option>
+              </select>
+            </label>
+            <label class="space-y-0.5"><span class="text-slate-400">เหล็กหลัก DB</span>
+              <select id="st-wsd-dia" onchange="stRenderModal()" class="w-full bg-slate-800 border border-slate-700 rounded px-1.5 py-1 text-white font-mono">
+                <option value="12" selected>DB12</option>
+                <option value="16">DB16</option>
+                <option value="20">DB20</option>
+                <option value="25">DB25</option>
+                <option value="28">DB28</option>
+              </select>
+            </label>
+            <label class="space-y-0.5"><span class="text-slate-400">ระยะเรียง (cm)</span><input id="st-wsd-sp" type="number" step="2.5" min="7.5" max="30" value="15" onchange="stRenderModal()" class="w-full bg-slate-800 border border-slate-700 rounded px-1.5 py-1 font-mono text-white" /></label>
+            <label class="space-y-0.5"><span class="text-slate-400">DL อื่น (kg/m²)</span><input id="st-wsd-dl" type="number" step="10" min="0" value="100" onchange="stRenderModal()" class="w-full bg-slate-800 border border-slate-700 rounded px-1.5 py-1 font-mono text-white" /></label>
+            <label class="space-y-0.5"><span class="text-slate-400">Cc (฿/m³)</span><input id="st-wsd-cc" type="number" step="50" min="500" value="2431" onchange="stRenderModal()" class="w-full bg-slate-800 border border-slate-700 rounded px-1.5 py-1 font-mono text-white" /></label>
+            <label class="space-y-0.5"><span class="text-slate-400">Cs (฿/kg)</span><input id="st-wsd-cs" type="number" step="0.5" min="10" value="" placeholder="31.19–33.33" onchange="stRenderModal()" class="w-full bg-slate-800 border border-slate-700 rounded px-1.5 py-1 font-mono text-white" /></label>
+            <label class="space-y-0.5"><span class="text-slate-400">Cf (฿/m²)</span><input id="st-wsd-cf" type="number" step="10" min="100" value="770" onchange="stRenderModal()" class="w-full bg-slate-800 border border-slate-700 rounded px-1.5 py-1 font-mono text-white" /></label>
+          </div>
+        </div>
+        <div id="st-wsd-wrap" class="overflow-x-auto"></div>
       </div>
     </div>
   </div>
@@ -22929,6 +22970,101 @@
           ctx.lineWidth = 3.5;
           ctx.beginPath(); ctx.arc(cx, cy, r1, 0, Math.PI * 2); ctx.stroke();
           ctx.fillStyle = `rgba(239, 68, 68, ${(alpha * 0.22).toFixed(2)})`;
+          ctx.beginPath(); ctx.arc(cx, cy, r2, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    function jtfJumpToItem(idx) {
+      const it = _jtfCachedItems[idx];
+      closeJumpToFailPopover();
+      if (!it) return;
+      if (it.type === 'joint') {
+        openJointDetailsModal();
+        if (typeof jdState !== 'undefined' && Array.isArray(jdState.joints)) {
+          const jIdx = jdState.joints.findIndex(j => j.id === it.jointId);
+          if (jIdx >= 0) jdSelectJoint(jIdx);
+        }
+        return;
+      }
+      changeFloor(it.floor);
+      setViewMode('2d');
+      if (it.type === 'footing') {
+        setPlanOverlay('footingplan');
+        if (typeof selectFootingForEdit === 'function') selectFootingForEdit(it.footingIdx);
+        startCanvasHighlightPulse({ type: 'footing', floor: 0, i: it.i, j: it.j, eccX: it.eccX || 0, eccY: it.eccY || 0 });
+      } else if (it.type === 'column') {
+        setPlanOverlay('colload');
+        startCanvasHighlightPulse({ type: 'column', floor: it.floor, i: it.i, j: it.j });
+      } else if (it.type === 'beam') {
+        setPlanOverlay('bmd');
+        startCanvasHighlightPulse({ type: 'beam', floor: it.floor, x1i: it.x1i, y1j: it.y1j, x2i: it.x2i, y2j: it.y2j });
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      const pop = document.getElementById('jtf-popover');
+      const pill = document.getElementById('jtf-pill');
+      if (pop && !pop.classList.contains('hidden')) {
+        if (!pop.contains(e.target) && (!pill || !pill.contains(e.target))) {
+          pop.classList.add('hidden');
+        }
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeJumpToFailPopover();
+    });
+
+
+    // =========================================================================
+    // CONSOLIDATED APP BOOT (Runs last after all 4 script layers are loaded)
+    // =========================================================================
+    loadState();
+    renderFloorControls();
+    syncColKControls();
+    changeFloor(0);
+    updateAll();
+    updateUndoRedoButtons();
+    (function initUiTheme() {
+      let saved = 'light';
+      try { saved = localStorage.getItem('rc_plan_ui_theme') || 'light'; } catch (_) {}
+      applyUiTheme(saved);
+    })();
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.warn('Service Worker registration skipped:', err);
+        });
+      });
+    }
+  </script>
+
+  <!-- Layer 5: Rebar Shop Drawing (Phase A — T-1 Exploded Bars & T-2 Sections/BBS, Classic Script) -->
+  <script src="core/shop-drawing.js"></script>
+
+  <!-- Layer 5.5: Rebar Shop Drawing (Phase B — T-3 Column-Head Plan View & 4-Legged Stirrups, Classic Script) -->
+  <script src="core/column-head-plan.js"></script>
+
+  <!-- Layer 5.7: Column & Pedestal Detail Sheets S-028..S-037 (Phase 9 — v10.83, Classic Script) -->
+  <script src="core/column-detail-sheet.js"></script>
+
+  <!-- Layer 5.8: Stair Design, EP.430 Starter/L4, 3D Stair + X-Ray & A4 KaTeX Report (Phase 7 — v10.83, Classic Script) -->
+  <script src="core/stair-ep430.js"></script>
+  <script src="core/stair-wsd-hca.js"></script>
+  <script src="core/stair-design.js"></script>
+
+  <!-- Layer 5.9: A3 BBS Multi-Column Schedule (S-301..S-308) & Stair Schedule (S-201) (Phase 10 — v10.83, Classic Script) -->
+  <script src="core/bbs-schedule-sheets.js"></script>
+
+  <!-- Layer 6: Three.js r128 (Classic Global Scripts) + Phase C 3D Rebar Studio & Exports -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+  <script src="render/rebar-3d.js"></script>
+</body>
+</html>
+, 68, 68, ${(alpha * 0.22).toFixed(2)})`;
           ctx.beginPath(); ctx.arc(cx, cy, r2, 0, Math.PI * 2); ctx.fill();
         }
       }
