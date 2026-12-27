@@ -14910,30 +14910,39 @@
       ctx.fillText(`FL.${st.floor + 1} (${formatElev(m.zTop)})`, secX0 + sLandW + sRunW + 6, sTopY + 3);
       ctx.restore();
 
-      // Landing & LB Beam in section (+ landing EP.430 bottom/top bars)
-      const sLandH = Math.max(12, Math.min(28, m.landingDEff * scS));
+      // Landing & 200×350 Edge Beam (LB) in section (+ starter 12d hook & lap 500 mm)
+      const sLandH = Math.max(14, Math.min(28, m.landingDEff * scS));
+      const lbWpx = Math.max(14, m.lbW * scS);
+      const lbDpx = Math.max(22, m.lbD * scS);
+      const lbX = secX0 + sLandW - lbWpx;
       ctx.fillStyle = '#f1f5f9'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.4;
       ctx.fillRect(secX0, sMidY, sLandW, sLandH);
       ctx.strokeRect(secX0, sMidY, sLandW, sLandH);
       ctx.fillStyle = '#ede9fe';
-      ctx.fillRect(secX0 + sLandW - m.lbW * scS, sMidY, m.lbW * scS, m.lbD * scS);
-      ctx.strokeRect(secX0 + sLandW - m.lbW * scS, sMidY, m.lbW * scS, m.lbD * scS);
+      ctx.fillRect(lbX, sMidY, lbWpx, lbDpx);
+      ctx.strokeRect(lbX, sMidY, lbWpx, lbDpx);
+      // 135° closed stirrup hint inside 200x350 edge beam
+      ctx.save();
+      ctx.strokeStyle = '#7e22ce'; ctx.lineWidth = 1.0;
+      ctx.strokeRect(lbX + 3, sMidY + 3, Math.max(6, lbWpx - 6), Math.max(10, lbDpx - 6));
+      ctx.restore();
 
-      // Landing bottom main bar (blue) + starter extension & green dist dots
+      // Landing continuous bottom bar (blue, anchored strictly inside cover=25mm) + RB9@0.15 dist dots
+      const ext030Px = Math.max(22, 0.30 * scS); // >= 0.30 m into landing slab
       ctx.save();
       ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.moveTo(secX0 + 4, sMidY + sLandH - 4);
-      ctx.lineTo(secX0 + sLandW + 10, sMidY + sLandH - 4);
+      ctx.moveTo(secX0 + 5, sMidY + sLandH - 5);
+      ctx.lineTo(secX0 + sLandW - 4, sMidY + sLandH - 5);
       ctx.stroke();
       ctx.fillStyle = '#15803d';
-      for (let gx = secX0 + 14; gx < secX0 + sLandW - 6; gx += 16) {
-        ctx.beginPath(); ctx.arc(gx, sMidY + sLandH - 7, 2.0, 0, Math.PI * 2); ctx.fill();
+      for (let gx = secX0 + 12; gx < secX0 + sLandW - 6; gx += 12) {
+        ctx.beginPath(); ctx.arc(gx, sMidY + sLandH - 8, 1.9, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
 
-      // Flight 1 & Flight 2 stepped profile + EP.430 rebar (blue main bottom, red dashed L/4 top, green dist dots, starters)
-      const drawFlightSection = (startX, startY, dirX, dirY) => {
+      // Flight 1 (Lower: ±0.00 → +1.60) & Flight 2 (Upper: +1.60 → +3.20)
+      const drawFlightSection = (startX, startY, dirX, dirY, isLowerFlight) => {
         const dx = (sRunW / m.treadsPerFlight) * dirX;
         const dy = ((sH / 2) / m.stepsPerFlight) * dirY;
         ctx.save();
@@ -14949,46 +14958,100 @@
         ctx.lineTo(startX, startY + sWaistPx);
         ctx.closePath(); ctx.fill(); ctx.stroke();
 
-        // 1) Main bottom rebar (BLUE #1d4ed8) + 12d starter hook at both ends
+        // 1) Main bottom rebar (BLUE #1d4ed8 — DB12@0.20) + 12d starter hook anchored inside cover
         ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.moveTo(startX - dirX * 14, startY + sWaistPx - 4);
+        // Bottom starter hook (12d) at lower end
+        ctx.moveTo(startX, startY + sWaistPx - 12);
         ctx.lineTo(startX, startY + sWaistPx - 4);
         ctx.lineTo(cx, cy + sWaistPx - 4);
-        ctx.lineTo(cx + dirX * 14, cy + sWaistPx - 4);
+        // Extend strictly into landing slab (>= 0.30 m)
+        if (isLowerFlight) {
+          ctx.lineTo(Math.max(secX0 + 6, cx - ext030Px), cy + sWaistPx - 4);
+        } else {
+          // Scissor/crossed bar continuation straight into landing slab (>= 0.30 m)
+          ctx.lineTo(cx, cy + sWaistPx - 12);
+        }
         ctx.stroke();
 
-        // 2) Distribution bars (GREEN #15803d dots)
-        ctx.fillStyle = '#15803d';
-        for (let k = 1; k <= 5; k++) {
-          const t = k / 6;
-          const bx = startX + (cx - startX) * t;
-          const by = startY + (cy - startY) * t + sWaistPx - 7;
-          ctx.beginPath(); ctx.arc(bx, by, 2.2, 0, Math.PI * 2); ctx.fill();
+        // Scissor / Crossed bars ("เหล็กไขว้ที่จุดหัก") at re-entrant corner for LOWER flight
+        if (isLowerFlight) {
+          ctx.save();
+          ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 1.9;
+          const xCross = Math.max(secX0 + 6, cx - ext030Px);
+          const yLandBot = sMidY + sLandH - 5;
+          ctx.beginPath();
+          // Lower-to-landing straight crossed extension >= 0.30 m inside concrete cover
+          ctx.moveTo(startX + (cx - startX) * 0.62, startY + (cy - startY) * 0.62 + sWaistPx - 4);
+          ctx.lineTo(cx, yLandBot);
+          ctx.lineTo(xCross, yLandBot);
+          ctx.stroke();
+          // Red upper crossed bar from corner into landing top >= 0.30 m
+          ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(startX + (cx - startX) * 0.72, startY + (cy - startY) * 0.72 + 5);
+          ctx.lineTo(cx, sMidY + 5);
+          ctx.lineTo(xCross, sMidY + 5);
+          ctx.stroke();
+          ctx.restore();
         }
 
-        // 3) Top negative-moment L/4 bars (RED #dc2626 dashed) per EP.430 supportType
+        // 2) Distribution bars (GREEN #15803d dots — RB9@0.15)
+        ctx.fillStyle = '#15803d';
+        for (let k = 1; k <= 7; k++) {
+          const t = k / 8;
+          const bx = startX + (cx - startX) * t;
+          const by = startY + (cy - startY) * t + sWaistPx - 7;
+          ctx.beginPath(); ctx.arc(bx, by, 2.0, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // 3) Top negative-moment bars (RED #dc2626 dashed — DB12@0.25, L/4 >= 0.30 m)
         if (topEnds === 'one' || topEnds === 'both') {
           ctx.save();
-          ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2.0; ctx.setLineDash([5, 3]);
-          const q1x = startX + (cx - startX) * 0.25, q1y = startY + (cy - startY) * 0.25;
+          ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.9; ctx.setLineDash([5, 3]);
+          const q1x = startX + (cx - startX) * 0.28, q1y = startY + (cy - startY) * 0.28;
           ctx.beginPath();
-          ctx.moveTo(startX - dirX * 16, startY + 5);
+          ctx.moveTo(startX - dirX * 10, startY + 5);
           ctx.lineTo(q1x, q1y + 5);
           ctx.stroke();
           if (topEnds === 'both') {
-            const q2x = startX + (cx - startX) * 0.75, q2y = startY + (cy - startY) * 0.75;
+            const q2x = startX + (cx - startX) * 0.72, q2y = startY + (cy - startY) * 0.72;
             ctx.beginPath();
             ctx.moveTo(q2x, q2y + 5);
-            ctx.lineTo(cx + dirX * 16, cy + 5);
+            ctx.lineTo(cx + dirX * 10, cy + 5);
             ctx.stroke();
           }
           ctx.restore();
         }
+
+        // 4) Mid-span anti-crack/support top bar (AMBER #b45309 dotted — DB10@0.25, NOT flexural steel)
+        ctx.save();
+        ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.5; ctx.setLineDash([2, 2]);
+        const m1x = startX + (cx - startX) * 0.35, m1y = startY + (cy - startY) * 0.35;
+        const m2x = startX + (cx - startX) * 0.65, m2y = startY + (cy - startY) * 0.65;
+        ctx.beginPath();
+        ctx.moveTo(m1x, m1y + 5);
+        ctx.lineTo(m2x, m2y + 5);
+        ctx.stroke();
+        ctx.restore();
+
         ctx.restore();
       };
-      drawFlightSection(secX0 + sLandW + sRunW, secBaseY, -1, -1);
-      drawFlightSection(secX0 + sLandW, sMidY, 1, -1);
+      drawFlightSection(secX0 + sLandW + sRunW, secBaseY, -1, -1, true);
+      drawFlightSection(secX0 + sLandW, sMidY, 1, -1, false);
+
+      // Callouts for scissor bars, 200x350 edge beam starter (12d + lap 500 mm), & DB10@0.25 anti-crack bar
+      ctx.save();
+      ctx.font = 'bold 7.2px monospace';
+      ctx.fillStyle = '#1e3a8a';
+      ctx.textAlign = 'left';
+      ctx.fillText('เหล็กไขว้ที่จุดหัก ≥0.30ม.', secX0 + 4, sMidY - 8);
+      ctx.fillStyle = '#6d28d9';
+      ctx.fillText('LB 200×350 · 12d / lap 500 mm', secX0 + 4, sMidY + lbDpx + 12);
+      ctx.fillStyle = '#b45309';
+      ctx.textAlign = 'center';
+      ctx.fillText('DB10@0.25 (กันร้าว/ยึดกลางช่วง)', secX0 + sLandW + sRunW * 0.56, sTopY + sH * 0.22);
+      ctx.restore();
 
       // Vertical Height Dim & EP.430 Legend + NOT FOR ISSUE Stamp
       ctx.save();
@@ -14998,17 +15061,19 @@
       ctx.save(); ctx.translate(secX0 - 20, (secBaseY + sTopY) / 2); ctx.rotate(-Math.PI / 2);
       ctx.fillText(`H = ${Math.round(m.floorH * 1000)} mm`, 0, 0); ctx.restore();
       const secCx = secX0 + (sLandW + sRunW) / 2;
-      ctx.font = 'bold 10px sans-serif';
-      ctx.fillText(`รูปตัดบันได ${stairCode} (Section A-A · EP.430 ${epSupportSel}) — SCALE 1:25`, secCx, secBaseY + 26);
-      ctx.font = 'bold 8.1px monospace';
+      ctx.font = 'bold 9.6px sans-serif';
+      ctx.fillText(`รูปตัดบันได ${stairCode} (Section A-A · EP.430 ${epSupportSel}) — SCALE 1:25`, secCx, secBaseY + 23);
+      ctx.font = 'bold 7.6px monospace';
       ctx.fillStyle = '#1d4ed8';
-      ctx.fillText(`■ เหล็กหลักล่าง+เดือย`, secCx - 125, secBaseY + 41);
+      ctx.fillText(`■ ล่าง DB12@0.20 + เดือย 12d`, secCx - 126, secBaseY + 37);
       ctx.fillStyle = '#dc2626';
-      ctx.fillText(`-- บน L/4 (${topEnds})`, secCx, secBaseY + 41);
+      ctx.fillText(`-- บน L/4 DB12@0.25`, secCx + 2, secBaseY + 37);
       ctx.fillStyle = '#15803d';
-      ctx.fillText(`● เหล็กกระจาย ขอ 135°`, secCx + 115, secBaseY + 41);
+      ctx.fillText(`● กระจาย RB9@0.15 ขอ 135°`, secCx + 118, secBaseY + 37);
+      ctx.fillStyle = '#b45309';
+      ctx.fillText(`··· DB10@0.25 กันร้าว (ไม่รับดัด) | cov 25 มม. (20 มม.*)`, secCx, secBaseY + 49);
       ctx.fillStyle = '#b91c1c';
-      ctx.fillText(`NOT FOR ISSUE${epSpec && epSpec.needsReview ? ' * รอวิศวกรยืนยัน' : ' *'}`, secCx, secBaseY + 55);
+      ctx.fillText(`NOT FOR ISSUE — เสา SC1 ยังไม่ได้ตรวจ *`, secCx, secBaseY + 61);
       ctx.restore();
 
       // =========================================================
@@ -15024,9 +15089,9 @@
         ['รายการ (Item)', 'รายละเอียดสเปก (Specification)', 'ปริมาณ / หมายเหตุ'],
         ['จำนวนขั้น / ลูกตั้ง-ลูกนอน', `${m.numSteps} ขั้น (${m.stepsPerFlight}+${m.stepsPerFlight}) | R=${m.actualRiserCm.toFixed(1)} ซม., T=${m.treadCm.toFixed(0)} ซม.`, `2R+T = ${(2 * m.actualRiserCm + m.treadCm).toFixed(1)} ซม.`],
         ['ท้องบันได / ชานพัก', `Waist = ${Math.round(m.waist * 100)} ซม. (${m.soffitType === 'flat' ? 'ท้องเรียบ' : 'พับผ้า'}) | Landing = ${Math.round(m.landingDEff * 100)} ซม.`, `คอนกรีต ${m.stairConcVol.toFixed(2)} ลบ.ม.`],
-        ['เหล็กเสริม EP.430', `ล่าง DB12@15 | บน L/4 (${topEnds}) | RB9@20`, `ขอ 135° • NOT FOR ISSUE`],
-        ['คานชานพัก (LB)', `${st.lbSize} ม. | บน/ล่าง 2-DB16 | ปลอก RB6@0.15`, `ขอ 135° | W=${m.wLandingBeam.toLocaleString()}`],
-        ['เสารับชานพัก (SC1)', m.hasSC1 ? `2 ต้น หน้าตัด ${m.scW.toFixed(2)}x${m.scL.toFixed(2)} ม. (วิ่งผ่านชั้น) | 4-DB12 + RB6@0.15` : 'ไม่มี (ฝากผนัง/คานข้าง)', m.hasSC1 ? `R = ${Math.round((m.wLandingBeam * m.bayWidth) / 2).toLocaleString()} kg/ต้น` : '-']
+        ['เหล็กเสริม EP.430', `ล่าง DB12@0.20 | บน L/4 DB12@0.25 | RB9@0.15`, `12d · lap 500 · ขอ 135°`],
+        ['คานขอบ LB (200×350)', `บน/ล่าง 2-DB16 | ปลอก RB6@0.15 | เดือย 12d`, `ขอ 135° | ผิว 100 kg/m²`],
+        ['เสารับชานพัก (SC1)', m.hasSC1 ? `2 ต้น ${m.scW.toFixed(2)}x${m.scL.toFixed(2)} ม. | 4-DB12 + RB6@0.15` : 'ไม่มี (ฝากผนัง/คานข้าง)', m.hasSC1 ? 'เสา SC1 ยังไม่ได้ตรวจ *' : '-']
       ];
       const scCols = [schX, schX + 128, schX + 356, schX + schW];
       schRows.forEach((row, rIdx) => {
@@ -15036,12 +15101,12 @@
         ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 0.8; ctx.strokeRect(schX, ry, schW, 23);
         ctx.beginPath(); ctx.moveTo(scCols[1], ry); ctx.lineTo(scCols[1], ry + 23); ctx.moveTo(scCols[2], ry); ctx.lineTo(scCols[2], ry + 23); ctx.stroke();
         ctx.fillStyle = rIdx === 0 ? '#1e293b' : '#0f172a';
-        ctx.font = rIdx === 0 ? 'bold 8.5px sans-serif' : '8.5px sans-serif';
+        ctx.font = rIdx === 0 ? 'bold 8.3px sans-serif' : '8.2px sans-serif';
         ctx.textAlign = 'left';
         ctx.fillText(row[0], scCols[0] + 6, ry + 14.5);
         ctx.fillText(row[1], scCols[1] + 6, ry + 14.5);
-        ctx.font = rIdx === 0 ? 'bold 8.5px sans-serif' : 'bold 8.5px monospace';
-        ctx.fillText(row[2], scCols[2] + 6, ry + 14.5);
+        ctx.font = rIdx === 0 ? 'bold 8.2px sans-serif' : 'bold 7.9px monospace';
+        ctx.fillText(row[2], scCols[2] + 5, ry + 14.5);
       });
 
       // Enlarged Step Reinforcement Detail (Scale 1:10 — EP.430 colors)
@@ -15066,14 +15131,15 @@
         const bx = dtX + 26 + t * 108, by = dtY + 4 - t * 74 - 5;
         ctx.beginPath(); ctx.arc(bx, by, 3, 0, Math.PI * 2); ctx.fill();
       });
-      ctx.fillStyle = '#1d4ed8'; ctx.font = 'bold 8.4px monospace'; ctx.textAlign = 'left';
-      ctx.fillText(`■ เหล็กหลักล่าง DB12@0.15 (Cov=2.0ซม.)`, dtX + 148, dtY - 66);
+      ctx.fillStyle = '#1d4ed8'; ctx.font = 'bold 8.2px monospace'; ctx.textAlign = 'left';
+      ctx.fillText(`■ เหล็กหลักล่าง DB12@0.20 (Cov=25 มม.)`, dtX + 146, dtY - 66);
       ctx.fillStyle = '#dc2626';
-      ctx.fillText(`-- เหล็กบน L/4 / เดือยฝาก (${topEnds})`, dtX + 148, dtY - 48);
+      ctx.fillText(`-- บน L/4 DB12@0.25 (≥0.30 ม.)`, dtX + 146, dtY - 48);
       ctx.fillStyle = '#15803d';
-      ctx.fillText(`● เหล็กกระจาย RB9@0.20 (ขอ 135°)`, dtX + 148, dtY - 30);
+      ctx.fillText(`● กระจาย RB9@0.15 (ขอ 135°)`, dtX + 146, dtY - 30);
+      ctx.fillStyle = '#b45309';
+      ctx.fillText(`··· กลางช่วง DB10@0.25 (กันร้าวเท่านั้น)`, dtX + 146, dtY - 12);
       ctx.fillStyle = '#0f172a';
-      ctx.fillText(`• R=${m.actualRiserCm.toFixed(1)} / T=${m.treadCm.toFixed(0)} ซม. · Waist ${Math.round(m.waist * 100)} ซม.`, dtX + 148, dtY - 12);
       ctx.font = 'bold 9.8px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(`แบบขยายขั้นบันได & เหล็กเสริม EP.430 (Step Detail) — SCALE 1:10`, schX + schW / 2, dtY + 34);
       ctx.restore();
@@ -15097,17 +15163,19 @@
       ctx.fillStyle = '#0f172a'; ctx.font = 'bold 9px sans-serif';
       ctx.fillText('GENERAL NOTES', tbX + tbW / 2, ty + 12.5);
       ty += 18;
-      ctx.font = '7.8px monospace'; ctx.textAlign = 'left'; ctx.fillStyle = '#1e293b';
+      ctx.font = '7.5px monospace'; ctx.textAlign = 'left'; ctx.fillStyle = '#1e293b';
       [
         '1. ALL DIMENSIONS IN MM.',
         '2. LEVELS ARE IN METERS.',
         `3. CONCRETE: ${concreteGradeDPT} (fc'=${getActiveFcKsc()} ksc)`,
-        '4. MAIN BAR: DB12 (SD40)',
-        '5. TEMP BAR: RB9 (SR24)',
-        '6. STAIR COVER: 20 MM.',
-        '7. LIVE LOAD: >= 300 kg/m2',
-        '8. CODE: ACI 318 / DPT 1101'
-      ].forEach((ln, i) => ctx.fillText(ln, tbX + 8, ty + 14 + i * 13));
+        '4. MAIN: DB12@0.20 | TOP L/4: DB12@0.25',
+        '5. DIST: RB9@0.15 | ANTI-CRACK: DB10@0.25',
+        '6. COVER: 25 MM (20 MM*)',
+        '7. FINISH: ผิว 100 kg/m2 | LL >= 300',
+        '8. HOOK: ขอ 135° | LAP: 500 MM | 12d',
+        '9. เสา SC1 ยังไม่ได้ตรวจ *',
+        '10. NOT FOR ISSUE'
+      ].forEach((ln, i) => ctx.fillText(ln, tbX + 8, ty + 12 + i * 11.5));
       ty += 136;
 
       // Mini 3D Key Plan highlighting stair bay

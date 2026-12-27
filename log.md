@@ -194,6 +194,19 @@
   - `runInternalSelfAudit()` → `4/4 passed` (`512 IDs, ซ้ำ 0`, `Data v10.83 | Title ตรงกัน`)
   - Playwright visual screenshot (`ps_slab_s11_v2.png`) + `390×844` mobile check (`0` overflow, `0` console/page errors).
 
+## 2026-12-27 — `ST-01` A3 Stair Sheet Rev2 Refinement (`v10.83.3`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes (`index.html` synced byte-for-byte to `RC_Plan_Pro_v10.83.html`):**
+  - Lower flight (`±0.00` to `+1.60`): scissor/crossed bars (`เหล็กไขว้ที่จุดหัก ≥0.30ม.`) extend straight into landing slab inside `cover = 25 mm`.
+  - Upper flight (`+1.60` to `+3.20`): continuous bottom main bar (`DB12@0.20`), top negative-moment bars (`DB12@0.25`, `L/4 ≥ 0.30 m`).
+  - Distinct distribution bars (`RB9@0.15`), starter bars into `LB 200×350` edge beam (`12d / lap 500 mm`), and mid-span anti-crack/support bar (`DB10@0.25`, explicitly labeled non-flexural).
+  - Notes & Schedule cleanup: `cover = 25 mm (20 mm*)`, `FINISH: ผิว 100 kg/m²` (no `7.100` typo), `ขอ 135°`, `NOT FOR ISSUE`, and explicit `เสา SC1 ยังไม่ได้ตรวจ *`.
+  - Bumped `CACHE_NAME` in `sw.js` to `rc-plan-pro-v10.83.3`.
+- **Verified By:**
+  - `node --check sw.js`, `cmp -s index.html RC_Plan_Pro_v10.83.html`, `git diff core/rc-design.js` (empty)
+  - `runInternalSelfAudit()` → `4/4 passed` (`511 IDs, ซ้ำ 0`, `Data v10.83 | Title ตรงกัน`)
+  - Playwright screenshot (`st01_a3_rev2.png`) + `390×844` mobile check (`0` overflow, `0` console/page errors).
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
