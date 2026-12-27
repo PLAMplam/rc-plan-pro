@@ -23,6 +23,22 @@
   - `runInternalSelfAudit()` → `4/4 passed, 0 failed` (`A1-DOM`, `A2-VER`, `A3-MOD`, `A4-NAN`)
   - Playwright `390×844` mobile check → zero horizontal overflow (`390 === 390`) in doc, `#sd-modal`, and `#jd-modal`; `0` console/page errors; exported T-2 SVG contains `<svg>...</svg>`, `ACI Class B`, `มยผ. 40db`, `มยผ. 50db`, `NOT FOR ISSUE`, `* รอวิศวกรยืนยัน`, and `ขอ 135°`.
 
+## 2026-12-27 — Phase 3B Verification & Release Bump (`v10.76`)
+- **Status:** Completed on `v10.76` (`calculateBOQ()` untouched, `0.00` diff).
+- **Note:** Core T-3 column-head plan, bar-clash/crank engine, X/Y layer swap, white halo mask, terminating hook ticks, 4-legged stirrups (`computeStirrupLegs`, วงนอก+วงใน ขอ 135°), and batch `S-T3` export (`!j.isSample`) were already in `core/column-head-plan.js` and `core/shop-drawing.js` from `v10.74` (`85dd264`). This pass verified all Phase 3B requirements and bumped the patch version to `v10.76`:
+  - Renamed `RC_Plan_Pro_v10.75.html` → `RC_Plan_Pro_v10.76.html` and synced byte-for-byte with `index.html`.
+  - Updated version strings to `v10.76` in `index.html`, `manifest.json`, `render/svg-sheet.js`, and `RULES.md`.
+  - Bumped `CACHE_NAME` in `sw.js` to `rc-plan-pro-v10.76`.
+- **Verified By:**
+  - `node --check core/column-head-plan.js core/shop-drawing.js render/svg-sheet.js sw.js` → passed
+  - `cmp -s index.html RC_Plan_Pro_v10.76.html` → passed (identical)
+  - `git diff core/rc-design.js` → empty (`calculateBOQ()` unchanged)
+  - `runInternalSelfAudit()` → `4/4 passed` (`Data v10.76 | Title ตรงกัน`, `441 IDs, ซ้ำ 0`)
+  - `computeStirrupLegs(250, 2, ...)` → `2` legs (`hasInner: false`); `computeStirrupLegs(350, 4, ...)` → `4` legs (`hasInner: true`, `วงนอก+วงใน ขอ 135°`)
+  - `renderColumnHeadPlanSVG()` & `buildColumnHeadT3SheetSvg()` → valid `<svg>...</svg>`, `stroke="#ffffff"` halo mask, X/Y swap produces distinct SVG, `NOT FOR ISSUE`, `135°`, `* รอวิศวกรยืนยัน`
+  - `jdChSendAllT3ToA3L()` → filters `!j.isSample` and generates `S-T3-*` sheets
+  - Playwright `390×844` mobile check → zero horizontal overflow (`390 === 390`) on `#jd-modal` and `#sd-modal`; `0` console/page errors.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
