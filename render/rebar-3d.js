@@ -616,8 +616,18 @@
         const ux = dx / len, uz = dz / len;
         const nx = -uz, nz = ux; // perpendicular horizontal normal
 
-        // Layer orthogonal beamY slightly inside beamX to prevent z-fighting at joints
-        const layerDropY = isX ? 0 : (top.mm / 1000 + 0.004);
+        // Helper: column half-dimension along beam axis at a grid node (checks current & lower floor columns)
+        const getColHalfAlongBeam = (ci, cj) => {
+          const cObj = colMap.get(`${fl}_${ci}_${cj}`) || colMap.get(`${fl - 1}_${ci}_${cj}`);
+          if (!cObj) return 0.10;
+          const cd = (typeof getColDims === 'function') ? getColDims(cObj) : { w: 0.25, l: 0.25 };
+          return (isX ? cd.w : cd.l) * 0.5;
+        };
+        const colHalf1 = getColHalfAlongBeam(b.start.i, b.start.j);
+        const colHalf2 = getColHalfAlongBeam(b.end.i, b.end.j);
+
+        // Layer orthogonal beamY cleanly 1 full bar layer (~24-28 mm) inside beamX to avoid X-Y bar clash
+        const layerDropY = isX ? 0 : Math.max(0.022, (top.mm / 1000) + 0.008);
         const yTopBar = yTop - cov - stir.mm / 1000 - top.mm / 2000 - layerDropY;
         const yBotBar = yBot + cov + stir.mm / 1000 + bot.mm / 2000 + layerDropY;
         const halfCoreW = Math.max(0.03, bw / 2 - cov - stir.mm / 1000 - Math.max(top.mm, bot.mm) / 2000);
@@ -639,13 +649,22 @@
         const end2Dirs = nodeDirsMap.get(`${fl}_${b.end.i}_${b.end.j}`);
         const isTerm1 = end1Dirs ? (isX ? !(end1Dirs.has('+X') && end1Dirs.has('-X')) : !(end1Dirs.has('+Z') && end1Dirs.has('-Z'))) : true;
         const isTerm2 = end2Dirs ? (isX ? !(end2Dirs.has('+X') && end2Dirs.has('-X')) : !(end2Dirs.has('+Z') && end2Dirs.has('-Z'))) : true;
-        const hkTop = Math.min(bh - 0.10, Math.max(0.18, 12 * top.mm / 1000));
-        const hkBot = Math.min(bh - 0.10, Math.max(0.15, 12 * bot.mm / 1000));
+        const hkTop = Math.min(bh - 0.09, Math.max(0.18, 12 * top.mm / 1000));
+        const hkBot = Math.min(bh - 0.09, Math.max(0.15, 12 * bot.mm / 1000));
 
-        // Top main bars (+ 90-deg down hooks at terminating ends)
+        // Extend terminating beam ends toward far face of column core (stopping safely inside 40 mm col cover+tie)
+        const ext1 = isTerm1 ? Math.max(0, colHalf1 - 0.045) : 0;
+        const ext2 = isTerm2 ? Math.max(0, colHalf2 - 0.045) : 0;
+        const tx1 = x1 - ux * ext1, tz1 = z1 - uz * ext1;
+        const tx2 = x2 + ux * ext2, tz2 = z2 + uz * ext2;
+        // Tuck bottom UP-hook 18 mm inside top DOWN-hook leg at terminating column core
+        const bx1 = isTerm1 ? (tx1 + ux * 0.018) : x1, bz1 = isTerm1 ? (tz1 + uz * 0.018) : z1;
+        const bx2 = isTerm2 ? (tx2 - ux * 0.018) : x2, bz2 = isTerm2 ? (tz2 - uz * 0.018) : z2;
+
+        // Top main bars (+ 90-deg 12d down hooks inside far column core at exterior/corner ends)
         spread(top.n).forEach(off => {
-          const sx = x1 + nx * off, sz = z1 + nz * off;
-          const exP = x2 + nx * off, ezP = z2 + nz * off;
+          const sx = tx1 + nx * off, sz = tz1 + nz * off;
+          const exP = tx2 + nx * off, ezP = tz2 + nz * off;
           pushSeg(sx, yTopBar, sz, exP, yTopBar, ezP, top.mm, group);
           if (isTerm1) pushSeg(sx, yTopBar, sz, sx, yTopBar - hkTop, sz, top.mm, group);
           if (isTerm2) pushSeg(exP, yTopBar, ezP, exP, yTopBar - hkTop, ezP, top.mm, group);
@@ -656,25 +675,25 @@
           const exLen = Math.min(len * 0.30, Math.max(0.60, len * 0.25));
           const yExTop = yTopBar - top.mm / 1000 - 0.018;
           spread(ex.n).forEach(off => {
-            const p1x = x1 + nx * off, p1z = z1 + nz * off;
-            const p2x = p1x + ux * exLen, p2z = p1z + uz * exLen;
+            const p1x = tx1 + nx * off, p1z = tz1 + nz * off;
+            const p2x = x1 + nx * off + ux * exLen, p2z = z1 + nz * off + uz * exLen;
             pushSeg(p1x, yExTop, p1z, p2x, yExTop, p2z, ex.mm, group);
-            const q1x = x2 + nx * off, q1z = z2 + nz * off;
-            const q2x = q1x - ux * exLen, q2z = q1z - uz * exLen;
+            const q1x = tx2 + nx * off, q1z = tz2 + nz * off;
+            const q2x = x2 + nx * off - ux * exLen, q2z = z2 + nz * off - uz * exLen;
             pushSeg(q1x, yExTop, q1z, q2x, yExTop, q2z, ex.mm, group);
           });
         }
 
-        // Bottom main bars (+ 90-deg up hooks at terminating ends)
+        // Bottom main bars (+ 90-deg 12d up hooks inside column core at exterior/corner ends)
         spread(bot.n).forEach(off => {
-          const sx = x1 + nx * off, sz = z1 + nz * off;
-          const exP = x2 + nx * off, ezP = z2 + nz * off;
+          const sx = bx1 + nx * off, sz = bz1 + nz * off;
+          const exP = bx2 + nx * off, ezP = bz2 + nz * off;
           pushSeg(sx, yBotBar, sz, exP, yBotBar, ezP, bot.mm, group);
           if (isTerm1) pushSeg(sx, yBotBar, sz, sx, yBotBar + hkBot, sz, bot.mm, group);
           if (isTerm2) pushSeg(exP, yBotBar, ezP, exP, yBotBar + hkBot, ezP, bot.mm, group);
         });
 
-        // Closed Stirrups (RULES.md §2: ceil(span/spacing)+1; 4-leg inner ring when ACI 318 triggers)
+        // Closed Stirrups: stop cleanly 50 mm OUTSIDE column faces (ZERO beam stirrups inside column core!)
         if (includeStirrups) {
           const stHW = Math.max(0.04, bw / 2 - cov);
           const stYT = yTop - cov, stYB = yBot + cov;
@@ -683,21 +702,26 @@
             : { legs: 2, hasInner: false };
           const inHW = legInfo.hasInner ? (legInfo.innerW / 2000) : 0;
           const sStep = Math.max(0.10, stir.spaceM);
-          const count = Math.min(64, Math.max(2, Math.ceil(len / sStep) + 1));
-          for (let k = 1; k < count - 1; k++) {
-            const t = k / (count - 1);
-            const px = x1 + dx * t, pz = z1 + dz * t;
-            // Outer closed loop
-            pushSeg(px - nx * stHW, stYT, pz - nz * stHW, px + nx * stHW, stYT, pz + nz * stHW, stir.mm, 'stirrup');
-            pushSeg(px + nx * stHW, stYT, pz + nz * stHW, px + nx * stHW, stYB, pz + nz * stHW, stir.mm, 'stirrup');
-            pushSeg(px + nx * stHW, stYB, pz + nz * stHW, px - nx * stHW, stYB, pz - nz * stHW, stir.mm, 'stirrup');
-            pushSeg(px - nx * stHW, stYB, pz - nz * stHW, px - nx * stHW, stYT, pz - nz * stHW, stir.mm, 'stirrup');
-            // Inner closed 4-leg loop
-            if (legInfo.hasInner && inHW > 0.03) {
-              pushSeg(px - nx * inHW, stYT, pz - nz * inHW, px + nx * inHW, stYT, pz + nz * inHW, stir.mm, 'stirrup');
-              pushSeg(px + nx * inHW, stYT, pz + nz * inHW, px + nx * inHW, stYB, pz + nz * inHW, stir.mm, 'stirrup');
-              pushSeg(px + nx * inHW, stYB, pz + nz * inHW, px - nx * inHW, stYB, pz - nz * inHW, stir.mm, 'stirrup');
-              pushSeg(px - nx * inHW, stYB, pz - nz * inHW, px - nx * inHW, stYT, pz - nz * inHW, stir.mm, 'stirrup');
+          const stStart = colHalf1 + 0.05;
+          const stEnd = len - (colHalf2 + 0.05);
+          const clearLen = Math.max(0, stEnd - stStart);
+          if (clearLen > 0.04) {
+            const count = Math.min(64, Math.max(2, Math.ceil(clearLen / sStep) + 1));
+            for (let k = 0; k < count; k++) {
+              const distAlong = stStart + (clearLen * k) / Math.max(1, count - 1);
+              const px = x1 + ux * distAlong, pz = z1 + uz * distAlong;
+              // Outer closed loop
+              pushSeg(px - nx * stHW, stYT, pz - nz * stHW, px + nx * stHW, stYT, pz + nz * stHW, stir.mm, 'stirrup');
+              pushSeg(px + nx * stHW, stYT, pz + nz * stHW, px + nx * stHW, stYB, pz + nz * stHW, stir.mm, 'stirrup');
+              pushSeg(px + nx * stHW, stYB, pz + nz * stHW, px - nx * stHW, stYB, pz - nz * stHW, stir.mm, 'stirrup');
+              pushSeg(px - nx * stHW, stYB, pz - nz * stHW, px - nx * stHW, stYT, pz - nz * stHW, stir.mm, 'stirrup');
+              // Inner closed 4-leg loop
+              if (legInfo.hasInner && inHW > 0.03) {
+                pushSeg(px - nx * inHW, stYT, pz - nz * inHW, px + nx * inHW, stYT, pz + nz * inHW, stir.mm, 'stirrup');
+                pushSeg(px + nx * inHW, stYT, pz + nz * inHW, px + nx * inHW, stYB, pz + nz * inHW, stir.mm, 'stirrup');
+                pushSeg(px + nx * inHW, stYB, pz + nz * inHW, px - nx * inHW, stYB, pz - nz * inHW, stir.mm, 'stirrup');
+                pushSeg(px - nx * inHW, stYB, pz - nz * inHW, px - nx * inHW, stYT, pz - nz * inHW, stir.mm, 'stirrup');
+              }
             }
           }
         }

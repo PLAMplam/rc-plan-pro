@@ -294,6 +294,18 @@
   - `runInternalSelfAudit()` → `4/4 passed`, BOQ baseline `6,684.578 kg` / `65.499 m³` (`0.00` diff), mobile `390×844` `0` overflow, `0` console/page errors.
   - Visually verified close-up 3D screenshots (`v1086_closeup_sb_pb.png` & `v1086_closeup_bc_joint.png`): SB bottom bars rest on top of PB bottom bars with 90° UP hooks, SB top bars pass under PB top bars with 90° DOWN hooks, 3-per-side hanger stirrups flank the SB face, and green column bars run continuously through the beam-column joint with zero floating gap.
 
+## 2026-12-31 — 3D Rebar Joint Detailing Round 2: Beam–Column Joints (`v10.87`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes (`render/rebar-3d.js`, `sw.js`, `index.html`, `RC_Plan_Pro_v10.87.html`, `manifest.json`, `render/svg-sheet.js`):**
+  - **X–Y Orthogonal Bar Layering:** Separated `beamY` bars cleanly 1 full bar layer (`24–28 mm`) inside `beamX` bars at all orthogonal joints (`xyDeltaMm = 24 mm`, zero collision).
+  - **50 mm Clear Beam Stirrups:** Primary beam stirrups now read actual column dimensions at both ends (`colHalf1`, `colHalf2`) and start/stop strictly `50 mm` outside column faces (`beamStirInCol = 0`).
+  - **Exterior / Corner Far-Core Hooks:** Terminating beam ends extend past column centerline toward the far face (stopping inside column cover + tie) before bending 90° (`12d`: top DOWN, bottom UP tucked `18 mm` inside).
+  - **Joint Core Column Ties:** Verified 3 tight closed horizontal column ties (`≤ 10 cm`) inside the beam-column joint core with continuous green column bars (`40d` lap splice, zero floating gap).
+  - Bumped `v10.86` → `v10.87` (`schemaVersion: 179`), synced `index.html` ↔ `RC_Plan_Pro_v10.87.html`, removed `RC_Plan_Pro_v10.86.html`, bumped `sw.js` to `rc-plan-pro-v10.87`.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js`, `cmp -s index.html RC_Plan_Pro_v10.87.html`, `git diff core/rc-design.js` empty.
+  - Playwright (`task-1536`): `auditPass = true`, `boqRebar = 6,684.578 kg` (`0.00` diff), `xyDeltaMm = 24`, `beamStirInCol = 0`, `colJointTies = 3`, `cornerExtBars = 3`, `0` errors; visually confirmed via `v1087_bc_int_closeup.png` and `v1087_bc_corner_closeup.png`.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
