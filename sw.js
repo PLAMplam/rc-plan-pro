@@ -1,7 +1,7 @@
 // =============================================================================
 // sw.js — Service Worker for RC Plan Pro (PWA Offline Cache)
 // =============================================================================
-const CACHE_NAME = 'rc-plan-pro-v10.83.6';
+const CACHE_NAME = 'rc-plan-pro-v10.84';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const PRECACHE_ASSETS = [
   './core/stair-wsd-hca.js',
   './core/stair-design.js',
   './core/bbs-schedule-sheets.js',
+  './core/roof-steel.js',
   './render/svg-sheet.js',
   './render/rebar-3d.js',
   './manifest.json',

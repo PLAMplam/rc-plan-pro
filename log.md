@@ -244,6 +244,22 @@
 - **Fix:** Removed lines 23067–23161 after `</html>` in `index.html`, synced byte-for-byte to `RC_Plan_Pro_v10.83.html`, and bumped `sw.js` cache key to `rc-plan-pro-v10.83.6`.
 - **Verified By:** `node --check` on all external & extracted inline `<script>` blocks, `cmp -s index.html RC_Plan_Pro_v10.83.html`, `runInternalSelfAudit()` 4/4, and Playwright `390×844` mobile check (0 raw JS text, 2D canvas rendered, 0 console/page errors).
 
+## 2026-12-31 — BIM Phase 1: Parametric Steel Roof Framing & Standalone QTO (`v10.84`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes:**
+  - Added classic global script `core/roof-steel.js` (precached in `sw.js` `rc-plan-pro-v10.84`):
+    - Roof types: `gable` (ทรงจั่ว), `hip` (ทรงปั้นหยา), `monopitch` (ทรงหมาแหงน) with dynamic building footprint & ring-beam/ridge elevation calculation from active `gridX`/`gridY`/`LEVEL_Z`.
+    - Parametric catalog (`C100..C200`, `BOX50..BOX100`), roofing presets (`RF1` PU Metal Sheet, `RF2` CPAC, `RF3` ลอนคู่), pitch/overhang, ring beam type (`RC (RB1)` / `Steel 2×C` / `Steel Box`), twin `2×C` ridge toggle, hip rafter, rafter/purlin spacing (`ceil(span/spacing)+1`), king post & tie toggle, and standalone Roof QTO + `Export CSV`.
+  - Integrated dedicated `THREE.Group` named `roofSteelGroup` (crisp steel blue `#1d4ed8`/`#2563eb` with dark `EdgesGeometry`, actual section dimensions, twin offset `2×C`, purlins sitting on top of rafters) into `render/rebar-3d.js` with quick `🏠 หลังคา` toggle in `#r3d-layers` & `#dc-3d-overlay`.
+  - Added responsive `#rs-modal` ("หลังคาเหล็ก") with Light/Dark theme support and `#rs-nav-btn` in `#nav-menu-details`.
+  - Bumped `v10.83` → `v10.84` (`schemaVersion: 176`), synced `index.html` ↔ `RC_Plan_Pro_v10.84.html`, removed `RC_Plan_Pro_v10.83.html`, and updated `manifest.json`, `render/svg-sheet.js`, `sw.js`.
+- **Verified By:**
+  - `node --check core/roof-steel.js render/rebar-3d.js sw.js` + extracted inline `<script>` checks (`19/19` balanced, `0` ES modules)
+  - `cmp -s index.html RC_Plan_Pro_v10.84.html` (`CMP_OK`) & `git diff core/rc-design.js` (empty)
+  - `runInternalSelfAudit()` → `4/4 passed` (`564 IDs, ซ้ำ 0`, `Data v10.84 | Title ตรงกัน`)
+  - BOQ invariance: `6,684.578` kg rebar / `65.499` m³ concrete (`0.00` diff)
+  - Playwright Desktop + Mobile (`390×844`): Gable (`53` members, `1,692.5 kg`, `95` bars), Hip (`86` members, `1,507.7 kg`, `87` bars), Monopitch (`38` members, `1,700.1 kg`, `91` bars), `roofSteelGroup` toggle ON/OFF verified, `0` overflow, `0` console/page errors; visual audit caught & fixed `#rs-qto-card h3` Light-theme text contrast.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**

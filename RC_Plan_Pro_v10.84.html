@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <title>RC Plan Pro v10.83 — Rebar Shop Drawing (T-1 Exploded Bars, T-2 BBS, T-4 Joints), Quick Win UX, 2D Overlays (δ/Col Load/Rebar), DeepSeek AI &amp; Parametric RC Joint Details PWA</title>
+  <title>RC Plan Pro v10.84 — Rebar Shop Drawing (T-1 Exploded Bars, T-2 BBS, T-4 Joints), Quick Win UX, 2D Overlays (δ/Col Load/Rebar), DeepSeek AI &amp; Parametric RC Joint Details PWA</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
@@ -293,7 +293,27 @@
     body.theme-light #r3d-cam-bar .r3d-cam-idle { color: #0f172a !important; }
     body.theme-light #r3d-layers .text-amber-300 { color: #b45309 !important; }
     body.theme-light #r3d-layers .bg-slate-800 { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #0369a1 !important; }
-    /* Beam Rebar Shop Drawing Modal (#sd-modal) — Light Theme Support (v10.83) */
+    /* Steel Roof Framing Modal (#rs-modal) — Light Theme Support (v10.84) */
+    body.theme-light #rs-modal { background-color: #f1f5f9 !important; color: #0f172a !important; }
+    body.theme-light #rs-topbar,
+    body.theme-light #rs-form-card,
+    body.theme-light #rs-elev-card,
+    body.theme-light #rs-qto-card { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+    body.theme-light #rs-modal select,
+    body.theme-light #rs-modal input[type="number"] { background-color: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+    body.theme-light #rs-modal .text-slate-200,
+    body.theme-light #rs-modal .text-slate-300 { color: #334155 !important; }
+    body.theme-light #rs-modal #rs-qto-card h3 { color: #0f172a !important; }
+    body.theme-light #rs-ver-badge { color: #1d4ed8 !important; background-color: #dbeafe !important; border-color: #93c5fd !important; }
+    body.theme-light #rs-modal .text-slate-400 { color: #64748b !important; }
+    body.theme-light #rs-modal .text-sky-300 { color: #0369a1 !important; }
+    body.theme-light #rs-modal .text-amber-300 { color: #b45309 !important; }
+    body.theme-light #rs-modal .text-emerald-300 { color: #047857 !important; }
+    body.theme-light #rs-modal .bg-slate-800\/90,
+    body.theme-light #rs-modal .bg-slate-800 { background-color: #e2e8f0 !important; color: #0f172a !important; }
+    body.theme-light #rs-modal .bg-slate-900\/80,
+    body.theme-light #rs-modal .bg-slate-900\/40 { background-color: #f8fafc !important; border-color: #cbd5e1 !important; }
+    /* Beam Rebar Shop Drawing Modal (#sd-modal) — Light Theme Support (v10.84) */
     body.theme-light #sd-modal { background-color: #f1f5f9 !important; color: #0f172a !important; }
     body.theme-light #sd-topbar,
     body.theme-light #sd-controls-bar,
@@ -365,7 +385,7 @@
   <header class="bg-slate-900 text-white px-3 py-1.5 flex items-center justify-between shadow-md shrink-0 gap-2 flex-wrap border-b border-slate-800 relative z-40">
     <div class="flex items-center gap-1.5 shrink-0">
       <button id="btn-toggle-left-sb" type="button" onclick="toggleSidebar('left')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผงควบคุมซ้าย (เครื่องมือ/โครงสร้าง)">◧ ซ้าย</button>
-      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.83</div>
+      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.84</div>
       <span id="stage-badge" class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-semibold px-2 py-0.5 rounded-full">ฐานราก/ตอม่อ</span>
       <button id="btn-toggle-right-sb" type="button" onclick="toggleSidebar('right')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผง BOQ ขวา">ขวา ◨</button>
     </div>
@@ -388,6 +408,7 @@
             <button id="jd-nav-btn" onclick="openJointDetailsModal(); closeAllNavMenus();" class="w-full text-left px-2.5 py-1.5 rounded-lg text-sky-300 hover:bg-slate-800 font-bold transition" title="ดีเทลจุดต่อโครงสร้าง คสล. แบบพาราเมตริก (Pure SVG)">🔗 ดีเทลจุดต่อ (Joints)</button>
             <button id="sd-nav-btn" onclick="openBeamShopDrawingModal(); closeAllNavMenus();" class="w-full text-left px-2.5 py-1.5 rounded-lg text-amber-300 hover:bg-slate-800 font-bold transition" title="แบบผูกเหล็กคานต่อเนื่อง คลี่เหล็กทีละเส้น (T-1) และตาราง BBS (T-2)">📏 แบบผูกเหล็กคาน (Shop Drawing)</button>
             <button id="st-nav-btn" onclick="openStairModal(); closeAllNavMenus();" class="w-full text-left px-2.5 py-1.5 rounded-lg text-emerald-300 hover:bg-slate-800 font-bold transition" title="ออกแบบบันได 3D + X-Ray + รายการคำนวณ A4 KaTeX (ST1)">🪜 บันได 3D + X-Ray (A4 KaTeX)</button>
+            <button id="rs-nav-btn" onclick="openRoofSteelModal(); closeAllNavMenus();" class="w-full text-left px-2.5 py-1.5 rounded-lg text-blue-300 hover:bg-slate-800 font-bold transition" title="ออกแบบโครงหลังคาเหล็ก 3D พาราเมตริก & ถอดปริมาณ QTO (BIM Phase 1)">🏗️ หลังคาเหล็ก (BIM 3D + QTO)</button>
             <div class="border-t border-slate-800 my-1 pt-1 px-1.5 flex items-center justify-between gap-1">
               <span class="text-[10px] text-slate-400">ลายเส้น:</span>
               <div class="flex gap-1">
@@ -1427,6 +1448,8 @@
                 <button id="r3d-scope-all" type="button" onclick="r3dSetScope('all')" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold text-[10px]">ทั้งอาคาร</button>
                 <button id="r3d-scope-floor" type="button" onclick="r3dSetScope('floor')" class="px-2 py-0.5 rounded text-slate-300 font-semibold text-[10px]">เฉพาะชั้นนี้</button>
               </div>
+              <button id="r3d-btn-roof-toggle" type="button" onclick="r3dToggleRoofSteel()" class="px-2 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-white font-bold text-[10px] transition" title="แสดง/ซ่อนโครงหลังคาเหล็ก 3D (roofSteelGroup)">🏠 หลังคา: เปิด</button>
+              <button id="r3d-btn-roof-cfg" type="button" onclick="openRoofSteelModal()" class="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[10px] transition" title="ตั้งค่าโครงหลังคาเหล็ก & QTO">⚙️ หลังคาเหล็ก</button>
               <button id="r3d-btn-exp-rb" type="button" onclick="exportSketchUpRubyScript()" class="px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-500 text-white font-bold text-[10px] transition">📦 SketchUp (.rb)</button>
               <button id="r3d-btn-exp-glb" type="button" onclick="exportModelGLB()" class="px-2 py-0.5 rounded bg-teal-600 hover:bg-teal-500 text-white font-bold text-[10px] transition">🌐 .glb</button>
             </div>
@@ -1495,6 +1518,10 @@
           <!-- Phase C: 3D Rebar Studio Entry & SketchUp / GLB Exports -->
           <div class="bg-slate-900 border border-slate-700 rounded-lg p-1.5 space-y-1.5">
             <button id="r3d-toggle-rebar" type="button" onclick="toggleMain3DRebarStudio()" class="w-full py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-black text-[11px] transition">🔩 เหล็กเสริม 3D (InstancedMesh)</button>
+            <div class="grid grid-cols-2 gap-1">
+              <button id="r3d-dc-roof-toggle" type="button" onclick="r3dToggleRoofSteel()" class="py-1 px-1.5 rounded bg-blue-600 hover:bg-blue-500 text-white font-bold text-[10px] transition">🏠 หลังคา (ON)</button>
+              <button id="r3d-dc-roof-modal" type="button" onclick="openRoofSteelModal()" class="py-1 px-1.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[10px] transition">🏗️ หลังคาเหล็ก</button>
+            </div>
             <div class="grid grid-cols-2 gap-1">
               <button type="button" onclick="exportSketchUpRubyScript()" class="py-1 px-1.5 rounded bg-amber-600 hover:bg-amber-500 text-white font-bold text-[10px] transition">📦 SketchUp (.rb)</button>
               <button type="button" onclick="exportModelGLB()" class="py-1 px-1.5 rounded bg-teal-600 hover:bg-teal-500 text-white font-bold text-[10px] transition">🌐 ส่งออก .glb</button>
@@ -2220,14 +2247,14 @@
     </div>
   </div>
 
-  <!-- Parametric RC Joint Details Modal (Phase 1 + Phase 2 + Phase 3 + T-4 - v10.83) -->
+  <!-- Parametric RC Joint Details Modal (Phase 1 + Phase 2 + Phase 3 + T-4 - v10.84) -->
   <div id="jd-modal" class="hidden fixed inset-0 z-[10003] bg-slate-950 text-slate-100 flex flex-col overflow-hidden" style="max-width:100vw;overflow-x:hidden;">
     <!-- Top Bar -->
     <div id="jd-topbar" class="bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0">
       <div class="min-w-0">
         <h2 id="jd-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 flex-wrap">
           <span class="truncate">🔗 ดีเทลจุดต่อโครงสร้าง คสล.</span>
-          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">Pure SVG • v10.83</span>
+          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">Pure SVG • v10.84</span>
           <span id="jd-draft-badge" class="inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0">NOT FOR ISSUE</span>
         </h2>
         <p id="jd-subtitle" class="text-[10.5px] text-slate-400 truncate">ACI 318 / วสท. / มยผ. 1302 — ฐานราก, คาน–เสา, คานซอย–คานหลัก (Hanger Bar) &amp; พื้น–คาน • <span class="text-amber-300 font-semibold">* รอวิศวกรยืนยัน</span></p>
@@ -2308,14 +2335,14 @@
     </div>
   </div>
 
-  <!-- Beam Rebar Shop Drawing Modal (Phase A: T-1 Exploded Bars & T-2 Sections/BBS - v10.83) -->
+  <!-- Beam Rebar Shop Drawing Modal (Phase A: T-1 Exploded Bars & T-2 Sections/BBS - v10.84) -->
   <div id="sd-modal" class="hidden fixed inset-0 z-[10004] bg-slate-950 text-slate-100 flex flex-col overflow-hidden" style="max-width:100vw;overflow-x:hidden;">
     <!-- Top Bar -->
     <div id="sd-topbar" class="bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0">
       <div class="min-w-0">
         <h2 id="sd-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 flex-wrap">
           <span class="truncate">📏 แบบผูกเหล็กคานต่อเนื่อง (Rebar Shop Drawing)</span>
-          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">T-1 / T-2 • Pure SVG • v10.83</span>
+          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">T-1 / T-2 • Pure SVG • v10.84</span>
         </h2>
         <p id="sd-subtitle" class="text-[10.5px] text-slate-400 truncate">คลี่เหล็กทีละเส้น (ทาบเยื้อง ≤50% คู่ริม/คู่ใน), เขตปลอกขอ 135°, รูปตัด 1-1 / 2-2 / 3-3 และตาราง BBS</p>
       </div>
@@ -2386,7 +2413,7 @@
       <div class="min-w-0">
         <h2 id="st-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 flex-wrap">
           <span class="truncate">🪜 ออกแบบบันได คสล. 3D + X-Ray</span>
-          <span id="st-ver-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">ST1 • v10.83</span>
+          <span id="st-ver-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">ST1 • v10.84</span>
           <span id="st-draft-badge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0">NOT FOR ISSUE</span>
         </h2>
         <p id="st-subtitle" class="text-[10.5px] text-slate-400 truncate">กฎกระทรวงฯ 2566 &amp; ACI 318 • ปลอกขอ 135° • <span class="text-amber-300 font-semibold">* รอวิศวกรยืนยัน</span></p>
@@ -2500,6 +2527,174 @@
           </div>
         </div>
         <div id="st-wsd-wrap" class="overflow-x-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BIM Phase 1: Parametric Steel Roof Framing & Standalone QTO Modal (#rs-modal — v10.84) -->
+  <div id="rs-modal" class="hidden fixed inset-0 z-[10050] bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
+    <div id="rs-topbar" class="flex items-center justify-between gap-2 px-3 py-2.5 bg-slate-900 border-b border-slate-800 flex-wrap shrink-0">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="text-sm sm:text-base font-black text-blue-400">🏗️ หลังคาเหล็ก (Steel Roof Framing)</span>
+        <span id="rs-ver-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/40 shrink-0">BIM Phase 1 • v10.84</span>
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button id="rs-btn-view3d" type="button" onclick="rsOpenIn3DView()" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow transition">🧊 ดูโครงหลังคา 3D</button>
+        <button id="rs-btn-csv" type="button" onclick="exportRoofSteelQtoCSV()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow transition">⬇ Export CSV</button>
+        <button id="rs-btn-close" type="button" onclick="closeRoofSteelModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition">✕ ปิด</button>
+      </div>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-3 sm:p-4">
+      <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+        <!-- Left Pane: Parametric Inputs (GO HouseCAD 150 Style) -->
+        <div id="rs-form-card" class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-3 text-xs">
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-black text-slate-300 uppercase tracking-wide">ทรงหลังคา (Roof Type)</div>
+            <div class="flex items-center gap-1.5">
+              <button id="rs-type-gable" type="button" onclick="rsSetRoofType('gable')" class="flex-1 py-1.5 px-2 rounded-lg bg-blue-600 text-white font-black text-xs shadow transition">ทรงจั่ว (Gable)</button>
+              <button id="rs-type-hip" type="button" onclick="rsSetRoofType('hip')" class="flex-1 py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs border border-slate-700 transition">ทรงปั้นหยา (Hip)</button>
+              <button id="rs-type-monopitch" type="button" onclick="rsSetRoofType('monopitch')" class="flex-1 py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs border border-slate-700 transition">หมาแหงน</button>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <label for="rs-covering" class="text-[11px] font-bold text-slate-300">วัสดุมุงหลังคา (Roofing Material)</label>
+            <select id="rs-covering" onchange="rsRecalcAndRender()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-white text-xs font-semibold">
+              <option value="RF1" selected>RF1 — เมทัลชีทบุฉนวน PU โฟม 0.35 มม.</option>
+              <option value="RF2">RF2 — กระเบื้องคอนกรีต ซีแพคโมเนีย</option>
+              <option value="RF3">RF3 — กระเบื้องลอนคู่ ไฟเบอร์ซีเมนต์</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <label class="space-y-1">
+              <span class="text-[11px] font-bold text-slate-300">ความชันหลังคา (°)</span>
+              <input id="rs-pitch" type="number" min="5" max="60" step="1" value="25" onchange="rsRecalcAndRender()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-mono text-xs" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-[11px] font-bold text-slate-300">ระยะชายคายื่น (ม.)</span>
+              <input id="rs-overhang" type="number" min="0" max="3" step="0.10" value="1.00" onchange="rsRecalcAndRender()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-mono text-xs" />
+            </label>
+          </div>
+
+          <div class="space-y-1">
+            <label for="rs-ring-type" class="text-[11px] font-bold text-slate-300">ชนิดคานอะเส (Ring Beam Type)</label>
+            <select id="rs-ring-type" onchange="rsRecalcAndRender()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-white text-xs font-semibold">
+              <option value="rc" selected>คานอะเส คสล. — RC (RB1)</option>
+              <option value="steel_2c">คานอะเสเหล็กตัวซีประกบคู่ — Steel (2×C)</option>
+              <option value="steel_box">คานอะเสเหล็กกล่อง — Steel (Box)</option>
+            </select>
+          </div>
+
+          <div class="border-t border-slate-800 pt-2.5 space-y-2.5">
+            <div class="text-[11px] font-black text-sky-300 uppercase tracking-wide">ขนาดเหล็กโครงหลังคา (Steel Sections)</div>
+
+            <div class="space-y-1">
+              <label for="rs-ridge-sec" class="text-[11px] font-bold text-slate-300">เหล็กอกไก่ (Ridge)</label>
+              <select id="rs-ridge-sec" onchange="rsRecalcAndRender()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-mono text-xs"></select>
+              <label class="flex items-center gap-1.5 pt-0.5 cursor-pointer text-[11px] text-slate-300">
+                <input id="rs-ridge-double" type="checkbox" checked onchange="rsRecalcAndRender()" class="rounded text-blue-500" />
+                <span>อกไก่เหล็กตัวซีประกบคู่ (2×C)</span>
+              </label>
+            </div>
+
+            <div id="rs-hip-wrap" class="space-y-1">
+              <label for="rs-hip-sec" class="text-[11px] font-bold text-slate-300">เหล็กตะเข้สัน (Hip Rafter — ใช้ในทรงปั้นหยา)</label>
+              <select id="rs-hip-sec" onchange="rsRecalcAndRender()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-mono text-xs"></select>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 items-end">
+              <label class="col-span-2 space-y-1">
+                <span class="text-[11px] font-bold text-slate-300">เหล็กจันทัน (Rafter)</span>
+                <select id="rs-rafter-sec" onchange="rsRecalcAndRender()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-mono text-xs"></select>
+              </label>
+              <label class="space-y-1">
+                <span class="text-[11px] font-bold text-slate-300">ระยะแอด (ม.)</span>
+                <input id="rs-rafter-sp" type="number" min="0.40" max="3.00" step="0.10" value="1.20" onchange="rsRecalcAndRender()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-mono text-xs" />
+              </label>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 items-end">
+              <label class="col-span-2 space-y-1">
+                <span class="text-[11px] font-bold text-slate-300">เหล็กแป (Purlin — วางบนหลังจันทัน)</span>
+                <select id="rs-purlin-sec" onchange="rsRecalcAndRender()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-mono text-xs"></select>
+              </label>
+              <label class="space-y-1">
+                <span class="text-[11px] font-bold text-slate-300">ระยะแอด (ม.)</span>
+                <input id="rs-purlin-sp" type="number" min="0.30" max="2.50" step="0.10" value="1.00" onchange="rsRecalcAndRender()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-mono text-xs" />
+              </label>
+            </div>
+
+            <div class="space-y-1">
+              <label for="rs-king-sec" class="text-[11px] font-bold text-slate-300">เหล็กดั้ง &amp; ขื่อ (King Post &amp; Tie)</label>
+              <select id="rs-king-sec" onchange="rsRecalcAndRender()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-mono text-xs"></select>
+              <label class="flex items-center gap-1.5 pt-0.5 cursor-pointer text-[11px] text-slate-300">
+                <input id="rs-king-enable" type="checkbox" checked onchange="rsRecalcAndRender()" class="rounded text-blue-500" />
+                <span>สร้างเหล็กดั้งและขื่อรับอกไก่</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Pane: Live Elevation Summary + Standalone QTO Table -->
+        <div class="lg:col-span-7 space-y-3.5">
+          <div id="rs-elev-card" class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs font-black text-sky-300">📐 ระดับและมิติโครงหลังคา (อ้างอิงจากกริดไลน์ &amp; ระดับชั้นโมเดล)</span>
+              <span class="text-[10.5px] text-amber-300 font-semibold">* แยกปริมาณอิสระ ไม่กระทบยอด BOQ คสล.</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+              <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                <div class="text-[10px] text-slate-400">ระดับคานอะเส (Ring Beam EL)</div>
+                <div id="rs-el-ring" class="text-sm font-black font-mono text-sky-300">+6.40 ม.</div>
+              </div>
+              <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                <div class="text-[10px] text-slate-400">ระดับสันอกไก่ (Ridge/Peak EL)</div>
+                <div id="rs-el-ridge" class="text-sm font-black font-mono text-amber-300">+9.08 ม.</div>
+              </div>
+              <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                <div class="text-[10px] text-slate-400">ความสูงดั้งสุทธิ (Rise)</div>
+                <div id="rs-el-rise" class="text-sm font-black font-mono text-slate-200">2.68 ม.</div>
+              </div>
+              <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                <div class="text-[10px] text-slate-400">กรอบอาคาร (W × L)</div>
+                <div id="rs-fp-size" class="text-sm font-black font-mono text-slate-200">11.50 × 11.50 ม.</div>
+              </div>
+              <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                <div class="text-[10px] text-slate-400">พื้นที่หลังคาลาดเอียง (Sloped)</div>
+                <div id="rs-slope-area" class="text-sm font-black font-mono text-emerald-300">201.00 ตร.ม.</div>
+              </div>
+              <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                <div class="text-[10px] text-slate-400">น้ำหนักเหล็กรวม / ท่อน 6 ม.</div>
+                <div class="text-sm font-black font-mono text-amber-300"><span id="rs-total-kg">0.0 กก.</span> <span class="text-emerald-300 text-xs">• <span id="rs-total-bars">0 เส้น</span></span></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="rs-qto-card" class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <h3 class="text-xs sm:text-sm font-black text-white">📋 ตารางถอดปริมาณโครงหลังคาเหล็ก (Standalone Roof QTO)</h3>
+              <span class="text-[10px] text-slate-400">ประมาณการเหล็กเส้น 6.0 ม. รวมเผื่อเศษตัด 7% (เกณฑ์หน้างาน 5–10%)</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-[11px] border-collapse">
+                <thead>
+                  <tr class="bg-slate-800/90 text-slate-200 text-left">
+                    <th class="py-1.5 px-2 font-bold">ชิ้นส่วน</th>
+                    <th class="py-1.5 px-2 font-bold">หน้าตัดเหล็ก</th>
+                    <th class="py-1.5 px-2 font-bold text-right">จำนวนท่อน</th>
+                    <th class="py-1.5 px-2 font-bold text-right">ยาวรวม (ม.)</th>
+                    <th class="py-1.5 px-2 font-bold text-right">น้ำหนัก (กก.)</th>
+                    <th class="py-1.5 px-2 font-bold text-right">ท่อน 6 ม. (+7%)</th>
+                  </tr>
+                </thead>
+                <tbody id="rs-qto-tbody"></tbody>
+                <tfoot id="rs-qto-tfoot"></tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -3033,8 +3228,8 @@
     function getSerializableProjectData() {
       return {
         app: 'RC_PLAN_PRO',
-        version: '10.83',
-        schemaVersion: 175,
+        version: '10.84',
+        schemaVersion: 176,
         savedAt: new Date().toISOString(),
         designMethod, concreteGradeDPT, projectName, sheetNo, projectOwner, projectLocation, projectEngineer, projectLicense, gridX, gridY, LEVEL_Z, FLOOR_NAMES,
         footings, columns, beams, secondaryBeams, slabs, stairs,
@@ -6726,7 +6921,7 @@
         `รายละเอียดการสั่งซื้อเหล็กเสริม (เผื่อตัด 5%):`,
         rebarSummaryLines,
         ``,
-        `จัดทำโดย RC PLAN v10.83`
+        `จัดทำโดย RC PLAN v10.84`
       ].join('\n');
 
       const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(mailBody)}`;
@@ -6927,7 +7122,7 @@
 
         <div class="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
           <div class="bg-blue-950 text-white p-6">
-            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.83 (${designMethod})</div>
+            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.84 (${designMethod})</div>
             <h2 class="text-2xl font-black mt-1">รายการคำนวณโครงสร้างคอนกรีตเสริมเหล็ก (${designMethod === 'SDM' ? 'วิธีกำลัง SDM' : 'วิธีหน่วยแรงใช้งาน WSD'})</h2>
             <p class="text-blue-200 text-sm mt-1">โครงการ: <b>${projectName}</b> | แผ่นแบบอ้างอิง: <b>${sheetNo}</b> | วันที่จัดทำ: ${todayStr}</p>
           </div>
@@ -8257,7 +8452,7 @@
             ${typeof buildReportJointDetailsSectionHtml === 'function' ? buildReportJointDetailsSectionHtml() : ''}
 
             <div class="border-t border-slate-300 pt-3 flex justify-between text-[11px] text-slate-500">
-              <span>จัดทำด้วย RC PLAN v10.83 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
+              <span>จัดทำด้วย RC PLAN v10.84 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
               <span>โครงการ: ${projectName}</span>
             </div>
           </div>
@@ -12546,7 +12741,7 @@
 
       ctx.fillStyle = '#0f172a';
       ctx.font = '9.5px sans-serif';
-      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.83)', rx + 10, tbY + 99);
+      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.84)', rx + 10, tbY + 99);
       ctx.fillText(`วันที่พิมพ์: ${new Date().toLocaleDateString('th-TH')}`, rx + 10, tbY + 115);
 
       ctx.textAlign = 'center';
@@ -23046,16 +23241,19 @@
   <!-- Layer 5.5: Rebar Shop Drawing (Phase B — T-3 Column-Head Plan View & 4-Legged Stirrups, Classic Script) -->
   <script src="core/column-head-plan.js"></script>
 
-  <!-- Layer 5.7: Column & Pedestal Detail Sheets S-028..S-037 (Phase 9 — v10.83, Classic Script) -->
+  <!-- Layer 5.7: Column & Pedestal Detail Sheets S-028..S-037 (Phase 9 — v10.84, Classic Script) -->
   <script src="core/column-detail-sheet.js"></script>
 
-  <!-- Layer 5.8: Stair Design, EP.430 Starter/L4, 3D Stair + X-Ray & A4 KaTeX Report (Phase 7 — v10.83, Classic Script) -->
+  <!-- Layer 5.8: Stair Design, EP.430 Starter/L4, 3D Stair + X-Ray & A4 KaTeX Report (Phase 7 — v10.84, Classic Script) -->
   <script src="core/stair-ep430.js"></script>
   <script src="core/stair-wsd-hca.js"></script>
   <script src="core/stair-design.js"></script>
 
-  <!-- Layer 5.9: A3 BBS Multi-Column Schedule (S-301..S-308) & Stair Schedule (S-201) (Phase 10 — v10.83, Classic Script) -->
+  <!-- Layer 5.9: A3 BBS Multi-Column Schedule (S-301..S-308) & Stair Schedule (S-201) (Phase 10 — v10.84, Classic Script) -->
   <script src="core/bbs-schedule-sheets.js"></script>
+
+  <!-- Layer 5.95: BIM Phase 1 — Parametric Steel Roof Framing & Standalone QTO (v10.84, Classic Script) -->
+  <script src="core/roof-steel.js"></script>
 
   <!-- Layer 6: Three.js r128 (Classic Global Scripts) + Phase C 3D Rebar Studio & Exports -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>

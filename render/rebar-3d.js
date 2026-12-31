@@ -59,6 +59,7 @@
     mainCamera: null,
     mainControls: null,
     mainContentGroup: null,
+    roofSteelGroup: null,
     mainRafId: null,
     mainResizeBound: null,
     mainLastStats: null,
@@ -940,6 +941,34 @@
     });
   }
 
+  function r3dRefreshRoofSteel(skipRender = false) {
+    if (!r3dState.mainActive || !r3dState.mainScene || typeof THREE === 'undefined') return null;
+    if (r3dState.roofSteelGroup) {
+      if (typeof disposeRoofSteelThreeGroup === 'function') {
+        disposeRoofSteelThreeGroup(r3dState.roofSteelGroup);
+      } else {
+        _r3dDisposeGroup(r3dState.roofSteelGroup);
+      }
+      r3dState.roofSteelGroup = null;
+    }
+    if (typeof calculateRoofSteelModel !== 'function' || typeof buildRoofSteelThreeGroup !== 'function') {
+      return null;
+    }
+    const model = calculateRoofSteelModel();
+    const builtRoof = buildRoofSteelThreeGroup(THREE, model);
+    if (builtRoof && builtRoof.group) {
+      builtRoof.group.name = 'roofSteelGroup';
+      builtRoof.group.visible = (typeof roofSteelState !== 'undefined') ? !!roofSteelState.visible3D : true;
+      r3dState.mainScene.add(builtRoof.group);
+      r3dState.roofSteelGroup = builtRoof.group;
+    }
+    if (typeof r3dSyncRoofToggleUI === 'function') r3dSyncRoofToggleUI();
+    if (!skipRender && r3dState.mainRenderer && r3dState.mainCamera) {
+      r3dState.mainRenderer.render(r3dState.mainScene, r3dState.mainCamera);
+    }
+    return builtRoof;
+  }
+
   function _r3dRebuildMainModel() {
     if (!r3dState.mainActive || !r3dState.mainScene || typeof THREE === 'undefined') return;
     if (r3dState.mainContentGroup) {
@@ -964,12 +993,20 @@
     });
     r3dState.mainScene.add(built.root);
     r3dState.mainContentGroup = built.root;
+
+    // BIM Phase 1: Attach standalone Steel Roof Framing group (roofSteelGroup)
+    const builtRoof = r3dRefreshRoofSteel(true);
+    if (builtRoof && builtRoof.group && builtRoof.group.visible && builtRoof.bounds && !builtRoof.bounds.isEmpty()) {
+      built.bounds.union(builtRoof.bounds);
+    }
+
     r3dState.mainLastStats = {
       segmentsRaw: data.segments.length,
       instances: built.totalInstances,
       instancedMeshes: built.instancedRebarMeshes,
       concreteBoxes: built.concreteCount,
       pedestalBoxes: data.concreteBoxes.filter(b => b.kind === 'pedestal').length,
+      roofMembers: (typeof roofSteelState !== 'undefined' && roofSteelState.lastModel) ? roofSteelState.lastModel.members.length : 0,
       bounds: built.bounds
     };
 
@@ -1070,6 +1107,14 @@
     if (r3dState.mainContentGroup) {
       _r3dDisposeGroup(r3dState.mainContentGroup);
       r3dState.mainContentGroup = null;
+    }
+    if (r3dState.roofSteelGroup) {
+      if (typeof disposeRoofSteelThreeGroup === 'function') {
+        disposeRoofSteelThreeGroup(r3dState.roofSteelGroup);
+      } else {
+        _r3dDisposeGroup(r3dState.roofSteelGroup);
+      }
+      r3dState.roofSteelGroup = null;
     }
     if (r3dState.mainResizeBound) {
       window.removeEventListener('resize', r3dState.mainResizeBound);
@@ -1745,6 +1790,7 @@
   window.r3dSetCameraPreset = r3dSetCameraPreset;
   window.r3dApplyLayerFilter = r3dApplyLayerFilter;
   window.r3dSetScope = r3dSetScope;
+  window.r3dRefreshRoofSteel = r3dRefreshRoofSteel;
   window.r3dSupportsJoint3D = r3dSupportsJoint3D;
   window.r3dSetJoint3DMode = r3dSetJoint3DMode;
   window.r3dRenderJoint3D = r3dRenderJoint3D;
