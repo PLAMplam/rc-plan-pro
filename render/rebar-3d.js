@@ -440,10 +440,27 @@
         const bendInward = (hookLenReq > Math.min(availOutX, availOutZ) - 0.005);
         const effHookX = bendInward ? Math.min(hookLenReq, Math.max(0.07, pHX * 1.45)) : Math.min(hookLenReq, availOutX - 0.01);
         const effHookZ = bendInward ? Math.min(hookLenReq, Math.max(0.07, pHZ * 1.45)) : Math.min(hookLenReq, availOutZ - 0.01);
-        const starterTopY = pedTopY + 0.65;
+        const pedLapM = Math.max(0.50, (40 * pMain.mm) / 1000);
+        const colF1Above = colMap.get(`1_${f.i}_${f.j}`) || null;
+        const pedDbM = (Number(pMain.mm) || 16) / 1000;
+        const pedBaseOff = Math.max(0.016, Math.min(0.025, pedDbM + 0.004));
+        let pedOffX = pedBaseOff, pedOffZ = pedBaseOff;
+        if (colF1Above && typeof getColDims === 'function') {
+          const upD = getColDims(colF1Above);
+          if (upD.w < pDims.w - 0.005) pedOffX = Math.max(pedOffX, (pDims.w - upD.w) * 0.5 + pedBaseOff);
+          if (upD.l < pDims.l - 0.005) pedOffZ = Math.max(pedOffZ, (pDims.l - upD.l) * 0.5 + pedBaseOff);
+        }
 
         pedBarOffsets.forEach(([ox, oz], idx) => {
-          pushSeg(fx + ox, yMatSeat, fz + oz, fx + ox, starterTopY, fz + oz, pMain.mm, 'column');
+          const oxIn = ox === 0 ? 0 : (ox > 0 ? ox - Math.min(pedOffX, Math.max(0, Math.abs(ox) - 0.018)) : ox + Math.min(pedOffX, Math.max(0, Math.abs(ox) - 0.018)));
+          const ozIn = oz === 0 ? 0 : (oz > 0 ? oz - Math.min(pedOffZ, Math.max(0, Math.abs(oz) - 0.018)) : oz + Math.min(pedOffZ, Math.max(0, Math.abs(oz) - 0.018)));
+          const crankHoriz = Math.hypot(oxIn - ox, ozIn - oz);
+          const crankH = Math.max(0.14, crankHoriz * 6.0, 0.35);
+          const yCrankStart = Math.max(yMatSeat + 0.08, pedTopY - crankH);
+          // 3-segment 1:6 cranked pedestal starter bar (straight -> diagonal in GB -> 40d lap inside F1 col)
+          pushSeg(fx + ox, yMatSeat, fz + oz, fx + ox, yCrankStart, fz + oz, pMain.mm, 'column');
+          pushSeg(fx + ox, yCrankStart, fz + oz, fx + oxIn, pedTopY, fz + ozIn, pMain.mm, 'column');
+          pushSeg(fx + oxIn, pedTopY, fz + ozIn, fx + oxIn, pedTopY + pedLapM, fz + ozIn, pMain.mm, 'column');
           // 90-deg bottom hook (INWARD for narrow F1 caps so it NEVER pierces 7.5 cm side cover!)
           const dirX = bendInward ? (ox >= 0 ? -1 : 1) : (ox >= 0 ? 1 : -1);
           const dirZ = bendInward ? (oz >= 0 ? -1 : 1) : (oz >= 0 ? 1 : -1);
@@ -530,7 +547,8 @@
         }
 
         const hasColBelow = colMap.has(`${c.floor - 1}_${c.i}_${c.j}`) || (c.floor === 1 && pedestalGeneratedAt.has(`${c.i}_${c.j}`));
-        const hasColAbove = colMap.has(`${c.floor + 1}_${c.i}_${c.j}`);
+        const colAboveObj = colMap.get(`${c.floor + 1}_${c.i}_${c.j}`) || null;
+        const hasColAbove = !!colAboveObj;
         const isRoofTerm = !hasColAbove || (c.floor + 1 >= roofFl);
         const beamHAtBase = c.floor >= 1 ? getMaxBeamDepthAt(c.floor, c.i, c.j) : 0;
         const beamHAtTop = getMaxBeamDepthAt(c.floor + 1, c.i, c.j);
@@ -545,8 +563,33 @@
         const lapLenM = Math.max(0.50, (40 * mInfo.mm) / 1000);
         const barTopY = isRoofTerm ? (yTop - 0.06) : (yTop + lapLenM);
 
+        // 3-segment 1:6 crank offsets for intermediate floor joints (clear beam bars & lap inside upper column)
+        const dbM = (Number(mInfo.mm) || 16) / 1000;
+        const baseCrankOff = Math.max(0.016, Math.min(0.025, dbM + 0.004));
+        let colOffX = baseCrankOff, colOffZ = baseCrankOff;
+        if (colAboveObj && typeof getColDims === 'function') {
+          const upD = getColDims(colAboveObj);
+          if (upD.w < cDims.w - 0.005) colOffX = Math.max(colOffX, (cDims.w - upD.w) * 0.5 + baseCrankOff);
+          if (upD.l < cDims.l - 0.005) colOffZ = Math.max(colOffZ, (cDims.l - upD.l) * 0.5 + baseCrankOff);
+        }
+
         pts.forEach(([ox, oz]) => {
-          pushSeg(cx + ox, barBotY, cz + oz, cx + ox, barTopY, cz + oz, mInfo.mm, 'column');
+          if (!isRoofTerm) {
+            const oxIn = ox === 0 ? 0 : (ox > 0 ? ox - Math.min(colOffX, Math.max(0, Math.abs(ox) - 0.018)) : ox + Math.min(colOffX, Math.max(0, Math.abs(ox) - 0.018)));
+            const ozIn = oz === 0 ? 0 : (oz > 0 ? oz - Math.min(colOffZ, Math.max(0, Math.abs(oz) - 0.018)) : oz + Math.min(colOffZ, Math.max(0, Math.abs(oz) - 0.018)));
+            const crankHoriz = Math.hypot(oxIn - ox, ozIn - oz);
+            const minCrankH = Math.max(0.12, crankHoriz * 6.0); // ACI 318 / วสท. slope <= 1:6
+            const crankH = Math.max(minCrankH, Math.min(Math.max(beamHAtTop || 0.40, minCrankH), 0.55));
+            const yCrankStart = Math.max(barBotY + 0.10, yTop - crankH);
+            // Seg 1: straight up to beam soffit
+            pushSeg(cx + ox, barBotY, cz + oz, cx + ox, yCrankStart, cz + oz, mInfo.mm, 'column');
+            // Seg 2: diagonal 1:6 crank inward inside beam depth
+            pushSeg(cx + ox, yCrankStart, cz + oz, cx + oxIn, yTop, cz + ozIn, mInfo.mm, 'column');
+            // Seg 3: straight vertical 40d lap splice above beam top (sitting inside straight upper column bars)
+            pushSeg(cx + oxIn, yTop, cz + ozIn, cx + oxIn, barTopY, cz + ozIn, mInfo.mm, 'column');
+          } else {
+            pushSeg(cx + ox, barBotY, cz + oz, cx + ox, barTopY, cz + oz, mInfo.mm, 'column');
+          }
           if (isTransferCol) {
             // 90-deg inward anchorage hook inside transfer beam core
             const dxIn = ox === 0 ? 0 : (ox > 0 ? -1 : 1);

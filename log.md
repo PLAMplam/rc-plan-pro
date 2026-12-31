@@ -306,6 +306,15 @@
   - `node --check sw.js core/*.js render/*.js`, `cmp -s index.html RC_Plan_Pro_v10.87.html`, `git diff core/rc-design.js` empty.
   - Playwright (`task-1536`): `auditPass = true`, `boqRebar = 6,684.578 kg` (`0.00` diff), `xyDeltaMm = 24`, `beamStirInCol = 0`, `colJointTies = 3`, `cornerExtBars = 3`, `0` errors; visually confirmed via `v1087_bc_int_closeup.png` and `v1087_bc_corner_closeup.png`.
 
+## 2026-12-31 — 3D Rebar Column Crank / Joggle (1:6 Slope, 3-Segment InstancedMesh) (`v10.88`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes (`render/rebar-3d.js`, `sw.js`, `index.html`, `RC_Plan_Pro_v10.88.html`, `manifest.json`, `render/svg-sheet.js`):**
+  - Replaced straight colliding starter bars with **3-segment diagonal cranked bars** (straight up to beam soffit → diagonal inward crank at `slope <= 1:6` inside beam depth → straight vertical `40d` lap splice sitting cleanly inside straight upper column bars) for both Floor-0 pedestals through Grade Beams and all intermediate floor columns (handles both same-size `16–25 mm` clearance and upper-column size reductions).
+  - Bumped `v10.87` → `v10.88` (`schemaVersion: 180`), synced `index.html` ↔ `RC_Plan_Pro_v10.88.html`, removed `RC_Plan_Pro_v10.87.html`, updated `sw.js` (`rc-plan-pro-v10.88`), `manifest.json`, `render/svg-sheet.js`.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js`, `cmp -s index.html RC_Plan_Pro_v10.88.html`, `git diff core/rc-design.js` empty.
+  - Playwright (`task-1570`): `crankCount = 136`, `minSlope = 6.0` (`<= 1:6` verified), `instancedMeshes = 5` (`<= 7`), `auditPass = true`, `boqRebar = 6,684.578 kg` (`0.00` diff), `0` errors; visually confirmed via `v1088_col_crank_closeup.png`.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
