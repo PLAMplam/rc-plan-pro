@@ -326,6 +326,18 @@
   - `node --check sw.js core/*.js render/*.js`, `cmp -s index.html RC_Plan_Pro_v10.89.html`, `git diff core/rc-design.js` empty.
   - Playwright (`task-1601`): `hasPerimeterHoop = true`, `dowelOnTopOfMat = true` (`-1.447 > -1.475`), `outwardInsideCover = true` (`0.268 <= 0.425`), `holdTiesInFooting = 2`, `instancedMeshes = 5`, `auditPass = true`, `boqRebar = 6,684.578 kg` (`0.00` diff), `0` errors; visually confirmed via `v1089_ftg_ped_closeup.png`.
 
+## 2026-12-31 — 3D Rebar Joint Detailing Round 4: Slab–Beam Joints (1W/2W + Precast PS) & 3D Stair Rebar ST-01 (`v10.90`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes (`render/rebar-3d.js`, `sw.js`, `index.html`, `RC_Plan_Pro_v10.90.html`, `manifest.json`, `render/svg-sheet.js`):**
+  - **Cast-in-Place Slab–Beam Joints (`1W`/`2W`/`S1`/`S2`/`GS`):** Upgraded 2-way bottom mesh with 90° upward end hooks inside beams + top negative `L/4` bars extending into supporting beam cores and bending 90° downward (`12d`), vertically offset (`yTop - 0.022` / `yTop - 0.032`) to avoid colliding with primary beam top longitudinal bars.
+  - **Precast Slab (`PS`/`SP`) Joints:** Added topping wire/temperature mesh + negative crack-control dowels (`เหล็กหนวดกุ้ง/กันร้าว PS`) with 90° downward `12d` hooks into supporting beams.
+  - **3D Stair Rebar (`ST-01`):** Added Section F rendering `stairs` U-stair entries with translucent mid-landing slab & Landing Beam `LB (0.20×0.35)` (rebar + stirrups), inclined Flight 1 & Flight 2 `DB12` top/bottom main bars, `RB9` transverse distribution bars, mid-landing **Scissor Bars (`เหล็กไขว้ชานพัก`)** crossing through the re-entrant knee, and upper floor beam **Starter Bars (`เหล็กฝากคานชั้น 2`, 90° `12d` hook + `>= 500 mm` lap)**.
+  - Bumped `v10.89` → `v10.90` (`schemaVersion: 182`), synced `index.html` ↔ `RC_Plan_Pro_v10.90.html`, removed `RC_Plan_Pro_v10.89.html`, updated `sw.js` (`rc-plan-pro-v10.90`), `manifest.json`, `render/svg-sheet.js`.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js` + inline `<script>` checks (`20/20` balanced, `0` ES modules), `cmp -s index.html RC_Plan_Pro_v10.90.html`, `git diff core/rc-design.js` empty.
+  - Playwright (`task-1646` & `task-1661`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` (`0.00` diff), `slabBeamHooks = 1,088` (cast-in-place) / `1,040` (with precast `PS` test), `stairRebarSegments = 230`, `badCoords = 0`, `instancedMeshes = 7` (`<= 7`), Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors.
+  - Visually confirmed via `v1090_slab_beam_closeup.png` and `v1090_stair_st01_closeup.png`.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
