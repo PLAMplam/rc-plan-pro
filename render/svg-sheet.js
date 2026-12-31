@@ -2524,11 +2524,11 @@ function renderPrPricesTab(est) {
   const customRows = customCostItems.map(ci => {
     const tot = (Number(ci.qty) || 0) * ((Number(ci.mat) || 0) + (Number(ci.lab) || 0));
     return `<tr class="border-b border-slate-200 bg-amber-50/30">
-      <td class="py-1 px-1.5"><input type="text" value="${escapeHtmlPr(ci.label)}" oninput="updateCustomCostItem('${ci.id}','label',this.value)" class="w-full text-[11px] border border-slate-300 rounded px-1.5 py-0.5 bg-white" /></td>
-      <td class="py-1 px-1"><input type="number" step="0.1" min="0" value="${ci.qty}" oninput="updateCustomCostItem('${ci.id}','qty',this.value,true)" class="w-20 text-right font-mono text-[11px] border border-slate-300 rounded px-1 py-0.5 bg-white" /></td>
-      <td class="py-1 px-1"><input type="text" value="${escapeHtmlPr(ci.unit)}" oninput="updateCustomCostItem('${ci.id}','unit',this.value)" class="w-16 text-center text-[11px] border border-slate-300 rounded px-1 py-0.5 bg-white" /></td>
-      <td class="py-1 px-1"><input type="number" step="10" min="0" value="${ci.mat}" oninput="updateCustomCostItem('${ci.id}','mat',this.value,true)" class="w-24 text-right font-mono text-[11px] border border-slate-300 rounded px-1.5 py-0.5 bg-white" /></td>
-      <td class="py-1 px-1"><input type="number" step="10" min="0" value="${ci.lab}" oninput="updateCustomCostItem('${ci.id}','lab',this.value,true)" class="w-24 text-right font-mono text-[11px] border border-slate-300 rounded px-1.5 py-0.5 bg-white" /></td>
+      <td class="py-1 px-1.5"><input type="text" value="${escapeHtmlPr(ci.label)}" onchange="updateCustomCostItem('${ci.id}','label',this.value)" class="w-full text-[11px] border border-slate-300 rounded px-1.5 py-0.5 bg-white" /></td>
+      <td class="py-1 px-1"><input type="number" step="0.1" min="0" value="${ci.qty}" onchange="updateCustomCostItem('${ci.id}','qty',this.value,true)" class="w-20 text-right font-mono text-[11px] border border-slate-300 rounded px-1 py-0.5 bg-white" /></td>
+      <td class="py-1 px-1"><input type="text" value="${escapeHtmlPr(ci.unit)}" onchange="updateCustomCostItem('${ci.id}','unit',this.value)" class="w-16 text-center text-[11px] border border-slate-300 rounded px-1 py-0.5 bg-white" /></td>
+      <td class="py-1 px-1"><input type="number" step="10" min="0" value="${ci.mat}" onchange="updateCustomCostItem('${ci.id}','mat',this.value,true)" class="w-24 text-right font-mono text-[11px] border border-slate-300 rounded px-1.5 py-0.5 bg-white" /></td>
+      <td class="py-1 px-1"><input type="number" step="10" min="0" value="${ci.lab}" onchange="updateCustomCostItem('${ci.id}','lab',this.value,true)" class="w-24 text-right font-mono text-[11px] border border-slate-300 rounded px-1.5 py-0.5 bg-white" /></td>
       <td id="pr-u-${ci.id}" class="py-1.5 px-2 text-right font-mono text-[11px]">${fmtNum((Number(ci.mat)||0)+(Number(ci.lab)||0))}</td>
       <td class="py-1 px-1.5 text-right font-mono text-[11px] font-bold flex items-center justify-end gap-1.5">
         <span id="pr-t-${ci.id}">${fmtNum(tot)}</span>
@@ -2665,7 +2665,7 @@ function renderPr4SheetHtml(est) {
       <div class="flex items-start justify-between border-b-2 border-slate-900 pb-2 mb-3">
         <div>
           <div class="text-base font-black">แบบแสดงรายการปริมาณงานและราคา</div>
-          <div class="text-xs text-slate-600">ส่วนงานโครงสร้างคอนกรีตเสริมเหล็ก (RC Plan Pro v10.84)</div>
+          <div class="text-xs text-slate-600">ส่วนงานโครงสร้างคอนกรีตเสริมเหล็ก (RC Plan Pro v10.85)</div>
         </div>
         <div class="text-right">
           <div class="text-sm font-black border-2 border-slate-900 px-3 py-0.5 inline-block">แบบ ปร. 4</div>

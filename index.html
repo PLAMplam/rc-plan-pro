@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <title>RC Plan Pro v10.84 — Rebar Shop Drawing (T-1 Exploded Bars, T-2 BBS, T-4 Joints), Quick Win UX, 2D Overlays (δ/Col Load/Rebar), DeepSeek AI &amp; Parametric RC Joint Details PWA</title>
+  <title>RC Plan Pro v10.85 — Rebar Shop Drawing (T-1 Exploded Bars, T-2 BBS, T-4 Joints), Quick Win UX, 2D Overlays (δ/Col Load/Rebar), DeepSeek AI &amp; Parametric RC Joint Details PWA</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
@@ -293,7 +293,7 @@
     body.theme-light #r3d-cam-bar .r3d-cam-idle { color: #0f172a !important; }
     body.theme-light #r3d-layers .text-amber-300 { color: #b45309 !important; }
     body.theme-light #r3d-layers .bg-slate-800 { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #0369a1 !important; }
-    /* Steel Roof Framing Modal (#rs-modal) — Light Theme Support (v10.84) */
+    /* Steel Roof Framing Modal (#rs-modal) — Light Theme Support (v10.85) */
     body.theme-light #rs-modal { background-color: #f1f5f9 !important; color: #0f172a !important; }
     body.theme-light #rs-topbar,
     body.theme-light #rs-form-card,
@@ -313,7 +313,7 @@
     body.theme-light #rs-modal .bg-slate-800 { background-color: #e2e8f0 !important; color: #0f172a !important; }
     body.theme-light #rs-modal .bg-slate-900\/80,
     body.theme-light #rs-modal .bg-slate-900\/40 { background-color: #f8fafc !important; border-color: #cbd5e1 !important; }
-    /* Beam Rebar Shop Drawing Modal (#sd-modal) — Light Theme Support (v10.84) */
+    /* Beam Rebar Shop Drawing Modal (#sd-modal) — Light Theme Support (v10.85) */
     body.theme-light #sd-modal { background-color: #f1f5f9 !important; color: #0f172a !important; }
     body.theme-light #sd-topbar,
     body.theme-light #sd-controls-bar,
@@ -385,7 +385,7 @@
   <header class="bg-slate-900 text-white px-3 py-1.5 flex items-center justify-between shadow-md shrink-0 gap-2 flex-wrap border-b border-slate-800 relative z-40">
     <div class="flex items-center gap-1.5 shrink-0">
       <button id="btn-toggle-left-sb" type="button" onclick="toggleSidebar('left')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผงควบคุมซ้าย (เครื่องมือ/โครงสร้าง)">◧ ซ้าย</button>
-      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.84</div>
+      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v10.85</div>
       <span id="stage-badge" class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-semibold px-2 py-0.5 rounded-full">ฐานราก/ตอม่อ</span>
       <button id="btn-toggle-right-sb" type="button" onclick="toggleSidebar('right')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผง BOQ ขวา">ขวา ◨</button>
     </div>
@@ -991,7 +991,7 @@
         <div class="grid grid-cols-3 gap-1.5">
           <div>
             <label class="text-[10px] text-slate-500 font-semibold text-blue-700">หนา t (ม.)</label>
-            <input id="slab-thick" type="number" step="0.01" min="0.00" max="1.00" value="0.10" onchange="saveFloorMemory()" class="w-full border border-blue-300 rounded px-1.5 py-1 font-mono font-bold text-slate-900 bg-blue-50/40" />
+            <input id="slab-thick" type="number" step="0.01" min="0.00" max="1.00" value="0.10" onchange="if (typeof uxOnSlabThickChange==='function') uxOnSlabThickChange(); else saveFloorMemory();" class="w-full border border-blue-300 rounded px-1.5 py-1 font-mono font-bold text-slate-900 bg-blue-50/40" />
           </div>
           <div>
             <label class="text-[10px] text-slate-500">ทิศเหล็กหลัก</label>
@@ -1005,6 +1005,11 @@
             <label class="text-[10px] text-slate-500">ระดับ (ม.)</label>
             <input id="slab-elev" type="number" step="0.05" value="0.00" onchange="saveFloorMemory()" class="w-full border rounded px-1.5 py-1 font-mono" />
           </div>
+        </div>
+        <div class="flex items-center justify-between gap-2 bg-blue-50/60 border border-blue-200 rounded-lg px-2 py-1 text-[10.5px]">
+          <label for="slab-dl" class="font-bold text-blue-900 shrink-0">น้ำหนักพื้น DL (กก./ม²):</label>
+          <input id="slab-dl" type="number" step="10" min="0" max="2500" value="240" onchange="saveFloorMemory()" class="w-20 border border-blue-300 rounded px-1.5 py-0.5 font-mono font-bold text-right text-slate-900 bg-white" />
+          <span id="slab-dl-hint" class="text-[9.5px] font-mono text-blue-700 whitespace-nowrap">= 24 × 10 ซม.</span>
         </div>
         <div id="slab-rebar-box" class="bg-emerald-50/70 border border-emerald-200 rounded-lg p-1.5 space-y-1">
           <span class="text-[10px] font-bold text-emerald-900 block">🔩 เหล็กเสริมพื้น (หลัก &amp; กันร้าว ≥ Ø8 มม.)</span>
@@ -1246,6 +1251,7 @@
         <div class="flex items-center justify-between gap-1.5 text-[11px] flex-wrap w-full">
           <div class="flex items-center gap-1.5 flex-wrap">
             <button id="jtf-pill" type="button" onclick="toggleJumpToFailPopover(event)" class="hidden px-2.5 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1 shrink-0 whitespace-nowrap" title="คลิกเพื่อดูและกระโดดไปยังจุดที่ไม่ผ่านเกณฑ์"></button>
+            <button id="ux-btn-multiselect" type="button" onclick="uxToggleMultiSelectMode()" class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-600 font-bold transition shrink-0 whitespace-nowrap" title="เปิดโหมดเลือกหลายชิ้น (หรือกด Ctrl+คลิก) เพื่อเปลี่ยนเบอร์ เสา/คาน/พื้น/ฐานราก พร้อมกัน">☑ เลือกหลายชิ้น</button>
           </div>
           <div class="flex items-center gap-1.5 flex-wrap ml-auto">
             <div class="flex items-center gap-1 shrink-0">
@@ -1740,6 +1746,48 @@
             <button type="button" onclick="openSelectedFootingCalc()" class="bg-slate-900 hover:bg-slate-700 text-white px-2.5 py-1 rounded-lg font-bold text-[10.5px] transition">📄 รายการคำนวณฐานราก</button>
             <button type="button" onclick="deleteSelectedFooting()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2 py-1 rounded-lg font-bold text-[10.5px] transition">🗑️ ลบ</button>
             <button type="button" onclick="hideFootingCtxBar(true)" class="w-6 h-6 rounded-lg hover:bg-slate-100 text-slate-500 font-bold flex items-center justify-center">✕</button>
+          </div>
+        </div>
+
+        <!-- UX 2: Single-Click Batch Column Size Editor Bar (#ux-col-bar — v10.85) -->
+        <div id="ux-col-bar" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 max-w-[96%] bg-white/96 backdrop-blur-md border border-sky-300 shadow-2xl rounded-xl px-3 py-2 flex items-center gap-2 flex-wrap text-[11px] text-slate-800 z-30">
+          <div class="flex items-center gap-1.5 font-black shrink-0 text-sky-900">
+            <span>🏛️</span>
+            <span id="ux-col-title">เสา C1</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <span class="text-[10px] text-slate-500 font-bold">ขนาด (ซม.):</span>
+            <input id="ux-col-w" type="number" min="10" max="200" step="5" value="20" class="w-14 border border-sky-300 rounded px-1.5 py-0.5 font-mono font-bold text-center bg-white" title="ความกว้างเสา (ซม.)" />
+            <span class="text-slate-400 font-bold">×</span>
+            <input id="ux-col-d" type="number" min="10" max="200" step="5" value="20" class="w-14 border border-sky-300 rounded px-1.5 py-0.5 font-mono font-bold text-center bg-white" title="ความลึกเสา (ซม.)" />
+          </div>
+          <label class="flex items-center gap-1 shrink-0">
+            <span class="text-[10px] text-slate-500 font-bold">ขอบเขต:</span>
+            <select id="ux-col-scope" onchange="uxUpdateColScopeCount()" class="border border-slate-300 rounded px-1.5 py-0.5 text-[10.5px] font-bold bg-white text-slate-800">
+              <option value="single">เฉพาะต้นนี้</option>
+              <option value="stack">แนวนี้ทุกชั้น</option>
+              <option value="floor">ทุกต้นในชั้นนี้</option>
+              <option value="building">ทุกต้นทั้งอาคาร</option>
+              <option id="ux-col-scope-sametype" value="sameType">เฉพาะ Type เดียวกัน</option>
+            </select>
+          </label>
+          <span id="ux-col-count" class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-300 font-mono font-black text-[10.5px] shrink-0">กระทบ 1 ต้น</span>
+          <div class="flex items-center gap-1 ml-auto shrink-0">
+            <button id="ux-col-apply" type="button" onclick="uxApplyColumnSize()" class="bg-sky-600 hover:bg-sky-500 text-white px-2.5 py-1 rounded-lg font-black text-[10.5px] shadow transition">✓ นำไปใช้</button>
+            <button id="ux-col-close" type="button" onclick="uxHideColumnBar(true)" class="w-6 h-6 rounded-lg hover:bg-slate-100 text-slate-500 font-bold flex items-center justify-center">✕</button>
+          </div>
+        </div>
+
+        <!-- UX 3: Multi-Select Batch Type Changer Bar (#ux-multi-bar — v10.85) -->
+        <div id="ux-multi-bar" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 max-w-[96%] bg-slate-900/95 backdrop-blur-md border border-cyan-500 shadow-2xl rounded-xl px-3 py-2 flex items-center gap-2 flex-wrap text-[11px] text-white z-30">
+          <span id="ux-multi-title" class="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400 text-cyan-200 font-black shrink-0">เลือก 0 ชิ้น</span>
+          <label class="flex items-center gap-1.5 shrink-0">
+            <span class="text-[10.5px] text-slate-300 font-bold">เปลี่ยนเป็น:</span>
+            <select id="ux-multi-preset" class="border border-slate-600 rounded px-2 py-1 text-[10.5px] font-bold bg-slate-800 text-white max-w-[210px]"></select>
+          </label>
+          <div class="flex items-center gap-1.5 ml-auto shrink-0">
+            <button id="ux-multi-apply" type="button" onclick="uxApplyMultiSelectChange()" class="bg-cyan-600 hover:bg-cyan-500 text-white px-2.5 py-1 rounded-lg font-black text-[10.5px] shadow transition">✓ เปลี่ยนทั้งหมด</button>
+            <button id="ux-multi-clear" type="button" onclick="uxClearSelection(true)" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-2 py-1 rounded-lg font-bold text-[10.5px] transition">✕ ยกเลิกเลือก</button>
           </div>
         </div>
       </div>
@@ -2247,14 +2295,14 @@
     </div>
   </div>
 
-  <!-- Parametric RC Joint Details Modal (Phase 1 + Phase 2 + Phase 3 + T-4 - v10.84) -->
+  <!-- Parametric RC Joint Details Modal (Phase 1 + Phase 2 + Phase 3 + T-4 - v10.85) -->
   <div id="jd-modal" class="hidden fixed inset-0 z-[10003] bg-slate-950 text-slate-100 flex flex-col overflow-hidden" style="max-width:100vw;overflow-x:hidden;">
     <!-- Top Bar -->
     <div id="jd-topbar" class="bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0">
       <div class="min-w-0">
         <h2 id="jd-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 flex-wrap">
           <span class="truncate">🔗 ดีเทลจุดต่อโครงสร้าง คสล.</span>
-          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">Pure SVG • v10.84</span>
+          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">Pure SVG • v10.85</span>
           <span id="jd-draft-badge" class="inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0">NOT FOR ISSUE</span>
         </h2>
         <p id="jd-subtitle" class="text-[10.5px] text-slate-400 truncate">ACI 318 / วสท. / มยผ. 1302 — ฐานราก, คาน–เสา, คานซอย–คานหลัก (Hanger Bar) &amp; พื้น–คาน • <span class="text-amber-300 font-semibold">* รอวิศวกรยืนยัน</span></p>
@@ -2335,14 +2383,14 @@
     </div>
   </div>
 
-  <!-- Beam Rebar Shop Drawing Modal (Phase A: T-1 Exploded Bars & T-2 Sections/BBS - v10.84) -->
+  <!-- Beam Rebar Shop Drawing Modal (Phase A: T-1 Exploded Bars & T-2 Sections/BBS - v10.85) -->
   <div id="sd-modal" class="hidden fixed inset-0 z-[10004] bg-slate-950 text-slate-100 flex flex-col overflow-hidden" style="max-width:100vw;overflow-x:hidden;">
     <!-- Top Bar -->
     <div id="sd-topbar" class="bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0">
       <div class="min-w-0">
         <h2 id="sd-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 flex-wrap">
           <span class="truncate">📏 แบบผูกเหล็กคานต่อเนื่อง (Rebar Shop Drawing)</span>
-          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">T-1 / T-2 • Pure SVG • v10.84</span>
+          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">T-1 / T-2 • Pure SVG • v10.85</span>
         </h2>
         <p id="sd-subtitle" class="text-[10.5px] text-slate-400 truncate">คลี่เหล็กทีละเส้น (ทาบเยื้อง ≤50% คู่ริม/คู่ใน), เขตปลอกขอ 135°, รูปตัด 1-1 / 2-2 / 3-3 และตาราง BBS</p>
       </div>
@@ -2413,7 +2461,7 @@
       <div class="min-w-0">
         <h2 id="st-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 flex-wrap">
           <span class="truncate">🪜 ออกแบบบันได คสล. 3D + X-Ray</span>
-          <span id="st-ver-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">ST1 • v10.84</span>
+          <span id="st-ver-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">ST1 • v10.85</span>
           <span id="st-draft-badge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0">NOT FOR ISSUE</span>
         </h2>
         <p id="st-subtitle" class="text-[10.5px] text-slate-400 truncate">กฎกระทรวงฯ 2566 &amp; ACI 318 • ปลอกขอ 135° • <span class="text-amber-300 font-semibold">* รอวิศวกรยืนยัน</span></p>
@@ -2531,12 +2579,12 @@
     </div>
   </div>
 
-  <!-- BIM Phase 1: Parametric Steel Roof Framing & Standalone QTO Modal (#rs-modal — v10.84) -->
+  <!-- BIM Phase 1: Parametric Steel Roof Framing & Standalone QTO Modal (#rs-modal — v10.85) -->
   <div id="rs-modal" class="hidden fixed inset-0 z-[10050] bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
     <div id="rs-topbar" class="flex items-center justify-between gap-2 px-3 py-2.5 bg-slate-900 border-b border-slate-800 flex-wrap shrink-0">
       <div class="flex items-center gap-2 flex-wrap">
         <span class="text-sm sm:text-base font-black text-blue-400">🏗️ หลังคาเหล็ก (Steel Roof Framing)</span>
-        <span id="rs-ver-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/40 shrink-0">BIM Phase 1 • v10.84</span>
+        <span id="rs-ver-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/40 shrink-0">BIM Phase 1 • v10.85</span>
       </div>
       <div class="flex items-center gap-1.5 flex-wrap">
         <button id="rs-btn-view3d" type="button" onclick="rsOpenIn3DView()" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow transition">🧊 ดูโครงหลังคา 3D</button>
@@ -3228,8 +3276,8 @@
     function getSerializableProjectData() {
       return {
         app: 'RC_PLAN_PRO',
-        version: '10.84',
-        schemaVersion: 176,
+        version: '10.85',
+        schemaVersion: 177,
         savedAt: new Date().toISOString(),
         designMethod, concreteGradeDPT, projectName, sheetNo, projectOwner, projectLocation, projectEngineer, projectLicense, gridX, gridY, LEVEL_Z, FLOOR_NAMES,
         footings, columns, beams, secondaryBeams, slabs, stairs,
@@ -4108,7 +4156,10 @@
       const elevOffset = !isNaN(elevParsed) ? elevParsed : (parseFloat(defElev) || 0);
       const mainBar = document.getElementById('slab-main-bar').value || 'DB10@0.20';
       const tempBar = document.getElementById('slab-temp-bar').value || 'RB9@0.20';
-      return { tag, thick, fill, textCol, mode, customDir, elevOffset, mainBar, tempBar };
+      const dlEl = document.getElementById('slab-dl');
+      const dlParsed = dlEl ? parseFloat(dlEl.value) : NaN;
+      const dl = mode === 'roof' ? 0 : (Number.isFinite(dlParsed) && dlParsed >= 0 ? Math.round(dlParsed) : Math.round(24 * thick * 100));
+      return { tag, thick, dl, fill, textCol, mode, customDir, elevOffset, mainBar, tempBar };
     }
 
     function fillAllSlabsCurrentFloor() {
@@ -4497,6 +4548,7 @@
         document.getElementById('slab-temp-bar').value = 'RB9@0.20';
       }
       updateSlabThickInputState();
+      if (typeof uxOnSlabThickChange === 'function') uxOnSlabThickChange(true);
       saveFloorMemory();
     }
 
@@ -5730,12 +5782,12 @@
               </div>
 
               <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-[11px] font-mono">
-                <div><label class="text-slate-600 font-sans block">P1 เยื้อง X1 (ม.)</label><input id="ecc-x1" type="number" step="0.01" value="-0.23" oninput="recalcEccentricTwoPile(${fIdx})" class="w-full border border-amber-300 rounded px-2 py-1 bg-white font-bold" /></div>
-                <div><label class="text-slate-600 font-sans block">P1 เยื้อง Y1 (ม.)</label><input id="ecc-y1" type="number" step="0.01" value="0.08" oninput="recalcEccentricTwoPile(${fIdx})" class="w-full border border-amber-300 rounded px-2 py-1 bg-white font-bold" /></div>
-                <div><label class="text-slate-600 font-sans block">P2 เยื้อง X2 (ม.)</label><input id="ecc-x2" type="number" step="0.01" value="0.18" oninput="recalcEccentricTwoPile(${fIdx})" class="w-full border border-amber-300 rounded px-2 py-1 bg-white font-bold" /></div>
-                <div><label class="text-slate-600 font-sans block">P2 เยื้อง Y2 (ม.)</label><input id="ecc-y2" type="number" step="0.01" value="-0.12" oninput="recalcEccentricTwoPile(${fIdx})" class="w-full border border-amber-300 rounded px-2 py-1 bg-white font-bold" /></div>
-                <div><label class="text-slate-600 font-sans block">ระยะเสาข้างเคียง L (ม.)</label><input id="ecc-span" type="number" step="0.1" value="5.00" oninput="recalcEccentricTwoPile(${fIdx})" class="w-full border border-amber-300 rounded px-2 py-1 bg-white font-bold" /></div>
-                <div><label class="text-slate-600 font-sans block">หน้าตัด Strap (ซม.)</label><input id="ecc-strap-size" type="text" value="30x60" oninput="recalcEccentricTwoPile(${fIdx})" class="w-full border border-amber-300 rounded px-2 py-1 bg-white font-bold" /></div>
+                <div><label class="text-slate-600 font-sans block">P1 เยื้อง X1 (ม.)</label><input id="ecc-x1" type="number" step="0.01" value="-0.23" onchange="recalcEccentricTwoPile(${fIdx})" class="w-full border border-amber-300 rounded px-2 py-1 bg-white font-bold" /></div>
+                <div><label class="text-slate-600 font-sans block">P1 เยื้อง Y1 (ม.)</label><input id="ecc-y1" type="number" step="0.01" value="0.08" onchange="recalcEccentricTwoPile(${fIdx})" class="w-full border border-amber-300 rounded px-2 py-1 bg-white font-bold" /></div>
+                <div><label class="text-slate-600 font-sans block">P2 เยื้อง X2 (ม.)</label><input id="ecc-x2" type="number" step="0.01" value="0.18" onchange="recalcEccentricTwoPile(${fIdx})" class="w-full border border-amber-300 rounded px-2 py-1 bg-white font-bold" /></div>
+                <div><label class="text-slate-600 font-sans block">P2 เยื้อง Y2 (ม.)</label><input id="ecc-y2" type="number" step="0.01" value="-0.12" onchange="recalcEccentricTwoPile(${fIdx})" class="w-full border border-amber-300 rounded px-2 py-1 bg-white font-bold" /></div>
+                <div><label class="text-slate-600 font-sans block">ระยะเสาข้างเคียง L (ม.)</label><input id="ecc-span" type="number" step="0.1" value="5.00" onchange="recalcEccentricTwoPile(${fIdx})" class="w-full border border-amber-300 rounded px-2 py-1 bg-white font-bold" /></div>
+                <div><label class="text-slate-600 font-sans block">หน้าตัด Strap (ซม.)</label><input id="ecc-strap-size" type="text" value="30x60" onchange="recalcEccentricTwoPile(${fIdx})" class="w-full border border-amber-300 rounded px-2 py-1 bg-white font-bold" /></div>
               </div>
 
               <div id="ecc-two-pile-result" class="bg-white border border-amber-200 rounded-lg p-3 font-mono text-[11px] space-y-1.5"></div>
@@ -6921,7 +6973,7 @@
         `รายละเอียดการสั่งซื้อเหล็กเสริม (เผื่อตัด 5%):`,
         rebarSummaryLines,
         ``,
-        `จัดทำโดย RC PLAN v10.84`
+        `จัดทำโดย RC PLAN v10.85`
       ].join('\n');
 
       const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(mailBody)}`;
@@ -7122,7 +7174,7 @@
 
         <div class="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
           <div class="bg-blue-950 text-white p-6">
-            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.84 (${designMethod})</div>
+            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v10.85 (${designMethod})</div>
             <h2 class="text-2xl font-black mt-1">รายการคำนวณโครงสร้างคอนกรีตเสริมเหล็ก (${designMethod === 'SDM' ? 'วิธีกำลัง SDM' : 'วิธีหน่วยแรงใช้งาน WSD'})</h2>
             <p class="text-blue-200 text-sm mt-1">โครงการ: <b>${projectName}</b> | แผ่นแบบอ้างอิง: <b>${sheetNo}</b> | วันที่จัดทำ: ${todayStr}</p>
           </div>
@@ -7222,16 +7274,16 @@
                 </div>
                 <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[10.5px] font-mono">
                   <div class="col-span-2"><label class="text-slate-600 font-sans block">ชนิดฐานราก</label><select id="ch6-mode" onchange="updateFootCh6Field('footMode', this.value, false)" class="w-full border border-amber-300 rounded px-1 py-0.5 bg-white font-bold"><option value="wall" ${footCh6Config.footMode === 'wall' ? 'selected' : ''}>ฐานรากกำแพง (6.1–6.2)</option><option value="spread" ${footCh6Config.footMode === 'spread' ? 'selected' : ''}>ฐานแผ่เดี่ยว (6.2)</option><option value="combined" ${footCh6Config.footMode === 'combined' ? 'selected' : ''}>ฐานแผ่ร่วม 2 เสา / คางหมู (6.3)</option><option value="strap" ${footCh6Config.footMode === 'strap' ? 'selected' : ''}>ฐานคานร่วม Strap (6.3)</option><option value="pile" ${footCh6Config.footMode === 'pile' ? 'selected' : ''}>ฐานรากเสาเข็ม 1–6 ต้น (6.4)</option><option value="mat" ${footCh6Config.footMode === 'mat' ? 'selected' : ''}>ฐานรากปูพรม Mat (6.5)</option></select></div>
-                  <div><label class="text-slate-600 font-sans block">กว้าง B (ม.)</label><input id="ch6-b" type="number" step="0.05" value="${footCh6Config.bM}" oninput="updateFootCh6Field('bM', this.value)" class="w-full border border-amber-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
-                  <div><label class="text-slate-600 font-sans block">ยาว L (ม.)</label><input id="ch6-l" type="number" step="0.05" value="${footCh6Config.lM}" oninput="updateFootCh6Field('lM', this.value)" class="w-full border border-amber-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
-                  <div><label class="text-slate-600 font-sans block">หนา h (ซม.)</label><input id="ch6-h" type="number" step="5" value="${footCh6Config.hCm}" oninput="updateFootCh6Field('hCm', this.value)" class="w-full border border-amber-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
-                  <div><label class="text-slate-600 font-sans block">เสา c (ซม.)</label><input id="ch6-c" type="number" step="5" value="${footCh6Config.colCm}" oninput="updateFootCh6Field('colCm', this.value)" class="w-full border border-amber-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">กว้าง B (ม.)</label><input id="ch6-b" type="number" step="0.05" value="${footCh6Config.bM}" onchange="updateFootCh6Field('bM', this.value)" class="w-full border border-amber-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">ยาว L (ม.)</label><input id="ch6-l" type="number" step="0.05" value="${footCh6Config.lM}" onchange="updateFootCh6Field('lM', this.value)" class="w-full border border-amber-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">หนา h (ซม.)</label><input id="ch6-h" type="number" step="5" value="${footCh6Config.hCm}" onchange="updateFootCh6Field('hCm', this.value)" class="w-full border border-amber-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">เสา c (ซม.)</label><input id="ch6-c" type="number" step="5" value="${footCh6Config.colCm}" onchange="updateFootCh6Field('colCm', this.value)" class="w-full border border-amber-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
                 </div>
                 <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[10.5px] font-mono">
-                  <div><label class="text-slate-600 font-sans block">แรง P1 (t)</label><input id="ch6-p1" type="number" step="1" value="${footCh6Config.pTon}" oninput="updateFootCh6Field('pTon', this.value)" class="w-full border border-amber-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
-                  <div><label class="text-slate-600 font-sans block">แรง P2 (ฐานร่วม)</label><input id="ch6-p2" type="number" step="1" value="${footCh6Config.p2Ton}" oninput="updateFootCh6Field('p2Ton', this.value)" class="w-full border border-amber-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
-                  <div><label class="text-slate-600 font-sans block">ระยะเสา S (ม.)</label><input id="ch6-s12" type="number" step="0.1" value="${footCh6Config.span12M}" oninput="updateFootCh6Field('span12M', this.value)" class="w-full border border-amber-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
-                  <div><label class="text-slate-600 font-sans block">โมเมนต์ M (t-m)</label><input id="ch6-m" type="number" step="0.2" value="${footCh6Config.mTonM}" oninput="updateFootCh6Field('mTonM', this.value)" class="w-full border border-amber-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">แรง P1 (t)</label><input id="ch6-p1" type="number" step="1" value="${footCh6Config.pTon}" onchange="updateFootCh6Field('pTon', this.value)" class="w-full border border-amber-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">แรง P2 (ฐานร่วม)</label><input id="ch6-p2" type="number" step="1" value="${footCh6Config.p2Ton}" onchange="updateFootCh6Field('p2Ton', this.value)" class="w-full border border-amber-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">ระยะเสา S (ม.)</label><input id="ch6-s12" type="number" step="0.1" value="${footCh6Config.span12M}" onchange="updateFootCh6Field('span12M', this.value)" class="w-full border border-amber-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">โมเมนต์ M (t-m)</label><input id="ch6-m" type="number" step="0.2" value="${footCh6Config.mTonM}" onchange="updateFootCh6Field('mTonM', this.value)" class="w-full border border-amber-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
                   <div><label class="text-slate-600 font-sans block">จำนวนเข็ม (6.4)</label><select id="ch6-piles" onchange="updateFootCh6Field('pileCount', this.value)" class="w-full border border-amber-300 rounded px-1 py-0.5 bg-white font-bold">${[1,2,3,4,5,6].map(n => `<option value="${n}" ${footCh6Config.pileCount == n ? 'selected' : ''}>${n} ต้น</option>`).join('')}</select></div>
                   <div><label class="text-slate-600 font-sans block">เหล็กหลัก</label><select id="ch6-bar" onchange="updateFootCh6Field('barDia', this.value, false)" class="w-full border border-amber-300 rounded px-1 py-0.5 bg-white font-bold">${['DB12','DB16','DB20','DB25'].map(d => `<option value="${d}" ${footCh6Config.barDia === d ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
                 </div>
@@ -7357,12 +7409,12 @@
                 </div>
                 <div class="grid grid-cols-3 sm:grid-cols-7 gap-1.5 text-[10.5px] font-mono">
                   <div><label class="text-slate-600 font-sans block">ชนิดเสา</label><select onchange="updateColCh5Field('colType', this.value, false)" class="w-full border border-blue-300 rounded px-1 py-0.5 bg-white font-bold"><option value="tied" ${colCh5Config.colType === 'tied' ? 'selected' : ''}>ปลอกเดี่ยว</option><option value="spiral" ${colCh5Config.colType === 'spiral' ? 'selected' : ''}>ปลอกเกลียว</option></select></div>
-                  <div><label class="text-slate-600 font-sans block">b / Ø (ซม.)</label><input type="number" step="5" value="${colCh5Config.bCm}" oninput="updateColCh5Field('bCm', this.value)" class="w-full border border-blue-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
-                  <div><label class="text-slate-600 font-sans block">h (ซม.)</label><input type="number" step="5" value="${colCh5Config.hCm}" oninput="updateColCh5Field('hCm', this.value)" class="w-full border border-blue-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
-                  <div><label class="text-slate-600 font-sans block">สูง Lu (ม.)</label><input type="number" step="0.1" value="${colCh5Config.luM}" oninput="updateColCh5Field('luM', this.value)" class="w-full border border-blue-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">b / Ø (ซม.)</label><input type="number" step="5" value="${colCh5Config.bCm}" onchange="updateColCh5Field('bCm', this.value)" class="w-full border border-blue-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">h (ซม.)</label><input type="number" step="5" value="${colCh5Config.hCm}" onchange="updateColCh5Field('hCm', this.value)" class="w-full border border-blue-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">สูง Lu (ม.)</label><input type="number" step="0.1" value="${colCh5Config.luM}" onchange="updateColCh5Field('luM', this.value)" class="w-full border border-blue-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
                   <div><label class="text-slate-600 font-sans block">เหล็กแกน</label><select onchange="updateColCh5Field('mainBar', this.value, false)" class="w-full border border-blue-300 rounded px-1 py-0.5 bg-white font-bold">${['4-DB16','6-DB16','8-DB16','6-DB20','8-DB20'].map(b => `<option value="${b}" ${colCh5Config.mainBar === b ? 'selected' : ''}>${b}</option>`).join('')}</select></div>
-                  <div><label class="text-slate-600 font-sans block">แรงอัด P (t)</label><input type="number" step="1" value="${colCh5Config.pTon}" oninput="updateColCh5Field('pTon', this.value)" class="w-full border border-blue-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
-                  <div><label class="text-slate-600 font-sans block">โมเมนต์ M (t-m)</label><input type="number" step="0.2" value="${colCh5Config.mTonM}" oninput="updateColCh5Field('mTonM', this.value)" class="w-full border border-blue-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">แรงอัด P (t)</label><input type="number" step="1" value="${colCh5Config.pTon}" onchange="updateColCh5Field('pTon', this.value)" class="w-full border border-blue-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">โมเมนต์ M (t-m)</label><input type="number" step="0.2" value="${colCh5Config.mTonM}" onchange="updateColCh5Field('mTonM', this.value)" class="w-full border border-blue-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
                 </div>
                 <div id="ch5-col-calc-box">${renderColCh5CalcInner()}</div>
               </div>
@@ -7557,12 +7609,12 @@
                   <span class="px-2 py-0.5 rounded bg-purple-200 text-purple-950 font-mono font-bold text-[10px]">บทที่ 4.4 (หน้า 112–123)</span>
                 </div>
                 <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[10.5px] font-mono">
-                  <div><label class="text-slate-600 font-sans block">รัศมีนอก Ro (ม.)</label><input type="number" step="0.05" value="${spiralStairConfig.outerR}" oninput="updateSpiralStairReportField('outerR', this.value)" class="w-full border border-purple-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
-                  <div><label class="text-slate-600 font-sans block">เสากลาง Dc (ม.)</label><input type="number" step="0.05" value="${spiralStairConfig.poleDia}" oninput="updateSpiralStairReportField('poleDia', this.value)" class="w-full border border-purple-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
-                  <div><label class="text-slate-600 font-sans block">สูงชั้น H (ม.)</label><input type="number" step="0.1" value="${spiralStairConfig.floorH}" oninput="updateSpiralStairReportField('floorH', this.value)" class="w-full border border-purple-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
-                  <div><label class="text-slate-600 font-sans block">ลูกตั้ง R (ซม.)</label><input type="number" step="0.5" value="${spiralStairConfig.riserCm}" oninput="updateSpiralStairReportField('riserCm', this.value)" class="w-full border border-purple-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
-                  <div><label class="text-slate-600 font-sans block">หนาขั้น t (ม.)</label><input type="number" step="0.01" value="${spiralStairConfig.stepThick}" oninput="updateSpiralStairReportField('stepThick', this.value)" class="w-full border border-purple-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
-                  <div><label class="text-slate-600 font-sans block">LL (kg/m²)</label><input type="number" step="50" value="${spiralStairConfig.liveLoad}" oninput="updateSpiralStairReportField('liveLoad', this.value)" class="w-full border border-purple-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">รัศมีนอก Ro (ม.)</label><input type="number" step="0.05" value="${spiralStairConfig.outerR}" onchange="updateSpiralStairReportField('outerR', this.value)" class="w-full border border-purple-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">เสากลาง Dc (ม.)</label><input type="number" step="0.05" value="${spiralStairConfig.poleDia}" onchange="updateSpiralStairReportField('poleDia', this.value)" class="w-full border border-purple-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">สูงชั้น H (ม.)</label><input type="number" step="0.1" value="${spiralStairConfig.floorH}" onchange="updateSpiralStairReportField('floorH', this.value)" class="w-full border border-purple-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">ลูกตั้ง R (ซม.)</label><input type="number" step="0.5" value="${spiralStairConfig.riserCm}" onchange="updateSpiralStairReportField('riserCm', this.value)" class="w-full border border-purple-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">หนาขั้น t (ม.)</label><input type="number" step="0.01" value="${spiralStairConfig.stepThick}" onchange="updateSpiralStairReportField('stepThick', this.value)" class="w-full border border-purple-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
+                  <div><label class="text-slate-600 font-sans block">LL (kg/m²)</label><input type="number" step="50" value="${spiralStairConfig.liveLoad}" onchange="updateSpiralStairReportField('liveLoad', this.value)" class="w-full border border-purple-300 rounded px-1.5 py-0.5 bg-white font-bold" /></div>
                 </div>
                 <div id="ch4-spiral-calc-box">${renderSpiralStairCalcInner()}</div>
               </div>
@@ -7796,12 +7848,12 @@
                 <div class="font-bold text-[11px] text-indigo-950">9.1 การออกแบบคานรูปตัว T / L (T-Beam &amp; L-Beam — หล่อเป็นเนื้อเดียวกับพื้น)</div>
                 <div class="grid grid-cols-4 md:grid-cols-7 gap-1.5 text-[9.5px] font-mono no-print-btn">
                   <div><label class="text-slate-600 block font-sans">รูปแบบ</label><select id="ch9-t-shape" onchange="updateCh9Field('tShape', this.value, false)" class="w-full border rounded px-1 py-0.5 bg-white"><option value="T" ${ch9Config.tShape==='T'?'selected':''}>T-Beam (ใน)</option><option value="L" ${ch9Config.tShape==='L'?'selected':''}>L-Beam (ขอบ)</option></select></div>
-                  <div><label class="text-slate-600 block font-sans">b<sub>w</sub> (ซม.)</label><input id="ch9-t-bw" type="number" value="${ch9Config.tBw}" oninput="updateCh9Field('tBw', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
-                  <div><label class="text-slate-600 block font-sans">h (ซม.)</label><input id="ch9-t-h" type="number" value="${ch9Config.tH}" oninput="updateCh9Field('tH', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
-                  <div><label class="text-slate-600 block font-sans">h<sub>f</sub> (ซม.)</label><input id="ch9-t-hf" type="number" value="${ch9Config.tHf}" oninput="updateCh9Field('tHf', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
-                  <div><label class="text-slate-600 block font-sans">ช่วง L (ม.)</label><input id="ch9-t-span" type="number" step="0.1" value="${ch9Config.tSpan}" oninput="updateCh9Field('tSpan', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
-                  <div><label class="text-slate-600 block font-sans">s<sub>w</sub> (ม.)</label><input id="ch9-t-sw" type="number" step="0.1" value="${ch9Config.tSw}" oninput="updateCh9Field('tSw', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
-                  <div><label class="text-slate-600 block font-sans">M<sub>u</sub> (t-m)</label><input id="ch9-t-mu" type="number" step="0.5" value="${ch9Config.tMu}" oninput="updateCh9Field('tMu', this.value)" class="w-full border rounded px-1 py-0.5 bg-white font-bold text-indigo-900"/></div>
+                  <div><label class="text-slate-600 block font-sans">b<sub>w</sub> (ซม.)</label><input id="ch9-t-bw" type="number" value="${ch9Config.tBw}" onchange="updateCh9Field('tBw', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
+                  <div><label class="text-slate-600 block font-sans">h (ซม.)</label><input id="ch9-t-h" type="number" value="${ch9Config.tH}" onchange="updateCh9Field('tH', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
+                  <div><label class="text-slate-600 block font-sans">h<sub>f</sub> (ซม.)</label><input id="ch9-t-hf" type="number" value="${ch9Config.tHf}" onchange="updateCh9Field('tHf', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
+                  <div><label class="text-slate-600 block font-sans">ช่วง L (ม.)</label><input id="ch9-t-span" type="number" step="0.1" value="${ch9Config.tSpan}" onchange="updateCh9Field('tSpan', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
+                  <div><label class="text-slate-600 block font-sans">s<sub>w</sub> (ม.)</label><input id="ch9-t-sw" type="number" step="0.1" value="${ch9Config.tSw}" onchange="updateCh9Field('tSw', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
+                  <div><label class="text-slate-600 block font-sans">M<sub>u</sub> (t-m)</label><input id="ch9-t-mu" type="number" step="0.5" value="${ch9Config.tMu}" onchange="updateCh9Field('tMu', this.value)" class="w-full border rounded px-1 py-0.5 bg-white font-bold text-indigo-900"/></div>
                 </div>
                 <div id="ch9-tbeam-res">${renderCh9TBeamInner()}</div>
               </div>
@@ -7810,12 +7862,12 @@
               <div class="bg-rose-50/50 border border-rose-200 rounded-lg p-2.5 space-y-2">
                 <div class="font-bold text-[11px] text-rose-950">9.2 การตรวจสอบแรงบิดร่วมแรงเฉือนในคาน (Torsion &amp; Shear — คานขอบ/คานบันได)</div>
                 <div class="grid grid-cols-3 md:grid-cols-6 gap-1.5 text-[9.5px] font-mono no-print-btn">
-                  <div><label class="text-slate-600 block font-sans">b (ซม.)</label><input id="ch9-tor-b" type="number" value="${ch9Config.torB}" oninput="updateCh9Field('torB', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
-                  <div><label class="text-slate-600 block font-sans">h (ซม.)</label><input id="ch9-tor-h" type="number" value="${ch9Config.torH}" oninput="updateCh9Field('torH', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
-                  <div><label class="text-slate-600 block font-sans">T<sub>u</sub> (t-m)</label><input id="ch9-tor-tu" type="number" step="0.1" value="${ch9Config.torTu}" oninput="updateCh9Field('torTu', this.value)" class="w-full border rounded px-1 py-0.5 bg-white font-bold text-rose-800"/></div>
-                  <div><label class="text-slate-600 block font-sans">V<sub>u</sub> (ตัน)</label><input id="ch9-tor-vu" type="number" step="0.5" value="${ch9Config.torVu}" oninput="updateCh9Field('torVu', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
+                  <div><label class="text-slate-600 block font-sans">b (ซม.)</label><input id="ch9-tor-b" type="number" value="${ch9Config.torB}" onchange="updateCh9Field('torB', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
+                  <div><label class="text-slate-600 block font-sans">h (ซม.)</label><input id="ch9-tor-h" type="number" value="${ch9Config.torH}" onchange="updateCh9Field('torH', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
+                  <div><label class="text-slate-600 block font-sans">T<sub>u</sub> (t-m)</label><input id="ch9-tor-tu" type="number" step="0.1" value="${ch9Config.torTu}" onchange="updateCh9Field('torTu', this.value)" class="w-full border rounded px-1 py-0.5 bg-white font-bold text-rose-800"/></div>
+                  <div><label class="text-slate-600 block font-sans">V<sub>u</sub> (ตัน)</label><input id="ch9-tor-vu" type="number" step="0.5" value="${ch9Config.torVu}" onchange="updateCh9Field('torVu', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
                   <div><label class="text-slate-600 block font-sans">f<sub>yv</sub> ปลอก</label><select id="ch9-tor-fyv" onchange="updateCh9Field('torFyv', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"><option value="2400" ${ch9Config.torFyv==2400?'selected':''}>SR24 (2,400)</option><option value="4000" ${ch9Config.torFyv==4000?'selected':''}>SD40 (4,000)</option></select></div>
-                  <div><label class="text-slate-600 block font-sans">หุ้ม (ซม.)</label><input id="ch9-tor-cov" type="number" step="0.5" value="${ch9Config.torCov}" oninput="updateCh9Field('torCov', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
+                  <div><label class="text-slate-600 block font-sans">หุ้ม (ซม.)</label><input id="ch9-tor-cov" type="number" step="0.5" value="${ch9Config.torCov}" onchange="updateCh9Field('torCov', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
                 </div>
                 <div id="ch9-torsion-res">${renderCh9TorsionInner()}</div>
               </div>
@@ -7824,15 +7876,15 @@
               <div class="bg-teal-50/50 border border-teal-200 rounded-lg p-2.5 space-y-2">
                 <div class="font-bold text-[11px] text-teal-950">9.3 การตรวจสอบการแอ่นตัวระยะยาว (Long-Term Deflection — Branson's I<sub>e</sub>)</div>
                 <div class="grid grid-cols-5 md:grid-cols-10 gap-1.5 text-[9.5px] font-mono no-print-btn">
-                  <div><label class="text-slate-600 block font-sans">b</label><input id="ch9-def-b" type="number" value="${ch9Config.defB}" oninput="updateCh9Field('defB', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
-                  <div><label class="text-slate-600 block font-sans">h</label><input id="ch9-def-h" type="number" value="${ch9Config.defH}" oninput="updateCh9Field('defH', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
-                  <div><label class="text-slate-600 block font-sans">L (ม.)</label><input id="ch9-def-l" type="number" step="0.1" value="${ch9Config.defL}" oninput="updateCh9Field('defL', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
+                  <div><label class="text-slate-600 block font-sans">b</label><input id="ch9-def-b" type="number" value="${ch9Config.defB}" onchange="updateCh9Field('defB', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
+                  <div><label class="text-slate-600 block font-sans">h</label><input id="ch9-def-h" type="number" value="${ch9Config.defH}" onchange="updateCh9Field('defH', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
+                  <div><label class="text-slate-600 block font-sans">L (ม.)</label><input id="ch9-def-l" type="number" step="0.1" value="${ch9Config.defL}" onchange="updateCh9Field('defL', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
                   <div><label class="text-slate-600 block font-sans">รองรับ</label><select id="ch9-def-sup" onchange="updateCh9Field('defSup', this.value, false)" class="w-full border rounded px-0.5 py-0.5 bg-white"><option value="cont" ${ch9Config.defSup==='cont'?'selected':''}>ต่อเนื่อง</option><option value="simple" ${ch9Config.defSup==='simple'?'selected':''}>เดี่ยว</option><option value="cant" ${ch9Config.defSup==='cant'?'selected':''}>ยื่น</option></select></div>
-                  <div><label class="text-slate-600 block font-sans">w<sub>DL</sub></label><input id="ch9-def-wdl" type="number" step="50" value="${ch9Config.defWdl}" oninput="updateCh9Field('defWdl', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
-                  <div><label class="text-slate-600 block font-sans">w<sub>LL</sub></label><input id="ch9-def-wll" type="number" step="50" value="${ch9Config.defWll}" oninput="updateCh9Field('defWll', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
-                  <div><label class="text-slate-600 block font-sans">%LLค้าง</label><input id="ch9-def-sust" type="number" step="10" value="${ch9Config.defSust}" oninput="updateCh9Field('defSust', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
-                  <div><label class="text-slate-600 block font-sans">A<sub>s</sub>ล่าง</label><input id="ch9-def-as" type="number" step="0.5" value="${ch9Config.defAs}" oninput="updateCh9Field('defAs', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
-                  <div><label class="text-slate-600 block font-sans">A'<sub>s</sub>บน</label><input id="ch9-def-asp" type="number" step="0.5" value="${ch9Config.defAsp}" oninput="updateCh9Field('defAsp', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
+                  <div><label class="text-slate-600 block font-sans">w<sub>DL</sub></label><input id="ch9-def-wdl" type="number" step="50" value="${ch9Config.defWdl}" onchange="updateCh9Field('defWdl', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
+                  <div><label class="text-slate-600 block font-sans">w<sub>LL</sub></label><input id="ch9-def-wll" type="number" step="50" value="${ch9Config.defWll}" onchange="updateCh9Field('defWll', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
+                  <div><label class="text-slate-600 block font-sans">%LLค้าง</label><input id="ch9-def-sust" type="number" step="10" value="${ch9Config.defSust}" onchange="updateCh9Field('defSust', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
+                  <div><label class="text-slate-600 block font-sans">A<sub>s</sub>ล่าง</label><input id="ch9-def-as" type="number" step="0.5" value="${ch9Config.defAs}" onchange="updateCh9Field('defAs', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
+                  <div><label class="text-slate-600 block font-sans">A'<sub>s</sub>บน</label><input id="ch9-def-asp" type="number" step="0.5" value="${ch9Config.defAsp}" onchange="updateCh9Field('defAsp', this.value)" class="w-full border rounded px-1 py-0.5 bg-white"/></div>
                   <div><label class="text-slate-600 block font-sans">เวลา ξ</label><select id="ch9-def-xi" onchange="updateCh9Field('defXi', this.value)" class="w-full border rounded px-0.5 py-0.5 bg-white"><option value="2.0" ${ch9Config.defXi==2.0?'selected':''}>≥5ปี(2.0)</option><option value="1.4" ${ch9Config.defXi==1.4?'selected':''}>1ปี(1.4)</option><option value="1.2" ${ch9Config.defXi==1.2?'selected':''}>6ด.(1.2)</option><option value="1.0" ${ch9Config.defXi==1.0?'selected':''}>3ด.(1.0)</option></select></div>
                 </div>
                 <div id="ch9-deflect-res">${renderCh9DeflectionInner()}</div>
@@ -8452,7 +8504,7 @@
             ${typeof buildReportJointDetailsSectionHtml === 'function' ? buildReportJointDetailsSectionHtml() : ''}
 
             <div class="border-t border-slate-300 pt-3 flex justify-between text-[11px] text-slate-500">
-              <span>จัดทำด้วย RC PLAN v10.84 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
+              <span>จัดทำด้วย RC PLAN v10.85 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
               <span>โครงการ: ${projectName}</span>
             </div>
           </div>
@@ -9110,16 +9162,29 @@
       const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
       const my = (e.clientY - rect.top) * (canvas.height / rect.height);
 
+      // UX 3: Multi-Select (Ctrl+Click or Mobile Multi-Select Mode) takes priority on 2D canvas
+      if (viewMode === '2d' && typeof uxHandleCanvasClick === 'function' && (e.ctrlKey || e.metaKey || (typeof uxState !== 'undefined' && uxState.multiMode))) {
+        if (uxHandleCanvasClick(e, mx, my)) return;
+      }
+
       // คลิกที่ฐานรากในโหมดผังฐานราก/น้ำหนักลงฐานราก หรือโหมด SELECT (V) เพื่อเปิดแถบคำสั่งลอยด้านล่าง
       if ((viewMode === '2d') && (currentTool === 'select' || planOverlay === 'footingplan' || planOverlay === 'footingload') && Array.isArray(window._footingHitBoxes)) {
         const hit = window._footingHitBoxes.find(hb => mx >= hb.x0 && mx <= hb.x1 && my >= hb.y0 && my <= hb.y1);
         if (hit) {
+          if (typeof uxHideColumnBar === 'function') uxHideColumnBar(false);
           selectFootingForEdit(hit.idx);
           return;
         } else {
           hideFootingCtxBar(true);
-          if (currentTool === 'select') return;
+          // UX 2: Single-click column in SELECT (V) mode opens 5-scope Column Size Editor Bar
+          if (currentTool === 'select') {
+            if (typeof uxHandleCanvasClick === 'function' && uxHandleCanvasClick(e, mx, my)) return;
+            return;
+          }
         }
+      } else if (viewMode === '2d' && currentTool === 'select') {
+        // UX 2: Single-click column on upper floors (no footing hitboxes)
+        if (typeof uxHandleCanvasClick === 'function' && uxHandleCanvasClick(e, mx, my)) return;
       }
 
       const { xs, ys } = getGridCoords();
@@ -10141,6 +10206,9 @@
         }
         if (typeof drawCanvasHighlightPulse === 'function') {
           drawCanvasHighlightPulse(xs, ys, scale);
+        }
+        if (typeof uxDrawSelectionOverlay === 'function') {
+          uxDrawSelectionOverlay(ctx, xs, ys, scale);
         }
       }
     }
@@ -12741,7 +12809,7 @@
 
       ctx.fillStyle = '#0f172a';
       ctx.font = '9.5px sans-serif';
-      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.84)', rx + 10, tbY + 99);
+      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v10.85)', rx + 10, tbY + 99);
       ctx.fillText(`วันที่พิมพ์: ${new Date().toLocaleDateString('th-TH')}`, rx + 10, tbY + 115);
 
       ctx.textAlign = 'center';
@@ -23241,19 +23309,22 @@
   <!-- Layer 5.5: Rebar Shop Drawing (Phase B — T-3 Column-Head Plan View & 4-Legged Stirrups, Classic Script) -->
   <script src="core/column-head-plan.js"></script>
 
-  <!-- Layer 5.7: Column & Pedestal Detail Sheets S-028..S-037 (Phase 9 — v10.84, Classic Script) -->
+  <!-- Layer 5.7: Column & Pedestal Detail Sheets S-028..S-037 (Phase 9 — v10.85, Classic Script) -->
   <script src="core/column-detail-sheet.js"></script>
 
-  <!-- Layer 5.8: Stair Design, EP.430 Starter/L4, 3D Stair + X-Ray & A4 KaTeX Report (Phase 7 — v10.84, Classic Script) -->
+  <!-- Layer 5.8: Stair Design, EP.430 Starter/L4, 3D Stair + X-Ray & A4 KaTeX Report (Phase 7 — v10.85, Classic Script) -->
   <script src="core/stair-ep430.js"></script>
   <script src="core/stair-wsd-hca.js"></script>
   <script src="core/stair-design.js"></script>
 
-  <!-- Layer 5.9: A3 BBS Multi-Column Schedule (S-301..S-308) & Stair Schedule (S-201) (Phase 10 — v10.84, Classic Script) -->
+  <!-- Layer 5.9: A3 BBS Multi-Column Schedule (S-301..S-308) & Stair Schedule (S-201) (Phase 10 — v10.85, Classic Script) -->
   <script src="core/bbs-schedule-sheets.js"></script>
 
-  <!-- Layer 5.95: BIM Phase 1 — Parametric Steel Roof Framing & Standalone QTO (v10.84, Classic Script) -->
+  <!-- Layer 5.95: BIM Phase 1 — Parametric Steel Roof Framing & Standalone QTO (v10.85, Classic Script) -->
   <script src="core/roof-steel.js"></script>
+
+  <!-- Layer 5.96: CAD UX Enhancements — Safe Numeric Inputs, 5-Scope Column Bar, Multi-Select & Auto Slab DL (v10.85, Classic Script) -->
+  <script src="core/cad-ux-enhancements.js"></script>
 
   <!-- Layer 6: Three.js r128 (Classic Global Scripts) + Phase C 3D Rebar Studio & Exports -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>

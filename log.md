@@ -260,6 +260,20 @@
   - BOQ invariance: `6,684.578` kg rebar / `65.499` m³ concrete (`0.00` diff)
   - Playwright Desktop + Mobile (`390×844`): Gable (`53` members, `1,692.5 kg`, `95` bars), Hip (`86` members, `1,507.7 kg`, `87` bars), Monopitch (`38` members, `1,700.1 kg`, `91` bars), `roofSteelGroup` toggle ON/OFF verified, `0` overflow, `0` console/page errors; visual audit caught & fixed `#rs-qto-card h3` Light-theme text contrast.
 
+## 2026-12-31 — CAD UX Enhancements: Safe Numeric Inputs, 5-Scope Column Bar, Multi-Select & Auto Slab DL (`v10.85`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes:**
+  - Added classic global script `core/cad-ux-enhancements.js` (precached in `sw.js` `rc-plan-pro-v10.85`):
+    1. **UX 1 — Safe Numeric Inputs:** Converted 49 numeric `oninput` handlers (`index.html`, `render/svg-sheet.js`) to `onchange` and installed global commit-on-`Enter`/`blur` validation so mid-typing values (e.g., typing `3` → `35` or `300`) are never clamped or overwritten mid-keystroke.
+    2. **UX 2 — Floating 5-Scope Column Size Editor Bar (`#ux-col-bar`):** Single-click any column in `SELECT (V)` mode to edit `W × D (cm)` with 5 scopes (`เฉพาะต้นนี้`, `แนวนี้ทุกชั้น`, `ทุกต้นในชั้นนี้`, `ทุกต้นทั้งอาคาร`, `เฉพาะ Type เดียวกัน`) and live affected count badge (`กระทบ X ต้น`) + Undo support.
+    3. **UX 3 — Multi-Select (`Ctrl+Click` & Mobile `#ux-btn-multiselect`):** Select multiple columns, beams, slabs, or footings with cyan dashed canvas highlights and batch-change their type via `#ux-multi-bar` (`Esc` clears selection).
+    4. **UX 4 — Auto Slab DL (`24 × thickCm`):** Added `#slab-dl` + live formula hint (`= 24 × X ซม.`) in `#slab-panel` that auto-updates on `#slab-thick` / `#slab-type` changes (`10 → 20 cm` updates `240 → 480 kg/m²`) without overwriting saved slab DL on file load.
+  - Bumped `v10.84` → `v10.85` (`schemaVersion: 177`), synced `index.html` ↔ `RC_Plan_Pro_v10.85.html`, removed `RC_Plan_Pro_v10.84.html`, updated `sw.js`, `manifest.json`, `render/svg-sheet.js`.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js` + inline `<script>` checks (`20` script tags balanced, `0` ES modules), `cmp -s index.html RC_Plan_Pro_v10.85.html`, `git diff core/rc-design.js` empty.
+  - `runInternalSelfAudit()` → `4/4 passed`, BOQ baseline `6,684.578 kg` / `65.499 m³` (`0.00` diff).
+  - Playwright E2E (`task-1439`): UX 1 (`"3"` → `"35"` mid-typing intact), UX 2 (5 scopes `1/3/16/48/24` + batch `35×35` applied to 3-floor stack), UX 3 (3 beams batch-changed to `B2`), UX 4 (`0.20 m → 480`, `S2 0.12 m → 288`), Mobile `390×844` `0` overflow, `0` console/page errors.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
