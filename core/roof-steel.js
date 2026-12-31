@@ -443,10 +443,13 @@
           roleLabel: m.roleLabel,
           secCode: m.isDouble ? `2×${m.secCode}` : m.secCode,
           kgPerM: m.kgPerM,
+          isHardware: false,
           pieces: 0,
+          piecesLabel: '',
           totalLenM: 0,
           totalWeightKg: 0,
-          stockBars6m: 0
+          stockBars6m: 0,
+          stockDisplay: ''
         });
       }
       const row = rowMap.get(key);
@@ -462,9 +465,97 @@
     for (let i = 0; i < qtoRows.length; i++) {
       const r = qtoRows[i];
       r.stockBars6m = Math.ceil((r.totalLenM * (1 + wastePct / 100)) / 6.0);
+      r.piecesLabel = String(r.pieces);
+      r.stockDisplay = `${r.stockBars6m} เส้น`;
       grandLenM += r.totalLenM;
       grandWeightKg += r.totalWeightKg;
       grandStockBars6m += r.stockBars6m;
+    }
+
+    // Column-Head Steel Base Plates (b x h x 9 mm x 7,850 kg/m³) & J-Bolts (4/col, Ø12 x 0.30 m)
+    const plateGroups = new Map();
+    const seenCols = new Set();
+    let totalPlates = 0;
+    const roofFl = Number.isFinite(fp.roofFloor) ? fp.roofFloor : 3;
+    const _getLvlZ = (fl) => {
+      if (typeof LEVEL_Z !== 'undefined' && Array.isArray(LEVEL_Z) && LEVEL_Z[fl] != null) return Number(LEVEL_Z[fl]);
+      return fl <= 0 ? -1.20 : (fl - 1) * 3.20;
+    };
+    if (typeof columns !== 'undefined' && Array.isArray(columns)) {
+      for (let i = 0; i < columns.length; i++) {
+        const c = columns[i];
+        const fl = Number(c.floor);
+        if (!Number.isFinite(fl) || fl < 0) continue;
+        const colTopY = _getLvlZ(fl + 1);
+        if (Math.abs(colTopY - ringEl) > 0.06 && fl !== roofFl - 1) continue;
+        const cKey = `${c.i}:${c.j}`;
+        if (seenCols.has(cKey)) continue;
+        seenCols.add(cKey);
+
+        let colW = Number(c.w) || 0;
+        let colD = Number(c.d) || 0;
+        if ((!colW || !colD) && typeof c.size === 'string' && c.size.includes('x')) {
+          const pts = c.size.split('x').map(Number);
+          colW = pts[0] || 0.20;
+          colD = pts[1] || colW;
+        }
+        if (!colW) colW = 0.20;
+        if (!colD) colD = colW;
+
+        const bMm = Math.round(colW * 1000);
+        const hMm = Math.round(colD * 1000);
+        const szKey = `${bMm}x${hMm}`;
+        if (!plateGroups.has(szKey)) {
+          plateGroups.set(szKey, { bMm, hMm, colW, colD, count: 0 });
+        }
+        plateGroups.get(szKey).count += 1;
+        totalPlates += 1;
+      }
+    }
+
+    const plateList = Array.from(plateGroups.values()).sort((a, b) => (a.bMm * a.hMm) - (b.bMm * b.hMm));
+    for (let i = 0; i < plateList.length; i++) {
+      const pg = plateList[i];
+      const wtEach = pg.colW * pg.colD * 0.009 * 7850; // b * h * 9mm * 7,850 kg/m³
+      const totWt = pg.count * wtEach;
+      qtoRows.push({
+        role: 'basePlate',
+        order: 7,
+        roleLabel: 'แผ่นเพลทหัวเสา (Base Plate 9 มม.)',
+        secCode: `PL ${pg.bMm}×${pg.hMm}×9 มม.`,
+        kgPerM: wtEach,
+        isHardware: true,
+        pieces: pg.count,
+        piecesLabel: `${pg.count} แผ่น`,
+        totalLenM: 0,
+        totalWeightKg: totWt,
+        stockBars6m: 0,
+        stockDisplay: `${pg.count} แผ่น`
+      });
+      grandWeightKg += totWt;
+    }
+
+    const totalBolts = totalPlates * 4;
+    if (totalBolts > 0) {
+      const boltLenM = 0.30;
+      const boltKgPerM = 0.888; // Ø12 mm (DB12)
+      const boltTotLen = totalBolts * boltLenM;
+      const boltTotWt = boltTotLen * boltKgPerM; // 0.888 * 0.30 = 0.2664 kg/ตัว
+      qtoRows.push({
+        role: 'anchorBolt',
+        order: 8,
+        roleLabel: 'ขา J-Bolt ยึดเพลท (4 ตัว/ต้น)',
+        secCode: 'J-Bolt Ø12×0.30 ม.',
+        kgPerM: boltKgPerM,
+        isHardware: true,
+        pieces: totalBolts,
+        piecesLabel: `${totalBolts} ตัว (${totalPlates} ชุด)`,
+        totalLenM: boltTotLen,
+        totalWeightKg: boltTotWt,
+        stockBars6m: 0,
+        stockDisplay: `${totalBolts} ตัว`
+      });
+      grandWeightKg += boltTotWt;
     }
 
     const coveringMeta = ROOF_COVERING_PRESETS[cfg.covering] || ROOF_COVERING_PRESETS.RF1;
@@ -505,6 +596,8 @@
         grandLenM,
         grandWeightKg,
         grandStockBars6m,
+        totalPlates,
+        totalBolts,
         wastePct
       }
     };
@@ -722,15 +815,22 @@
     // Render QTO table
     const tbody = document.getElementById('rs-qto-tbody');
     if (tbody) {
-      const rowsHtml = model.qto.rows.map((r) => `
-        <tr class="border-b border-slate-800/80 hover:bg-slate-800/40">
+      const rowsHtml = model.qto.rows.map((r) => {
+        const piecesTxt = r.piecesLabel || String(r.pieces);
+        const lenTxt = (r.isHardware && !r.totalLenM) ? '—' : r.totalLenM.toFixed(2);
+        const stockTxt = r.isHardware ? (r.stockDisplay || '—') : String(r.stockBars6m);
+        const stockCls = r.isHardware ? 'text-sky-500 font-bold' : 'text-emerald-300';
+        const rowBg = r.isHardware ? 'bg-sky-500/10 hover:bg-sky-500/15' : 'hover:bg-slate-800/40';
+        return `
+        <tr class="border-b border-slate-800/80 ${rowBg}">
           <td class="py-1.5 px-2 font-semibold text-slate-200">${r.roleLabel}</td>
           <td class="py-1.5 px-2 font-mono text-sky-300 whitespace-nowrap">${r.secCode}</td>
-          <td class="py-1.5 px-2 font-mono text-right text-slate-200">${r.pieces}</td>
-          <td class="py-1.5 px-2 font-mono text-right text-slate-200">${r.totalLenM.toFixed(2)}</td>
+          <td class="py-1.5 px-2 font-mono text-right text-slate-200 whitespace-nowrap">${piecesTxt}</td>
+          <td class="py-1.5 px-2 font-mono text-right text-slate-200">${lenTxt}</td>
           <td class="py-1.5 px-2 font-mono text-right font-bold text-amber-300">${r.totalWeightKg.toFixed(1)}</td>
-          <td class="py-1.5 px-2 font-mono text-right text-emerald-300">${r.stockBars6m}</td>
-        </tr>`).join('');
+          <td class="py-1.5 px-2 font-mono text-right ${stockCls} whitespace-nowrap">${stockTxt}</td>
+        </tr>`;
+      }).join('');
 
       const ringNoteRow = (model.config.ringBeamType === 'rc')
         ? `<tr class="border-b border-slate-800/80 bg-slate-900/40">
@@ -744,9 +844,12 @@
 
     const tfoot = document.getElementById('rs-qto-tfoot');
     if (tfoot) {
+      const hwNote = model.qto.totalPlates > 0
+        ? ` <span class="text-[10px] font-semibold text-sky-500">(+${model.qto.totalPlates} เพลท / ${model.qto.totalBolts} J-Bolt)</span>`
+        : '';
       tfoot.innerHTML = `
         <tr class="bg-slate-800/90 font-black text-white">
-          <td class="py-2 px-2" colspan="3">รวมโครงหลังคาเหล็กทั้งหมด (Standalone QTO)</td>
+          <td class="py-2 px-2" colspan="3">รวมโครงหลังคาเหล็กทั้งหมด (Standalone QTO)${hwNote}</td>
           <td class="py-2 px-2 font-mono text-right">${model.qto.grandLenM.toFixed(2)} ม.</td>
           <td class="py-2 px-2 font-mono text-right text-amber-300">${model.qto.grandWeightKg.toFixed(1)} กก.</td>
           <td class="py-2 px-2 font-mono text-right text-emerald-300">${model.qto.grandStockBars6m} เส้น</td>
@@ -827,15 +930,15 @@
       lines.push([
         `"${r.roleLabel}"`,
         `"${r.secCode}"`,
-        r.kgPerM.toFixed(2),
-        r.pieces,
-        r.totalLenM.toFixed(2),
+        r.isHardware && r.role === 'basePlate' ? `"${r.kgPerM.toFixed(3)} กก./แผ่น"` : r.kgPerM.toFixed(3),
+        `"${r.piecesLabel || r.pieces}"`,
+        (r.isHardware && !r.totalLenM) ? '""' : r.totalLenM.toFixed(2),
         r.totalWeightKg.toFixed(2),
-        r.stockBars6m
+        r.isHardware ? `"${r.stockDisplay || ''}"` : r.stockBars6m
       ].join(','));
     });
     lines.push([
-      '"รวมทั้งหมด (ไม่รวมใน BOQ คสล.)"',
+      `"รวมทั้งหมด (ไม่รวมใน BOQ คสล. | เหล็กรูปพรรณ ${model.qto.grandStockBars6m} เส้น + ${model.qto.totalPlates || 0} เพลท + ${model.qto.totalBolts || 0} J-Bolt)"`,
       '""',
       '',
       '',

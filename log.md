@@ -378,6 +378,19 @@
   - Playwright (`task-1792`, `1280×800` + `390×844`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` / `roofQtoKg = 1,692.54 kg` (`0.00` diff), `plateCount = 16`, `boltCount = 64`, `samplePlate = 0.20 × 0.20 × 0.01 m @ [6.40, 6.41]`, `hasConnGroup = true`, Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors.
   - Visually confirmed via `v1093_colhead_baseplate_closeup.png`.
 
+## 2026-12-31 — Base Plates (b × h × 9 mm) & J-Bolts (Ø12 × 0.30 m) in Standalone Roof QTO, CSV & S-RF01 (`v10.94`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes (`core/roof-steel.js`, `render/roof-plan-2d.js`, `index.html`, `RC_Plan_Pro_v10.94.html`, `sw.js`, `manifest.json`, `render/svg-sheet.js`):**
+  - Added automatic top-floor column-head **Base Plate (`role: 'basePlate'`)** grouping by actual `b × h` cross-section using exact formula `b × h × 0.009 × 7,850 kg/m³` (e.g., `200×200×9 mm = 2.826 kg/แผ่น`, `250×250×9 mm = 4.416 kg/แผ่น`).
+  - Added **J-Bolt Anchor (`role: 'anchorBolt'`)** row counted at `4 ตัว/ต้น` (`1 ชุด/ต้น`) using `Ø12 mm × 0.30 m` (`0.888 × 0.30 = 0.2664 kg/ตัว`).
+  - Flagged both hardware rows (`isHardware: true`) so their weights add cleanly into `qto.grandWeightKg` while `qto.grandStockBars6m` remains strictly 6.0 m structural steel bars (`95 เส้น` on Gable — never polluted by plates/bolts).
+  - Updated `#rs-qto-tbody`, `#rs-qto-tfoot` (with theme-safe `bg-sky-500/10` contrast for Light & Dark), `exportRoofSteelQtoCSV()`, and `S-RF01` 2D Roof Plan compact QTO table (`render/roof-plan-2d.js`).
+  - Bumped `v10.93` → `v10.94` (`schemaVersion: 186`), synced `index.html` ↔ `RC_Plan_Pro_v10.94.html`, removed `RC_Plan_Pro_v10.93.html`, updated `sw.js` (`rc-plan-pro-v10.94`), `manifest.json`, `render/svg-sheet.js`.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js` + inline `<script>` checks (`21/21` balanced, `0` ES modules), `cmp -s index.html RC_Plan_Pro_v10.94.html`, `git diff core/rc-design.js` empty.
+  - Playwright (`1280×800` + `390×844`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` (`0.00` diff), textbook preset (`12` × `PL 200×200×9 มม.` = `33.912 kg` + `4` × `PL 250×250×9 มม.` = `17.663 kg` + `64 ตัว (16 ชุด)` J-Bolt = `17.050 kg`, `grandStockBars6m = 95 เส้น`, `grandWeightKg = 1,761.16 kg`), real CSV download verified, Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors.
+  - Visually confirmed via `v1094_roof_qto_plates_bolts.png` and `v1094_roof_plan_2d_qto.png`.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**

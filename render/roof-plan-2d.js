@@ -513,15 +513,17 @@
     push(`<text x="${px0 + pw - 10}" y="${cy}" text-anchor="end" font-size="8.6" font-weight="800" fill="#334155">6ม.</text>`);
     cy += 15;
 
-    const qRows = Array.isArray(qto.rows) ? qto.rows.slice(0, 7) : [];
+    const qRows = Array.isArray(qto.rows) ? qto.rows.slice(0, 8) : [];
     for (let i = 0; i < qRows.length; i++) {
       const r = qRows[i];
-      const shortName = String(r.roleLabel || r.role || '').replace(/\s*\([^)]*\)/g, '').slice(0, 16);
-      push(`<text x="${px0 + 10}" y="${cy}" font-size="8.6" fill="#0f172a">${_rpEsc(shortName)}</text>`);
-      push(`<text x="${px0 + 168}" y="${cy}" text-anchor="end" font-size="8.6" fill="#334155">${_rpF(r.totalLenM, 1)}</text>`);
-      push(`<text x="${px0 + 225}" y="${cy}" text-anchor="end" font-size="8.6" fill="#334155">${_rpF(r.totalWeightKg, 1)}</text>`);
-      push(`<text x="${px0 + pw - 10}" y="${cy}" text-anchor="end" font-size="8.6" font-weight="700" fill="#0f172a">${r.stockBars6m}</text>`);
-      cy += 15;
+      const shortName = String(r.roleLabel || r.role || '').replace(/\s*\([^)]*\)/g, '').slice(0, 17);
+      const lenTxt = (r.isHardware && !r.totalLenM) ? '—' : _rpF(r.totalLenM, 1);
+      const qtyTxt = r.isHardware ? (r.stockDisplay || String(r.pieces)) : String(r.stockBars6m);
+      push(`<text x="${px0 + 10}" y="${cy}" font-size="8.4" fill="#0f172a">${_rpEsc(shortName)}</text>`);
+      push(`<text x="${px0 + 168}" y="${cy}" text-anchor="end" font-size="8.4" fill="#334155">${_rpEsc(lenTxt)}</text>`);
+      push(`<text x="${px0 + 225}" y="${cy}" text-anchor="end" font-size="8.4" fill="#334155">${_rpF(r.totalWeightKg, 1)}</text>`);
+      push(`<text x="${px0 + pw - 10}" y="${cy}" text-anchor="end" font-size="8.4" font-weight="700" fill="${r.isHardware ? '#0369a1' : '#0f172a'}">${_rpEsc(qtyTxt)}</text>`);
+      cy += 13.5;
     }
     push(`</g>`);
 
