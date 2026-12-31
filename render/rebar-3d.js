@@ -1469,6 +1469,179 @@
     });
   }
 
+  // ===========================================================================
+  // 3B) COLUMN-HEAD STEEL BASE PLATES & EMBEDDED J-BOLTS (v10.93 — InstancedMesh)
+  // ===========================================================================
+  function collectRoofBasePlates3D(model) {
+    const gx = _r3dGridXPos();
+    const gy = _r3dGridYPos();
+    const roofFl = (model && model.footprint && Number.isFinite(model.footprint.roofFloor))
+      ? model.footprint.roofFloor
+      : ((typeof getRoofFloor === 'function') ? getRoofFloor() : 3);
+    const ringBeamEl = (model && model.elevations && Number.isFinite(model.elevations.ringBeamEl))
+      ? model.elevations.ringBeamEl
+      : _r3dGetLevelZ(roofFl);
+
+    const plateThickM = 0.010; // 10 mm crisp steel base plate
+    const legLenM = 0.22;      // 220 mm embedded anchor leg inside column core
+    const hookLenM = 0.05;     // 50 mm inward 90° J-hook strictly inside stirrup cage
+    const plates = [];
+    const seenKeys = new Set();
+
+    if (typeof columns !== 'undefined' && Array.isArray(columns)) {
+      columns.forEach(c => {
+        const fl = Number(c.floor);
+        if (!Number.isFinite(fl) || fl < 0) return;
+        const colTopY = _r3dGetLevelZ(fl + 1);
+        // Match every top-floor column whose top reaches the roof ring-beam level
+        if (Math.abs(colTopY - ringBeamEl) > 0.06 && fl !== roofFl - 1) return;
+        const cx = gx[c.i];
+        const cz = gy[c.j];
+        if (!Number.isFinite(cx) || !Number.isFinite(cz)) return;
+        const key = `${c.i}:${c.j}`;
+        if (seenKeys.has(key)) return;
+        seenKeys.add(key);
+
+        let colW = Number(c.w) || 0;
+        let colD = Number(c.d) || 0;
+        if ((!colW || !colD) && typeof c.size === 'string' && c.size.includes('x')) {
+          const parts = c.size.split('x').map(Number);
+          colW = parts[0] || 0.20;
+          colD = parts[1] || colW;
+        }
+        if (!colW) colW = 0.20;
+        if (!colD) colD = colW;
+
+        // 4 anchor legs inset 35-40 mm from plate corners (strictly inside cover + stirrup cage)
+        const insetX = Math.max(0.035, Math.min(0.045, colW * 0.20));
+        const insetZ = Math.max(0.035, Math.min(0.045, colD * 0.20));
+        const offX = Math.max(0.025, colW * 0.5 - insetX);
+        const offZ = Math.max(0.025, colD * 0.5 - insetZ);
+        const bolts = [
+          { x: cx - offX, z: cz - offZ, sx: 1, sz: 1 },
+          { x: cx + offX, z: cz - offZ, sx: -1, sz: 1 },
+          { x: cx + offX, z: cz + offZ, sx: -1, sz: -1 },
+          { x: cx - offX, z: cz + offZ, sx: 1, sz: -1 }
+        ];
+
+        plates.push({
+          cx,
+          cz,
+          yBottom: ringBeamEl,
+          yTop: ringBeamEl + plateThickM,
+          w: colW,
+          d: colD,
+          thick: plateThickM,
+          legLen: legLenM,
+          hookLen: hookLenM,
+          bolts
+        });
+      });
+    }
+    return { plates, plateCount: plates.length, boltCount: plates.length * 4, plateThickM, ringBeamEl };
+  }
+
+  function _r3dBuildRoofConnectionsGroup(THREE, model) {
+    const info = collectRoofBasePlates3D(model);
+    const group = new THREE.Group();
+    group.name = 'roofConnectionsGroup';
+    group.userData = { plateCount: info.plateCount, boltCount: info.boltCount, plateThickM: info.plateThickM };
+    if (!info.plates.length) return { group, info };
+
+    const dummy = new THREE.Object3D();
+    const upVec = new THREE.Vector3(0, 1, 0);
+    const p1 = new THREE.Vector3();
+    const p2 = new THREE.Vector3();
+    const dir = new THREE.Vector3();
+    const mid = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
+
+    // 1) Steel Base Plates (InstancedMesh: exact col.b x col.h x 10 mm)
+    const plateGeo = new THREE.BoxGeometry(1, 1, 1);
+    const plateMat = new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      roughness: 0.42,
+      metalness: 0.65
+    });
+    const plateInst = new THREE.InstancedMesh(plateGeo, plateMat, info.plates.length);
+    plateInst.name = 'r3d_roofBasePlates';
+
+    // 2) Embedded J-Bolt Anchor Legs + 90° Inward Bottom Hooks (InstancedMesh: Ø12 mm)
+    const boltSegs = [];
+    const nutCenters = [];
+    for (let i = 0; i < info.plates.length; i++) {
+      const pl = info.plates[i];
+      dummy.position.set(pl.cx, pl.yBottom + pl.thick * 0.5, pl.cz);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(pl.w, pl.thick, pl.d);
+      dummy.updateMatrix();
+      plateInst.setMatrixAt(i, dummy.matrix);
+
+      for (let b = 0; b < pl.bolts.length; b++) {
+        const bt = pl.bolts[b];
+        const yTopBolt = pl.yTop + 0.010; // slight thread protrusion into nut
+        const yBotBolt = pl.yBottom - pl.legLen;
+        // Vertical anchor leg
+        boltSegs.push({ x1: bt.x, y1: yTopBolt, z1: bt.z, x2: bt.x, y2: yBotBolt, z2: bt.z });
+        // 90° inward J-hook toward column center (strictly inside stirrup cage)
+        const hdx = bt.sx * pl.hookLen * 0.707;
+        const hdz = bt.sz * pl.hookLen * 0.707;
+        boltSegs.push({ x1: bt.x, y1: yBotBolt, z1: bt.z, x2: bt.x + hdx, y2: yBotBolt, z2: bt.z + hdz });
+        nutCenters.push({ x: bt.x, y: pl.yTop + 0.004, z: bt.z });
+      }
+    }
+    plateInst.instanceMatrix.needsUpdate = true;
+    group.add(plateInst);
+
+    const boltGeo = new THREE.CylinderGeometry(0.006, 0.006, 1, 8);
+    const boltMat = new THREE.MeshStandardMaterial({
+      color: 0x475569,
+      roughness: 0.38,
+      metalness: 0.72
+    });
+    const boltInst = new THREE.InstancedMesh(boltGeo, boltMat, boltSegs.length);
+    boltInst.name = 'r3d_roofAnchorBolts';
+    for (let i = 0; i < boltSegs.length; i++) {
+      const s = boltSegs[i];
+      p1.set(s.x1, s.y1, s.z1);
+      p2.set(s.x2, s.y2, s.z2);
+      dir.subVectors(p2, p1);
+      const len = dir.length();
+      if (!Number.isFinite(len) || len < 0.005) continue;
+      mid.addVectors(p1, p2).multiplyScalar(0.5);
+      quat.setFromUnitVectors(upVec, dir.normalize());
+      dummy.position.copy(mid);
+      dummy.quaternion.copy(quat);
+      dummy.scale.set(1, len, 1);
+      dummy.updateMatrix();
+      boltInst.setMatrixAt(i, dummy.matrix);
+    }
+    boltInst.instanceMatrix.needsUpdate = true;
+    group.add(boltInst);
+
+    // 3) Subtle Bolt Nuts on top of plate (InstancedMesh)
+    const nutGeo = new THREE.BoxGeometry(0.020, 0.008, 0.020);
+    const nutMat = new THREE.MeshStandardMaterial({
+      color: 0x64748b,
+      roughness: 0.35,
+      metalness: 0.75
+    });
+    const nutInst = new THREE.InstancedMesh(nutGeo, nutMat, nutCenters.length);
+    nutInst.name = 'r3d_roofAnchorNuts';
+    for (let i = 0; i < nutCenters.length; i++) {
+      const nc = nutCenters[i];
+      dummy.position.set(nc.x, nc.y, nc.z);
+      dummy.rotation.set(0, Math.PI / 4, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      nutInst.setMatrixAt(i, dummy.matrix);
+    }
+    nutInst.instanceMatrix.needsUpdate = true;
+    group.add(nutInst);
+
+    return { group, info };
+  }
+
   function r3dRefreshRoofSteel(skipRender = false) {
     if (!r3dState.mainActive || !r3dState.mainScene || typeof THREE === 'undefined') return null;
     if (r3dState.roofSteelGroup) {
@@ -1486,6 +1659,16 @@
     const builtRoof = buildRoofSteelThreeGroup(THREE, model);
     if (builtRoof && builtRoof.group) {
       builtRoof.group.name = 'roofSteelGroup';
+      // Build column-head steel base plates (b x h x 10 mm) + 4 embedded J-bolts
+      const conn = _r3dBuildRoofConnectionsGroup(THREE, model);
+      if (conn && conn.info && conn.info.plateCount > 0) {
+        // Lift blue roof steel members flush onto top of the 10 mm base plate (zero Z-fighting/clipping)
+        const liftY = conn.info.plateThickM;
+        for (let i = 0; i < builtRoof.group.children.length; i++) {
+          builtRoof.group.children[i].position.y += liftY;
+        }
+        builtRoof.group.add(conn.group);
+      }
       builtRoof.group.visible = (typeof roofSteelState !== 'undefined') ? !!roofSteelState.visible3D : true;
       r3dState.mainScene.add(builtRoof.group);
       r3dState.roofSteelGroup = builtRoof.group;
@@ -2319,6 +2502,7 @@
   window.r3dApplyLayerFilter = r3dApplyLayerFilter;
   window.r3dSetScope = r3dSetScope;
   window.r3dRefreshRoofSteel = r3dRefreshRoofSteel;
+  window.collectRoofBasePlates3D = collectRoofBasePlates3D;
   window.r3dSupportsJoint3D = r3dSupportsJoint3D;
   window.r3dSetJoint3DMode = r3dSetJoint3DMode;
   window.r3dRenderJoint3D = r3dRenderJoint3D;

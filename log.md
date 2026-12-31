@@ -365,6 +365,19 @@
   - Playwright (`1280×800` + `390×844`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` (`0.00` diff), `gable` (`18` purlins / `0` when toggled OFF, `26` rafters, `2` ridge lines, `4` king posts, `2` slopes), square `hip` (`4` hips, `4` slopes), rectangular `12×8 m` `hip` (`2` central ridge lines, `4` hips, `38` rafters, `28` purlins, `4` slopes), `monopitch` (`1` slope), `0` `NaN`/`Infinity`, Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors (fixed SVG `height="auto"` attribute → CSS style).
   - Visually confirmed via `v1092_roof_plan_2d_gable.png`, `v1092_roof_plan_2d_hip_rect.png`, and `v1092_roof_plan_2d_mobile.png`.
 
+## 2026-12-31 — Column-Head Steel Base Plates & Embedded J-Bolts (`v10.93`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 & `core/roof-steel.js` QTO untouched, `0.00` diff; no ES modules).
+- **Changes (`render/rebar-3d.js`, `index.html`, `RC_Plan_Pro_v10.93.html`, `sw.js`, `manifest.json`, `render/svg-sheet.js`):**
+  - Added `collectRoofBasePlates3D(model)` and `_r3dBuildRoofConnectionsGroup(THREE, model)` in `render/rebar-3d.js` using 3 `THREE.InstancedMesh` batches (`r3d_roofBasePlates`, `r3d_roofAnchorBolts`, `r3d_roofAnchorNuts`) grouped inside `roofConnectionsGroup` under `roofSteelGroup`.
+  - Places a dark metallic steel base plate (`#334155`) matched **1:1 to each top-floor column's actual cross-section (`col.b × col.h × 10 mm`)** flush on the column concrete top (`yBottom = ringBeamEl`, `yTop = ringBeamEl + 0.010`), lifting the blue steel roof framing flush onto the plate top (`+10 mm`, zero Z-fighting/clipping), valid for both `RC (RB1)` and `Steel (2×C / Box)` ring beam modes.
+  - Adds **4 embedded Ø12 mm J-bolt anchor legs** per plate (`35–40 mm` inset from corners, `220 mm` embedded downward inside the stirrup cage with `50 mm` 90° inward bottom hooks + top bolt nuts).
+  - Toggling **`🏠 หลังคา`** shows/hides the steel roof and base plates together and disposes GPU resources cleanly via `disposeRoofSteelThreeGroup`.
+  - Bumped `v10.92` → `v10.93` (`schemaVersion: 185`), synced `index.html` ↔ `RC_Plan_Pro_v10.93.html`, removed `RC_Plan_Pro_v10.92.html`, updated `sw.js` (`rc-plan-pro-v10.93`), `manifest.json`, `render/svg-sheet.js`.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js` + inline `<script>` checks (`21/21` balanced, `0` ES modules), `cmp -s index.html RC_Plan_Pro_v10.93.html`, `git diff core/rc-design.js core/roof-steel.js` empty.
+  - Playwright (`task-1792`, `1280×800` + `390×844`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` / `roofQtoKg = 1,692.54 kg` (`0.00` diff), `plateCount = 16`, `boltCount = 64`, `samplePlate = 0.20 × 0.20 × 0.01 m @ [6.40, 6.41]`, `hasConnGroup = true`, Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors.
+  - Visually confirmed via `v1093_colhead_baseplate_closeup.png`.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
