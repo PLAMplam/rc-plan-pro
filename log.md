@@ -338,6 +338,19 @@
   - Playwright (`task-1646` & `task-1661`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` (`0.00` diff), `slabBeamHooks = 1,088` (cast-in-place) / `1,040` (with precast `PS` test), `stairRebarSegments = 230`, `badCoords = 0`, `instancedMeshes = 7` (`<= 7`), Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors.
   - Visually confirmed via `v1090_slab_beam_closeup.png` and `v1090_stair_st01_closeup.png`.
 
+## 2026-12-31 — 3D Rebar Joint Detailing Round 4 Refinement: Exterior vs Continuous Slab Edges, PS Dowels & ST-01 Section A-A Blueprint (`v10.91`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes (`render/rebar-3d.js`, `sw.js`, `index.html`, `RC_Plan_Pro_v10.91.html`, `manifest.json`, `render/svg-sheet.js`):**
+  - **Cast-in-Place Slab–Beam (`1W`/`2W`):** Added dynamic short-span vs. long-span layer offset (`shortIsX = w <= l`: short-span on outer face, long-span offset inward by `~barDia`) and `slabGridSet` interior/continuous vs. exterior/discontinuous edge detection (`42` continuous edges run straight across beams; `416` exterior hooks bend 90° `12d` UP/DOWN strictly inside beam far-side cover).
+  - **Precast Slab (`PS`/`SP`):** Added `RB9@0.45 m` anti-crack starter dowels (`เหล็กเสียบ/หนวดกุ้ง`) anchored inside beam top and extending `500 mm` into the `50 mm` topping, plus lightweight `@250 mm` topping wiremesh using the existing `'slab'` `InstancedMesh` bucket.
+  - **3D Staircase (`ST-01` Section A-A Blueprint):** Enforced `20 mm` cover (`waist = 160 mm` default), added **90° DOWN (`12d`)** top hook + **90° UP (`12d`)** bottom hook at the lower `±0.00 m` beam, moved outer Landing Beam `LB` to `zLandEnd` with 90° `12d` hooks for both top/bottom landing bars, modeled exact **crossed scissor bars (`เหล็กไขว้`)** at the `+1.60 m` re-entrant corner (`8` scissor pairs), added both top & bottom **starter bars (`เหล็กฝากคานชั้น 2`, `16` bars)** at `+3.20 m` with 90° `12d` hooks and `580 mm` (`>= 500 mm`) slope overlap, and upgraded transverse `RB9@0.15 m` distribution bars along both flights and landing.
+  - **Exploded Mode Safety:** Stair elevation computes `yTop = yBase + floorH` from `yBase = _r3dGetLevelZ(fl)` so stair cages stay cleanly attached to their floor level.
+  - Bumped `v10.90` → `v10.91` (`schemaVersion: 183`), synced `index.html` ↔ `RC_Plan_Pro_v10.91.html`, removed `RC_Plan_Pro_v10.90.html`, updated `sw.js` (`rc-plan-pro-v10.91`), `manifest.json`, `render/svg-sheet.js`.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js` + inline `<script>` checks (`20/20` balanced, `0` ES modules), `cmp -s index.html RC_Plan_Pro_v10.91.html`, `git diff core/rc-design.js` empty.
+  - Playwright (`task-1692`, `1280×800` + `390×844`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` (`0.00` diff), `slabBeamHooks = 416`, `slabContinuousEdges = 42`, `psDowels = 14`, `stairRebarSegments = 302`, `stairScissorPairs = 8`, `stairStarterCount = 16`, `instancedMeshes = 7` (`<= 7`), Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors.
+  - Visually confirmed via `v1091_slab_beam_ext_closeup.png` and `v1091_stair_st01_scissor_starter_closeup.png`.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**

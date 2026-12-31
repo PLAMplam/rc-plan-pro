@@ -943,10 +943,18 @@
     }
 
     // -------------------------------------------------------------------------
-    // E) SLABS (non-roof) — Round 4: 1W/2W 12d hooks into beams + PS crack-control dowels
+    // E) SLABS (non-roof) — Round 4: Cast-in-Place 1W/2W (short/long layer offset,
+    //    exterior 12d hooks vs interior continuity) & Precast PS (500mm dowels + topping wiremesh)
     // -------------------------------------------------------------------------
     let slabBeamHooks = 0;
+    let slabContinuousEdges = 0;
+    let psDowelCount = 0;
+    const slabGridSet = new Set();
     if (typeof slabs !== 'undefined' && Array.isArray(slabs)) {
+      slabs.forEach(s => {
+        if (s.mode === 'roof' || s.tag === 'RF') return;
+        slabGridSet.add(`${Number(s.floor)}:${Number(s.i)}:${Number(s.j)}`);
+      });
       slabs.forEach(s => {
         if (s.mode === 'roof' || s.tag === 'RF') return;
         const fl = Number(s.floor);
@@ -964,63 +972,139 @@
           const isPrecast = (s.mode === 'precast' || String(s.tag || '').toUpperCase() === 'SP' || String(s.tag || '').toUpperCase() === 'PS');
           const mBar = _r3dParseBar(s.mainBar ? `1-${String(s.mainBar).split('@')[0]}` : '1-DB10', 1, 'DB10');
           const tBar = _r3dParseBar(s.tempBar ? `1-${String(s.tempBar).split('@')[0]}` : '1-RB9', 1, 'RB9');
-          const sp = 0.40; // visual 3D mesh spacing (keeps segment count fast on mobile)
-          const nZ = Math.max(2, Math.min(10, Math.ceil(l / sp) + 1));
-          const nX = Math.max(2, Math.min(10, Math.ceil(w / sp) + 1));
-          const hookDown = Math.max(0.10, Math.min(0.18, (12 * mBar.mm) / 1000));
-          const negLenX = Math.min(w * 0.28, Math.max(0.55, w * 0.25));
-          const negLenZ = Math.min(l * 0.28, Math.max(0.55, l * 0.25));
-          // Slab top bar sits cleanly above PB top longitudinal bar (yTop - 0.022 vs PB ~yTop - 0.044) so zero clash!
-          const ySlabTopX = yTop - 0.022;
-          const ySlabTopZ = yTop - 0.032;
+          const covSlab = Math.max(0.020, Math.min(0.025, Number(s.coverM) || 0.022));
+
+          // Detect continuous (interior) vs discontinuous (exterior) edges on same floor
+          const contLeft = slabGridSet.has(`${fl}:${Number(s.i) - 1}:${Number(s.j)}`);
+          const contRight = slabGridSet.has(`${fl}:${Number(s.i) + 1}:${Number(s.j)}`);
+          const contBack = slabGridSet.has(`${fl}:${Number(s.i)}:${Number(s.j) - 1}`);
+          const contFront = slabGridSet.has(`${fl}:${Number(s.i)}:${Number(s.j) + 1}`);
+          if (contLeft) slabContinuousEdges++;
+          if (contRight) slabContinuousEdges++;
+          if (contBack) slabContinuousEdges++;
+          if (contFront) slabContinuousEdges++;
 
           if (isPrecast) {
-            // Precast Plank (PS/SP): Topping wire/temp mesh + negative crack-control dowels over beams
-            const yTopMesh = yTop - 0.025;
-            for (let k = 1; k < nZ - 1; k++) {
-              const zp = z1 + (l * k) / (nZ - 1);
-              pushSeg(x1 + 0.02, yTopMesh, zp, x1 + w - 0.02, yTopMesh, zp, tBar.mm, 'slab');
-              // Crack-control negative dowels (เหล็กหนวดกุ้ง/กันร้าว PS) hooking 90-deg down into left/right beams
-              pushSeg(x1 - 0.04, ySlabTopX, zp, x1 + negLenX, ySlabTopX, zp, mBar.mm, 'slab');
-              pushSeg(x1 - 0.04, ySlabTopX, zp, x1 - 0.04, ySlabTopX - hookDown, zp, mBar.mm, 'slab');
-              pushSeg(x1 + w + 0.04, ySlabTopX, zp, x1 + w - negLenX, ySlabTopX, zp, mBar.mm, 'slab');
-              pushSeg(x1 + w + 0.04, ySlabTopX, zp, x1 + w + 0.04, ySlabTopX - hookDown, zp, mBar.mm, 'slab');
+            // Precast Plank (PS/SP): Lightweight topping wiremesh (~@200-250mm capped for mobile) + RB9@0.45m dowels (500mm into 50mm topping)
+            const yToppingMeshX = yTop - 0.024;
+            const yToppingMeshZ = yToppingMeshX - 0.006;
+            const meshSp = 0.25;
+            const nMeshZ = Math.max(3, Math.min(14, Math.ceil(l / meshSp) + 1));
+            const nMeshX = Math.max(3, Math.min(14, Math.ceil(w / meshSp) + 1));
+            for (let k = 1; k < nMeshZ - 1; k++) {
+              const zp = z1 + (l * k) / (nMeshZ - 1);
+              pushSeg(x1 + 0.03, yToppingMeshX, zp, x1 + w - 0.03, yToppingMeshX, zp, 6, 'slab');
+            }
+            for (let k = 1; k < nMeshX - 1; k++) {
+              const xp = x1 + (w * k) / (nMeshX - 1);
+              pushSeg(xp, yToppingMeshZ, z1 + 0.03, xp, yToppingMeshZ, z1 + l - 0.03, 6, 'slab');
+            }
+            // Anti-crack starter dowels (เหล็กเสียบ/หนวดกุ้ง RB9@0.45m): anchored inside beam top & bent 90° extending 500mm into topping
+            const dowelSp = 0.45;
+            const nDowZ = Math.max(2, Math.min(10, Math.ceil(l / dowelSp) + 1));
+            const dowelExt = Math.min(w * 0.30, 0.50);
+            const dowelHook = Math.max(0.11, (12 * 9) / 1000);
+            const yDowel = yTop - 0.020;
+            for (let k = 1; k < nDowZ - 1; k++) {
+              const zp = z1 + (l * k) / (nDowZ - 1);
+              // Left beam dowel
+              pushSeg(x1 - 0.03, yDowel, zp, x1 - 0.03, yDowel - dowelHook, zp, 9, 'slab');
+              pushSeg(x1 - 0.03, yDowel, zp, x1 + dowelExt, yDowel, zp, 9, 'slab');
+              // Right beam dowel
+              pushSeg(x1 + w + 0.03, yDowel, zp, x1 + w + 0.03, yDowel - dowelHook, zp, 9, 'slab');
+              pushSeg(x1 + w + 0.03, yDowel, zp, x1 + w - dowelExt, yDowel, zp, 9, 'slab');
+              psDowelCount += 2;
               slabBeamHooks += 2;
             }
-            for (let k = 1; k < nX - 1; k++) {
-              const xp = x1 + (w * k) / (nX - 1);
-              pushSeg(xp, yTopMesh - 0.009, z1 + 0.02, xp, yTopMesh - 0.009, z1 + l - 0.02, tBar.mm, 'slab');
-            }
           } else {
-            // Cast-in-place 1W/2W Slab: Bottom 2-way mesh anchored into beams + Top negative bars with 12d hooks
-            const yBotX = yTop - t + 0.024;
-            const yBotZ = yBotX + (mBar.mm / 1000);
-            const hookUp = Math.max(0.06, Math.min(t - 0.04, 0.09));
+            // Cast-in-place 1W/2W Slab:
+            // Short-span sits on bottom (for bottom mesh) & on top (for top mesh); long-span sits directly inside by ~barDia
+            const shortIsX = (w <= l);
+            const dShort = (shortIsX ? mBar.mm : tBar.mm) / 1000;
+            const dLong = (shortIsX ? tBar.mm : mBar.mm) / 1000;
+            const barMmX = shortIsX ? mBar.mm : tBar.mm;
+            const barMmZ = shortIsX ? tBar.mm : mBar.mm;
+
+            const yBotShort = yTop - t + covSlab + dShort * 0.5;
+            const yBotLong = yBotShort + (dShort + dLong) * 0.5;
+            const yBotX = shortIsX ? yBotShort : yBotLong;
+            const yBotZ = shortIsX ? yBotLong : yBotShort;
+
+            // Top bars: sit strictly inside slab top cover (above PB top longitudinal bar ~yTop - 0.046)
+            const yTopShort = yTop - covSlab - dShort * 0.5;
+            const yTopLong = yTopShort - (dShort + dLong) * 0.5;
+            const yTopX = shortIsX ? yTopShort : yTopLong;
+            const yTopZ = shortIsX ? yTopLong : yTopShort;
+
+            const sp = 0.40; // visual 3D mesh spacing (fast mobile FPS)
+            const nZ = Math.max(2, Math.min(10, Math.ceil(l / sp) + 1));
+            const nX = Math.max(2, Math.min(10, Math.ceil(w / sp) + 1));
+            const hookDownX = Math.max(0.12, Math.min(0.20, (12 * barMmX) / 1000));
+            const hookDownZ = Math.max(0.12, Math.min(0.20, (12 * barMmZ) / 1000));
+            const hookUpX = Math.max(0.08, Math.min(0.14, (12 * barMmX) / 1000));
+            const hookUpZ = Math.max(0.08, Math.min(0.14, (12 * barMmZ) / 1000));
+            const negLenX = Math.min(w * 0.30, Math.max(0.55, w * 0.25));
+            const negLenZ = Math.min(l * 0.30, Math.max(0.55, l * 0.25));
+            // Embed >= 150 mm from beam inner face (beam half-width ~0.10m, far cover 0.03m => +0.06m past centerline)
+            const beamEmbExt = 0.06;
+            const contLapExt = 0.12;
+
+            // X-direction bars
             for (let k = 1; k < nZ - 1; k++) {
               const zp = z1 + (l * k) / (nZ - 1);
-              // Bottom X-bar extending into left/right beams with 90-deg up hook
-              pushSeg(x1 - 0.04, yBotX, zp, x1 + w + 0.04, yBotX, zp, mBar.mm, 'slab');
-              pushSeg(x1 - 0.04, yBotX, zp, x1 - 0.04, yBotX + hookUp, zp, mBar.mm, 'slab');
-              pushSeg(x1 + w + 0.04, yBotX, zp, x1 + w + 0.04, yBotX + hookUp, zp, mBar.mm, 'slab');
-              // Top negative X-bars along left & right beams with 12d down hooks inside beam core
-              pushSeg(x1 - 0.04, ySlabTopX, zp, x1 + negLenX, ySlabTopX, zp, mBar.mm, 'slab');
-              pushSeg(x1 - 0.04, ySlabTopX, zp, x1 - 0.04, ySlabTopX - hookDown, zp, mBar.mm, 'slab');
-              pushSeg(x1 + w + 0.04, ySlabTopX, zp, x1 + w - negLenX, ySlabTopX, zp, mBar.mm, 'slab');
-              pushSeg(x1 + w + 0.04, ySlabTopX, zp, x1 + w + 0.04, ySlabTopX - hookDown, zp, mBar.mm, 'slab');
-              slabBeamHooks += 4;
+              const bx1 = x1 - (contLeft ? contLapExt : beamEmbExt);
+              const bx2 = x1 + w + (contRight ? contLapExt : beamEmbExt);
+              pushSeg(bx1, yBotX, zp, bx2, yBotX, zp, barMmX, 'slab');
+              // Exterior/discontinuous edges: 90-deg upward hook (12d) inside beam far-side cover
+              if (!contLeft) {
+                pushSeg(bx1, yBotX, zp, bx1, yBotX + hookUpX, zp, barMmX, 'slab');
+                slabBeamHooks++;
+              }
+              if (!contRight) {
+                pushSeg(bx2, yBotX, zp, bx2, yBotX + hookUpX, zp, barMmX, 'slab');
+                slabBeamHooks++;
+              }
+              // Top negative X-bars (L/4): continuous passes straight over beam; exterior bends 90° downward (12d)
+              const tx1 = x1 - (contLeft ? 0.02 : beamEmbExt);
+              const tx2 = x1 + w + (contRight ? 0.02 : beamEmbExt);
+              pushSeg(tx1, yTopX, zp, x1 + negLenX, yTopX, zp, barMmX, 'slab');
+              if (!contLeft) {
+                pushSeg(tx1, yTopX, zp, tx1, yTopX - hookDownX, zp, barMmX, 'slab');
+                slabBeamHooks++;
+              }
+              pushSeg(tx2, yTopX, zp, x1 + w - negLenX, yTopX, zp, barMmX, 'slab');
+              if (!contRight) {
+                pushSeg(tx2, yTopX, zp, tx2, yTopX - hookDownX, zp, barMmX, 'slab');
+                slabBeamHooks++;
+              }
             }
+
+            // Z-direction bars
             for (let k = 1; k < nX - 1; k++) {
               const xp = x1 + (w * k) / (nX - 1);
-              // Bottom Z-bar resting on top of X-bar + extending into top/bottom beams
-              pushSeg(xp, yBotZ, z1 - 0.04, xp, yBotZ, z1 + l + 0.04, tBar.mm, 'slab');
-              pushSeg(xp, yBotZ, z1 - 0.04, xp, yBotZ + hookUp, z1 - 0.04, tBar.mm, 'slab');
-              pushSeg(xp, yBotZ, z1 + l + 0.04, xp, yBotZ + hookUp, z1 + l + 0.04, tBar.mm, 'slab');
-              // Top negative Z-bars along top & bottom beams with 12d down hooks inside beam core
-              pushSeg(xp, ySlabTopZ, z1 - 0.04, xp, ySlabTopZ, z1 + negLenZ, tBar.mm, 'slab');
-              pushSeg(xp, ySlabTopZ, z1 - 0.04, xp, ySlabTopZ - hookDown, z1 - 0.04, tBar.mm, 'slab');
-              pushSeg(xp, ySlabTopZ, z1 + l + 0.04, xp, ySlabTopZ, z1 + l - negLenZ, tBar.mm, 'slab');
-              pushSeg(xp, ySlabTopZ, z1 + l + 0.04, xp, ySlabTopZ - hookDown, z1 + l + 0.04, tBar.mm, 'slab');
-              slabBeamHooks += 4;
+              const bz1 = z1 - (contBack ? contLapExt : beamEmbExt);
+              const bz2 = z1 + l + (contFront ? contLapExt : beamEmbExt);
+              pushSeg(xp, yBotZ, bz1, xp, yBotZ, bz2, barMmZ, 'slab');
+              if (!contBack) {
+                pushSeg(xp, yBotZ, bz1, xp, yBotZ + hookUpZ, bz1, barMmZ, 'slab');
+                slabBeamHooks++;
+              }
+              if (!contFront) {
+                pushSeg(xp, yBotZ, bz2, xp, yBotZ + hookUpZ, bz2, barMmZ, 'slab');
+                slabBeamHooks++;
+              }
+              const tz1 = z1 - (contBack ? 0.02 : beamEmbExt);
+              const tz2 = z1 + l + (contFront ? 0.02 : beamEmbExt);
+              pushSeg(xp, yTopZ, tz1, xp, yTopZ, z1 + negLenZ, barMmZ, 'slab');
+              if (!contBack) {
+                pushSeg(xp, yTopZ, tz1, xp, yTopZ - hookDownZ, tz1, barMmZ, 'slab');
+                slabBeamHooks++;
+              }
+              pushSeg(xp, yTopZ, tz2, xp, yTopZ, z1 + l - negLenZ, barMmZ, 'slab');
+              if (!contFront) {
+                pushSeg(xp, yTopZ, tz2, xp, yTopZ - hookDownZ, tz2, barMmZ, 'slab');
+                slabBeamHooks++;
+              }
             }
           }
         }
@@ -1028,9 +1112,12 @@
     }
 
     // -------------------------------------------------------------------------
-    // F) STAIRS 3D REBAR (ST-01: Inclined Flights + Mid-Landing Scissor Bars + LB + Starter Bars)
+    // F) STAIRS 3D REBAR (ST-01: Section A-A Blueprint — 20mm cover, lower/upper 12d hooks,
+    //    mid-landing crossed scissor bars, >=500mm slope starter bars, RB9@0.15 distribution bars)
     // -------------------------------------------------------------------------
     let stairRebarSegments = 0;
+    let stairScissorPairs = 0;
+    let stairStarterCount = 0;
     if (typeof stairs !== 'undefined' && Array.isArray(stairs) && stairs.length > 0) {
       stairs.forEach(st => {
         const fl = Number(st.floor) || 1;
@@ -1040,26 +1127,28 @@
         const bayW = (gx[st.i + 1] != null) ? (gx[st.i + 1] - x0) : 3.5;
         const bayL = (gy[st.j + 1] != null) ? (gy[st.j + 1] - z0) : 4.0;
         const yBase = _r3dGetLevelZ(fl);
-        const yTop = _r3dGetLevelZ(fl + 1);
-        const yMid = (yBase + yTop) * 0.5;
-        const waist = Number(st.waist) || 0.15;
+        const floorH = Math.max(2.40, _r3dGetLevelZ(fl + 1) - yBase);
+        const yTop = yBase + floorH;
+        const yMid = yBase + floorH * 0.5;
+        const waist = Number(st.waist) || 0.16;
+        const covStair = 0.020; // 20 mm cover strictly inside concrete
         const landW = Math.min(bayL * 0.42, Math.max(0.90, Number(st.landingW) || 1.10));
-        const landD = Number(st.landingD) || 0.15;
+        const landD = Number(st.landingD) || waist;
         const zLandStart = z0 + bayL - landW;
         const zLandEnd = z0 + bayL;
 
-        // Translucent concrete boxes for mid-landing slab & Landing Beam LB (0.20x0.35)
+        // Translucent concrete boxes for mid-landing slab & outer Landing Beam LB (0.20x0.35)
         pushBox(x0 + bayW * 0.5, yMid - landD * 0.5, (zLandStart + zLandEnd) * 0.5, bayW, landD, landW, 'slab', 'ST-01 Landing');
         const [lbW, lbH] = String(st.lbSize || '0.20x0.35').split('x').map(Number);
         const lbBw = lbW || 0.20, lbBh = lbH || 0.35;
-        pushBox(x0 + bayW * 0.5, yMid - lbBh * 0.5, zLandStart, bayW, lbBh, lbBw, 'beam', 'LB');
+        pushBox(x0 + bayW * 0.5, yMid - lbBh * 0.5, zLandEnd, bayW, lbBh, lbBw, 'beam', 'LB');
 
-        // Landing Beam (LB) main bars + stirrups
+        // Outer Landing Beam (LB) main bars + stirrups
         const lbYTop = yMid - 0.04;
         const lbYBot = yMid - lbBh + 0.04;
-        [-lbBw * 0.32, lbBw * 0.32].forEach(zo => {
-          pushSeg(x0, lbYTop, zLandStart + zo, x0 + bayW, lbYTop, zLandStart + zo, 16, 'beamX');
-          pushSeg(x0, lbYBot, zLandStart + zo, x0 + bayW, lbYBot, zLandStart + zo, 16, 'beamX');
+        [-lbBw * 0.30, lbBw * 0.30].forEach(zo => {
+          pushSeg(x0, lbYTop, zLandEnd + zo, x0 + bayW, lbYTop, zLandEnd + zo, 16, 'beamX');
+          pushSeg(x0, lbYBot, zLandEnd + zo, x0 + bayW, lbYBot, zLandEnd + zo, 16, 'beamX');
           stairRebarSegments += 2;
         });
         if (includeStirrups) {
@@ -1067,10 +1156,10 @@
           const lbHW = Math.max(0.04, lbBw / 2 - 0.03);
           for (let k = 1; k < nLbSt - 1; k++) {
             const xp = x0 + (bayW * k) / (nLbSt - 1);
-            pushSeg(xp, lbYTop + 0.01, zLandStart - lbHW, xp, lbYTop + 0.01, zLandStart + lbHW, 9, 'stirrup');
-            pushSeg(xp, lbYTop + 0.01, zLandStart + lbHW, xp, lbYBot - 0.01, zLandStart + lbHW, 9, 'stirrup');
-            pushSeg(xp, lbYBot - 0.01, zLandStart + lbHW, xp, lbYBot - 0.01, zLandStart - lbHW, 9, 'stirrup');
-            pushSeg(xp, lbYBot - 0.01, zLandStart - lbHW, xp, lbYTop + 0.01, zLandStart - lbHW, 9, 'stirrup');
+            pushSeg(xp, lbYTop + 0.01, zLandEnd - lbHW, xp, lbYTop + 0.01, zLandEnd + lbHW, 9, 'stirrup');
+            pushSeg(xp, lbYTop + 0.01, zLandEnd + lbHW, xp, lbYBot - 0.01, zLandEnd + lbHW, 9, 'stirrup');
+            pushSeg(xp, lbYBot - 0.01, zLandEnd + lbHW, xp, lbYBot - 0.01, zLandEnd - lbHW, 9, 'stirrup');
+            pushSeg(xp, lbYBot - 0.01, zLandEnd - lbHW, xp, lbYTop + 0.01, zLandEnd - lbHW, 9, 'stirrup');
             stairRebarSegments += 4;
           }
         }
@@ -1079,65 +1168,103 @@
         const flightW = Math.max(0.80, (bayW - 0.15) * 0.5);
         const f1XMin = x0 + 0.08, f1XMax = x0 + flightW;
         const f2XMin = x0 + bayW - flightW, f2XMax = x0 + bayW - 0.08;
-        const nBarsFlight = Math.max(4, Math.min(7, Math.ceil((f1XMax - f1XMin) / 0.20) + 1));
-        const yOffBot = waist - 0.03;
-        const yOffTop = 0.03;
-        const scisExt = 0.55; // Scissor bar continuation past re-entrant corner
-        const starterLap = 0.60; // EP.430 / ST-01 >= 500 mm starter bar lap at upper floor beam
+        const nBarsFlight = Math.max(4, Math.min(8, Math.ceil((f1XMax - f1XMin) / 0.20) + 1));
+        const mainDiaMm = 12;
+        const hook12d = Math.max(0.144, (12 * mainDiaMm) / 1000); // 12d = 144 mm
+        const yOffBot = waist - covStair - mainDiaMm / 2000;
+        const yOffTop = covStair + mainDiaMm / 2000;
+        const yLandTop = yMid - covStair - mainDiaMm / 2000;
+        const yLandBot = yMid - landD + covStair + mainDiaMm / 2000;
 
-        // Flight 1 (yBase @ z0 -> yMid @ zLandStart) + Scissor Bars at Mid-Landing
+        const runZ = Math.max(0.80, zLandStart - z0);
+        const riseY = floorH * 0.5;
+        const slopeLen = Math.hypot(runZ, riseY);
+        const uSlopeZ = runZ / slopeLen;
+        const uSlopeY = riseY / slopeLen;
+        const scisExt = 0.55; // >= 0.50 m scissor bar extension into lower flight waist
+        const starterLap = 0.58; // >= 500 mm slope overlap at upper +3.20 m beam
+        const beamCoreZ = z0 - 0.05; // inside lower/upper beam core (within far-side cover)
+        const lbCoreZ = zLandEnd + 0.04; // inside outer landing beam core (within far-side cover)
+
+        // Flight 1 (yBase @ z0 -> yMid @ zLandStart) + Lower Beam 12d Hooks + Mid-Landing Crossed Scissor Bars
         for (let k = 0; k < nBarsFlight; k++) {
           const xp = f1XMin + ((f1XMax - f1XMin) * k) / Math.max(1, nBarsFlight - 1);
-          // Bottom main DB12 inclined + 90-deg hook in lower beam + SCISSOR crossing straight into TOP of landing!
-          pushSeg(xp, yBase - yOffBot, z0 - 0.04, xp, yBase - yOffBot + 0.14, z0 - 0.04, 12, 'secBeam');
-          pushSeg(xp, yBase - yOffBot, z0 - 0.04, xp, yMid - yOffTop, zLandStart + 0.06, 12, 'secBeam');
-          pushSeg(xp, yMid - yOffTop, zLandStart + 0.06, xp, yMid - yOffTop, zLandEnd - 0.05, 12, 'secBeam');
-          pushSeg(xp, yMid - yOffTop, zLandEnd - 0.05, xp, yMid - landD + 0.03, zLandEnd - 0.05, 12, 'secBeam');
-          // Top DB12 inclined + landing bottom bar crossing into Flight 1 top (completes X-scissor!)
-          pushSeg(xp, yBase - yOffTop, z0 - 0.04, xp, yMid - yOffTop, zLandStart - 0.08, 12, 'secBeam');
-          pushSeg(xp, yMid - landD + 0.03, zLandEnd - 0.05, xp, yMid - landD + 0.03, zLandStart - 0.06, 12, 'secBeam');
-          pushSeg(xp, yMid - landD + 0.03, zLandStart - 0.06, xp, yMid - yOffTop - scisExt * 0.45, zLandStart - scisExt, 12, 'secBeam');
-          stairRebarSegments += 7;
+          // Bar (1): Lower flight bottom bar -> 90° UP hook (12d) in lower beam -> continues straight UP into landing TOP face -> 90° DOWN hook (12d) in outer LB
+          pushSeg(xp, yBase - yOffBot, beamCoreZ, xp, yBase - yOffBot + hook12d, beamCoreZ, mainDiaMm, 'secBeam');
+          pushSeg(xp, yBase - yOffBot, beamCoreZ, xp, yLandTop, zLandStart + 0.05, mainDiaMm, 'secBeam');
+          pushSeg(xp, yLandTop, zLandStart + 0.05, xp, yLandTop, lbCoreZ, mainDiaMm, 'secBeam');
+          pushSeg(xp, yLandTop, lbCoreZ, xp, yLandTop - hook12d, lbCoreZ, mainDiaMm, 'secBeam');
+
+          // Bar (4): Lower flight top bar -> 90° DOWN hook (12d) in lower beam -> runs up to re-entrant corner
+          pushSeg(xp, yBase - yOffTop, beamCoreZ, xp, yBase - yOffTop - hook12d, beamCoreZ, mainDiaMm, 'secBeam');
+          pushSeg(xp, yBase - yOffTop, beamCoreZ, xp, yLandTop - 0.014, zLandStart - 0.04, mainDiaMm, 'secBeam');
+
+          // Bar (2): Mid-landing bottom bar -> 90° UP hook (12d) in outer LB -> extends straight across into Flight 1 waist slab (true X-scissor!)
+          pushSeg(xp, yLandBot, lbCoreZ, xp, yLandBot + hook12d, lbCoreZ, mainDiaMm, 'secBeam');
+          pushSeg(xp, yLandBot, lbCoreZ, xp, yLandBot, zLandStart - 0.04, mainDiaMm, 'secBeam');
+          pushSeg(xp, yLandBot, zLandStart - 0.04, xp, yLandBot - uSlopeY * scisExt, zLandStart - 0.04 - uSlopeZ * scisExt, mainDiaMm, 'secBeam');
+          stairRebarSegments += 9;
+          stairScissorPairs++;
         }
 
-        // Flight 2 (yMid @ zLandStart -> yTop @ z0) + Scissor Bars at Mid-Landing + Upper Beam Starter Bars (EP.430)
+        // Flight 2 (yMid @ zLandStart -> yTop @ z0) + Outer LB 12d Hooks + Upper Beam (+3.20m) Starter Bars (>= 500mm lap)
         for (let k = 0; k < nBarsFlight; k++) {
           const xp = f2XMin + ((f2XMax - f2XMin) * k) / Math.max(1, nBarsFlight - 1);
-          // Bottom main DB12 inclined from landing bottom up to upper beam
-          pushSeg(xp, yMid - landD + 0.03, zLandEnd - 0.05, xp, yMid - landD + 0.03, zLandStart, 12, 'secBeam');
-          pushSeg(xp, yMid - landD + 0.03, zLandStart, xp, yTop - yOffBot, z0 - 0.04, 12, 'secBeam');
-          // Top main DB12 inclined + Scissor crossing into landing top
-          pushSeg(xp, yMid - yOffTop, zLandEnd - 0.05, xp, yMid - yOffTop, zLandStart - 0.04, 12, 'secBeam');
-          pushSeg(xp, yMid - yOffTop, zLandStart - 0.04, xp, yTop - yOffTop, z0 - 0.04, 12, 'secBeam');
-          // Upper Floor Beam Starter Bars (เหล็กฝากคานชั้น 2: 90-deg 12d hook inside upper beam + >= 500 mm lap down Flight 2)
-          pushSeg(xp, yTop - yOffTop, z0 - 0.06, xp, yTop - yOffTop - 0.16, z0 - 0.06, 12, 'secBeam');
-          pushSeg(xp, yTop - yOffTop - 0.014, z0 - 0.06, xp, yTop - yOffTop - 0.014 - starterLap * 0.45, z0 + starterLap, 12, 'secBeam');
-          pushSeg(xp, yTop - yOffBot, z0 - 0.06, xp, yTop - yOffBot + 0.14, z0 - 0.06, 12, 'secBeam');
-          stairRebarSegments += 7;
+          // Bar (1): Upper flight bottom bar -> 90° UP hook (12d) in outer LB -> runs smoothly through landing & up Flight 2 slope to upper beam
+          pushSeg(xp, yLandBot, lbCoreZ, xp, yLandBot + hook12d, lbCoreZ, mainDiaMm, 'secBeam');
+          pushSeg(xp, yLandBot, lbCoreZ, xp, yLandBot, zLandStart, mainDiaMm, 'secBeam');
+          pushSeg(xp, yLandBot, zLandStart, xp, yTop - yOffBot, beamCoreZ, mainDiaMm, 'secBeam');
+
+          // Upper flight top bar -> 90° DOWN hook (12d) in outer LB -> runs across landing top & up Flight 2 slope
+          pushSeg(xp, yLandTop, lbCoreZ, xp, yLandTop - hook12d, lbCoreZ, mainDiaMm, 'secBeam');
+          pushSeg(xp, yLandTop, lbCoreZ, xp, yLandTop, zLandStart - 0.04, mainDiaMm, 'secBeam');
+          pushSeg(xp, yLandTop, zLandStart - 0.04, xp, yTop - yOffTop, beamCoreZ, mainDiaMm, 'secBeam');
+
+          // Upper Beam (+3.20m) Top Starter Bar (4): 90° DOWN hook (12d) inside upper beam + >= 500 mm slope lap tucked cleanly inside Flight 2 top bar
+          const stTopY = yTop - yOffTop - 0.014;
+          pushSeg(xp, yTop - yOffTop, beamCoreZ - 0.015, xp, yTop - yOffTop - hook12d, beamCoreZ - 0.015, mainDiaMm, 'secBeam');
+          pushSeg(xp, stTopY, beamCoreZ - 0.015, xp, stTopY - uSlopeY * starterLap, z0 + uSlopeZ * starterLap, mainDiaMm, 'secBeam');
+
+          // Upper Beam (+3.20m) Bottom Starter Bar (1): 90° UP hook (12d) inside upper beam + >= 500 mm slope lap tucked cleanly inside Flight 2 bottom bar
+          const stBotY = yTop - yOffBot + 0.014;
+          pushSeg(xp, yTop - yOffBot, beamCoreZ - 0.015, xp, yTop - yOffBot + hook12d, beamCoreZ - 0.015, mainDiaMm, 'secBeam');
+          pushSeg(xp, stBotY, beamCoreZ - 0.015, xp, stBotY - uSlopeY * starterLap, z0 + uSlopeZ * starterLap, mainDiaMm, 'secBeam');
+          stairRebarSegments += 10;
+          stairStarterCount += 2;
         }
 
-        // Transverse distribution bars (RB9 @ ~0.25m) across both flights & landing
-        const nDist = Math.max(4, Math.min(12, Math.ceil((zLandStart - z0) / 0.25) + 1));
+        // Transverse distribution bars (RB9 @ 0.15 m, capped cleanly for mobile performance) resting directly against main bars
+        const nDist = Math.max(6, Math.min(18, Math.ceil(slopeLen / 0.15) + 1));
         for (let dIdx = 0; dIdx < nDist; dIdx++) {
           const frac = dIdx / Math.max(1, nDist - 1);
           const zp = z0 + (zLandStart - z0) * frac;
-          const y1 = yBase + (yMid - yBase) * frac - yOffBot + 0.012;
-          const y2 = yTop + (yMid - yTop) * frac - yOffBot + 0.012;
+          const y1 = yBase + riseY * frac - yOffBot + 0.011;
+          const y2 = yTop - riseY * frac - yOffBot + 0.011;
           pushSeg(f1XMin, y1, zp, f1XMax, y1, zp, 9, 'stirrup');
           pushSeg(f2XMin, y2, zp, f2XMax, y2, zp, 9, 'stirrup');
           stairRebarSegments += 2;
         }
-        const nLandDist = Math.max(3, Math.ceil(landW / 0.25) + 1);
+        const nLandDist = Math.max(4, Math.min(10, Math.ceil(landW / 0.15) + 1));
         for (let lIdx = 0; lIdx < nLandDist; lIdx++) {
           const zp = zLandStart + (landW * lIdx) / Math.max(1, nLandDist - 1);
-          pushSeg(x0 + 0.06, yMid - landD + 0.042, zp, x0 + bayW - 0.06, yMid - landD + 0.042, zp, 9, 'stirrup');
-          pushSeg(x0 + 0.06, yMid - 0.036, zp, x0 + bayW - 0.06, yMid - 0.036, zp, 9, 'stirrup');
+          pushSeg(x0 + 0.06, yLandBot + 0.011, zp, x0 + bayW - 0.06, yLandBot + 0.011, zp, 9, 'stirrup');
+          pushSeg(x0 + 0.06, yLandTop - 0.011, zp, x0 + bayW - 0.06, yLandTop - 0.011, zp, 9, 'stirrup');
           stairRebarSegments += 2;
         }
       });
     }
 
-    return { segments, concreteBoxes, hangerStirrupLoops, slabBeamHooks, stairRebarSegments };
+    return {
+      segments,
+      concreteBoxes,
+      hangerStirrupLoops,
+      slabBeamHooks,
+      slabContinuousEdges,
+      psDowelCount,
+      stairRebarSegments,
+      stairScissorPairs,
+      stairStarterCount
+    };
   }
 
   // ===========================================================================
