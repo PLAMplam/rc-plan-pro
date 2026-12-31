@@ -443,6 +443,17 @@
   - Playwright (`1280×800` + `390×844`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` (`0.00` diff); Roof Calc Sheet renders all 5 sections (`purlinDC = 0.48`, `ridgeDC = 0.756`, `kpCompDC = 0.318`, `plateInsetFpu = 8.41 ksc` vs `plateFullFpu = 4.73 ksc`, `tReqMm = 4.85 mm <= 9 mm`, `boltTDC = 0.07`, `weldDC = 0.047`, `0` `NaN`/`undefined`, `Gross Section` & `NOT FOR ISSUE` present); existing RC Calculation Report (`#report-modal`) verified healthy (`84,548` chars, `0` `NaN`/`undefined`); Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors.
   - Visually confirmed via `v1098_roof_calc_desktop.png` and `v1098_roof_calc_mobile.png`.
 
+## 2026-12-31 — ROOF_STEEL_CATALOG Section Properties, `#rcalc-modal` & Live Load/Plate Sensitivity (`v10.99`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes (`core/roof-steel.js`, `core/roof-steel-calc.js`, `index.html`, `RC_Plan_Pro_v10.99.html`, `sw.js`, `manifest.json`, `render/svg-sheet.js`):**
+  - Attached standard thin-walled gross section properties (`A, Ix, Iy, Sx, Sy, Zx, Zy, rx, ry, Aw, xc`) directly onto every entry of `ROOF_STEEL_CATALOG` in `core/roof-steel.js`.
+  - Refined `calculateRoofSteelDesign()` in `core/roof-steel-calc.js` to skip `ridge` when absent (e.g., square pyramid hip roof), expose `dcRatio` and `status` (`PASS`/`FAIL`) on every check, align modal ID to `#rcalc-modal`, add explicit `🔄 คำนวณใหม่` button + `🖨️ พิมพ์ / บันทึก PDF (A4)` (`@page { size: A4 portrait; margin: 12mm; }`), and use exact preliminary Gross Section / Cold-Formed AISI S100 disclaimer text.
+  - Bumped `v10.98` → `v10.99` (`schemaVersion: 191`), synced `index.html` ↔ `RC_Plan_Pro_v10.99.html`, removed `RC_Plan_Pro_v10.98.html`, updated `sw.js` (`rc-plan-pro-v10.99`), `manifest.json`, `render/svg-sheet.js`.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js` + inline `<script>` checks (`22/22` balanced, `0` ES modules), `cmp -s index.html RC_Plan_Pro_v10.99.html`, `git diff core/rc-design.js` empty.
+  - Playwright (`1280×800` + `390×844`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` (`0.00` diff), `catalogHasProps = true`, `modalOpen = true`, `hasBadTokens = false`, `dcPlate6mm = 0.809` vs `dcPlate12mm = 0.404`, `fpuInset = 8.41 ksc` vs `fpuFull = 4.73 ksc`, `sqHipRidgeNull = true`, `purlinDCBase = 0.48` → `purlinDCHeavy = 1.032` (`LL=80, WL=120`), `hasExactDisclaimer = true`, Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors.
+  - Visually confirmed via `v1099_rcalc_desktop.png` and `v1099_rcalc_mobile.png`.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**

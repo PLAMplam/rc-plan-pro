@@ -23,6 +23,49 @@
     'BOX100x100x3.2':  { code: 'BOX100x100x3.2',  label: 'BOX100×100×3.2 (9.62 kg/m)',  shape: 'BOX', hMm: 100, bMm: 100, tMm: 3.2, kgPerM: 9.62 }
   };
 
+  // Populate standard gross thin-walled section properties (cm, cm², cm³, cm⁴) on every catalog entry
+  Object.keys(ROOF_STEEL_CATALOG).forEach((code) => {
+    const it = ROOF_STEEL_CATALOG[code];
+    const H = it.hMm / 10, B = it.bMm / 10, t = it.tMm / 10;
+    let A = 0, Ix = 0, Iy = 0, Sx = 0, Sy = 0, Zx = 0, Zy = 0, Aw = 0, xc = B * 0.5;
+    if (it.shape === 'BOX') {
+      const Hi = Math.max(0.2, H - 2 * t), Bi = Math.max(0.2, B - 2 * t);
+      A = H * B - Hi * Bi;
+      Ix = (B * Math.pow(H, 3) - Bi * Math.pow(Hi, 3)) / 12;
+      Iy = (H * Math.pow(B, 3) - Hi * Math.pow(Bi, 3)) / 12;
+      Sx = Ix / (H * 0.5);
+      Sy = Iy / (B * 0.5);
+      Zx = (B * H * H - Bi * Hi * Hi) / 4;
+      Zy = (H * B * B - Hi * Bi * Bi) / 4;
+      Aw = 2 * H * t;
+    } else {
+      const lip = 2.0, hw = Math.max(0.5, H - t), bf = Math.max(0.5, B - t), cl = Math.max(0, lip - t * 0.5);
+      const AwWeb = hw * t, Af = bf * t, Al = cl * t;
+      A = AwWeb + 2 * Af + 2 * Al;
+      const yLip = Math.max(0, hw * 0.5 - cl * 0.5);
+      Ix = (t * Math.pow(hw, 3)) / 12 + 2 * (bf * Math.pow(t, 3) / 12 + Af * Math.pow(hw * 0.5, 2)) + 2 * (t * Math.pow(cl, 3) / 12 + Al * Math.pow(yLip, 2));
+      Sx = Ix / (H * 0.5);
+      Zx = AwWeb * (hw * 0.25) + 2 * Af * (hw * 0.5) + 2 * Al * yLip;
+      const xW = t * 0.5, xF = B * 0.5, xL = B - t * 0.5;
+      xc = (AwWeb * xW + 2 * Af * xF + 2 * Al * xL) / Math.max(0.01, A);
+      Iy = (hw * Math.pow(t, 3)) / 12 + AwWeb * Math.pow(xW - xc, 2) + 2 * (t * Math.pow(bf, 3) / 12 + Af * Math.pow(xF - xc, 2)) + 2 * (cl * Math.pow(t, 3) / 12 + Al * Math.pow(xL - xc, 2));
+      Sy = Iy / Math.max(xc, B - xc);
+      Zy = Sy * 1.15;
+      Aw = H * t;
+    }
+    it.A = Number(A.toFixed(3));
+    it.Ix = Number(Ix.toFixed(2));
+    it.Iy = Number(Iy.toFixed(2));
+    it.Sx = Number(Sx.toFixed(2));
+    it.Sy = Number(Sy.toFixed(2));
+    it.Zx = Number(Zx.toFixed(2));
+    it.Zy = Number(Zy.toFixed(2));
+    it.rx = Number(Math.sqrt(Math.max(0.01, Ix / Math.max(0.01, A))).toFixed(2));
+    it.ry = Number(Math.sqrt(Math.max(0.01, Iy / Math.max(0.01, A))).toFixed(2));
+    it.Aw = Number(Aw.toFixed(2));
+    it.xc = Number(xc.toFixed(2));
+  });
+
   const ROOF_COVERING_PRESETS = {
     RF1: { code: 'RF1', label: 'RF1 — เมทัลชีทบุฉนวน PU โฟม 0.35 มม.', weightKgM2: 6,  recPitch: '10–25°' },
     RF2: { code: 'RF2', label: 'RF2 — กระเบื้องคอนกรีต ซีแพคโมเนีย',    weightKgM2: 45, recPitch: '25–35°' },

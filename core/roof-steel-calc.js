@@ -255,7 +255,8 @@
     const wsRafter = qService * (cfg.rafterSpacingM || 1.20) * cosP;
     const rafter = _evalFlexureMember('เหล็กจันทัน (Rafter)', cfg.rafterSec, false, rafterSpanM, wuRafter, wsRafter, 240, fy, E);
 
-    // Ridge beam span between king posts / grid bays (max bay along ridge)
+    // Ridge beam span between king posts / grid bays (skip if roof has no ridge member, e.g. square hip)
+    const hasRidgeMember = Array.isArray(model.members) && model.members.some(m => m.role === 'ridge');
     const ridgeGrid = (fp.widthX >= fp.lengthZ) ? fp.gridXPos : fp.gridZPos;
     let ridgeBaySpan = 4.0;
     if (Array.isArray(ridgeGrid) && ridgeGrid.length >= 2) {
@@ -264,10 +265,12 @@
         ridgeBaySpan = Math.max(ridgeBaySpan, ridgeGrid[i + 1] - ridgeGrid[i]);
       }
     }
-    const ridgeTrib = (cfg.roofType === 'monopitch') ? halfSpan : halfSpan;
+    const ridgeTrib = halfSpan;
     const wuRidge = qGov * ridgeTrib;
     const wsRidge = qService * ridgeTrib;
-    const ridge = _evalFlexureMember('เหล็กอกไก่ (Ridge)', cfg.ridgeSec, !!cfg.ridgeDoubleC, ridgeBaySpan, wuRidge, wsRidge, 240, fy, E);
+    const ridge = hasRidgeMember
+      ? _evalFlexureMember('เหล็กอกไก่ (Ridge)', cfg.ridgeSec, !!cfg.ridgeDoubleC, ridgeBaySpan, wuRidge, wsRidge, 240, fy, E)
+      : null;
 
     let hip = null;
     if (cfg.roofType === 'hip') {
@@ -277,6 +280,15 @@
       const wsHip = qService * (halfSpan * 0.55);
       hip = _evalFlexureMember('เหล็กตะเข้สัน (Hip Rafter)', cfg.hipSec, false, hipSpan, wuHip, wsHip, 240, fy, E);
     }
+
+    // Attach dcRatio & status aliases on flexure members
+    [rafter, ridge, hip].forEach(m => {
+      if (!m) return;
+      m.dcRatio = m.dcMax;
+      m.status = m.pass ? 'PASS' : 'FAIL';
+    });
+    purlin.dcRatio = Math.max(purlin.dcBiaxial, purlin.dcV, purlin.dcDefl);
+    purlin.status = purlin.pass ? 'PASS' : 'FAIL';
 
     // -------------------------------------------------------------------------
     // SECTION 4: KING POST (ดั้งรับแรงอัด) & TIE BEAM (ขื่อรับแรงดึง)
@@ -298,6 +310,7 @@
     const dcTens = TuTie / Math.max(1, phiPnTens);
 
     const kingPostTie = {
+      enabled: !!cfg.createKingPostTie,
       secCode: kProps.code,
       props: kProps,
       lenM: kpLenM,
@@ -311,7 +324,9 @@
       TuKg: TuTie,
       phiPnTensKg: phiPnTens,
       dcTens,
-      passTens: dcTens <= 1.0
+      passTens: dcTens <= 1.0,
+      dcRatio: Math.max(dcComp, dcTens),
+      status: (slenderness <= 200 && dcComp <= 1.0 && dcTens <= 1.0) ? 'PASS' : 'FAIL'
     };
 
     // -------------------------------------------------------------------------
@@ -395,11 +410,13 @@
       RwDemandKg,
       phiRwKg,
       dcWeld,
-      passWeld: dcWeld <= 1.0
+      passWeld: dcWeld <= 1.0,
+      dcRatio: Math.max(dcBearing, dcPlateT, dcBoltT, dcBoltV, dcWeld),
+      status: (dcBearing <= 1.0 && dcPlateT <= 1.0 && dcBoltT <= 1.0 && dcBoltV <= 1.0 && dcWeld <= 1.0) ? 'PASS' : 'FAIL'
     };
 
-    const allPass = purlin.pass && rafter.pass && ridge.pass && (!hip || hip.pass) &&
-      kingPostTie.passComp && kingPostTie.passTens &&
+    const allPass = purlin.pass && rafter.pass && (!ridge || ridge.pass) && (!hip || hip.pass) &&
+      (!kingPostTie.enabled || (kingPostTie.passComp && kingPostTie.passTens)) &&
       connection.passPlate && connection.passBolt && connection.passWeld;
 
     return {
@@ -421,7 +438,8 @@
       hip,
       kingPostTie,
       connection,
-      allPass
+      allPass,
+      status: allPass ? 'PASS' : 'FAIL'
     };
   }
 
@@ -443,9 +461,10 @@
     const projEl = document.getElementById('proj-name') || document.getElementById('project-name');
     const projName = (projEl && projEl.value && projEl.value.trim()) ? projEl.value.trim() : 'อาคารพักอาศัย คสล.';
     const roofTypeTh = cfg.roofType === 'hip' ? 'ทรงปั้นหยา (Hip)' : cfg.roofType === 'monopitch' ? 'ทรงหมาแหงน (Monopitch)' : 'ทรงจั่ว (Gable)';
-    const verStr = (typeof getSerializableProjectData === 'function' && getSerializableProjectData().version) ? `v${getSerializableProjectData().version}` : 'v10.98';
+    const verStr = (typeof getSerializableProjectData === 'function' && getSerializableProjectData().version) ? `v${getSerializableProjectData().version}` : 'v10.99';
 
-    const flexRows = [rf, rg].concat(hp ? [hp] : []).map((m) => `
+    const flexList = [rf].concat(rg ? [rg] : []).concat(hp ? [hp] : []);
+    const flexRows = flexList.map((m) => `
       <tr>
         <td style="padding:6px 8px;border:1px solid #cbd5e1;font-weight:700;">${_esc(m.name)}</td>
         <td style="padding:6px 8px;border:1px solid #cbd5e1;font-family:monospace;color:#1d4ed8;">${_esc(m.secCode)}</td>
@@ -458,7 +477,7 @@
       </tr>`).join('');
 
     return `
-    <div id="rscalc-a4-sheet" style="max-width:820px;margin:0 auto;background:#ffffff;color:#0f172a;padding:24px 28px;border-radius:10px;border:1px solid #cbd5e1;font-family:'Sarabun','Noto Sans Thai','Segoe UI',sans-serif;font-size:12.5px;line-height:1.5;">
+    <div id="rcalc-a4-sheet" style="max-width:820px;margin:0 auto;background:#ffffff;color:#0f172a;padding:24px 28px;border-radius:10px;border:1px solid #cbd5e1;font-family:'Sarabun','Noto Sans Thai','Segoe UI',sans-serif;font-size:12.5px;line-height:1.5;">
       <!-- Header -->
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:2.5px solid #0f172a;padding-bottom:10px;margin-bottom:14px;flex-wrap:wrap;">
         <div>
@@ -480,7 +499,7 @@
           <div>• เหล็กรูปพรรณ: <b>${_esc(cr.steelGrade)}</b></div>
           <div>• F<sub>y</sub> = <b>${cr.fy.toLocaleString()} ksc</b>, E = <b>2.04 × 10<sup>6</sup> ksc</b></div>
           <div>• คอนกรีตหัวเสา: f'<sub>c</sub> = <b>${cr.fcKsc} ksc</b> (SDM / LRFD)</div>
-          <div>• เกณฑ์แอ่นตัว: แป ≤ L/180, จันทัน/อกไก่ ≤ L/240</div>
+          <div>• φ<sub>b</sub> = 0.90, φ<sub>v</sub> = 0.90, φ<sub>c</sub> = 0.90, φ<sub>bearing</sub> = 0.65</div>
         </div>
         <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:8px 10px;">
           <div style="font-weight:800;color:#0f172a;margin-bottom:4px;">น้ำหนักบรรทุก (Loads — kg/m²)</div>
@@ -540,13 +559,13 @@
 
       <!-- Engineering Disclaimer -->
       <div style="background:#fffbeb;border:1px solid #f59e0b;border-radius:6px;padding:8px 10px;font-size:11px;color:#78350f;">
-        <b>หมายเหตุวิศวกรรม (* รอวิศวกรยืนยัน):</b> การคำนวณหน้าตัดเหล็กตัวซี/เหล็กกล่องบางในเอกสารนี้เป็นการคำนวณเบื้องต้นแบบ <b>Gross Section</b> ยังไม่รวมการตรวจสอบ Local/Distortional Buckling แบบ Cold-Formed (AISI S100) เต็มรูปแบบ และไม่กระทบยอด BOQ คสล. เดิม — <b>ฉบับร่าง (NOT FOR ISSUE) กรุณาให้วิศวกรโครงสร้างตรวจสอบและลงนามก่อนนำไปก่อสร้างจริง</b>
+        <b>หมายเหตุ:</b> รายการคำนวณเบื้องต้น (Preliminary) อิงหน้าตัดรวม (Gross Section) ยังไม่รวมการโก่งเดาะเฉพาะที่ของเหล็กรูปพรรณขึ้นรูปเย็น (Cold-Formed AISI S100) — รอวิศวกรตรวจสอบและลงนามก่อนใช้งานจริง
       </div>
     </div>`;
   }
 
   // ===========================================================================
-  // MODAL CONTROLLER (#rscalc-modal)
+  // MODAL CONTROLLER (#rcalc-modal)
   // ===========================================================================
   function rscalcRender() {
     const body = document.getElementById('rscalc-body');
@@ -568,7 +587,7 @@
       const rsModal = document.getElementById('rs-modal');
       if (rsModal && !rsModal.classList.contains('hidden')) closeRoofSteelModal();
     }
-    const modal = document.getElementById('rscalc-modal');
+    const modal = document.getElementById('rcalc-modal');
     if (!modal) return;
     modal.classList.remove('hidden');
     const llEl = document.getElementById('rscalc-ll');
@@ -581,7 +600,7 @@
   }
 
   function closeRoofSteelCalcModal() {
-    const modal = document.getElementById('rscalc-modal');
+    const modal = document.getElementById('rcalc-modal');
     if (modal) modal.classList.add('hidden');
   }
 
@@ -596,7 +615,7 @@
     const w = window.open('', '_blank', 'width=920,height=1050');
     if (!w) return false;
     w.document.open();
-    w.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"/><title>รายการคำนวณโครงหลังคาเหล็ก (A4)</title><style>@page{size:A4 portrait;margin:10mm;}body{margin:0;background:#fff;}</style></head><body>${html}<script>window.onload=function(){setTimeout(function(){window.print();},250);};<\/script></body></html>`);
+    w.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"/><title>รายการคำนวณโครงหลังคาเหล็ก (A4)</title><style>@page{size:A4 portrait;margin:12mm;}body{margin:0;background:#fff;}</style></head><body>${html}<script>window.onload=function(){setTimeout(function(){window.print();},250);};<\/script></body></html>`);
     w.document.close();
     return true;
   }
