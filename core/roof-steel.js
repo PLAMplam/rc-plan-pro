@@ -909,7 +909,7 @@
         <tr class="bg-amber-500/10">
           <td class="py-1.5 px-2 text-[10.5px] font-medium text-slate-500" colspan="6">
             <div>หมายเหตุ: น้ำหนักเพลทคำนวณที่ความหนาแน่นเหล็ก 7,850 กก./ลบ.ม. (ไม่รวมค่าเผื่อตัด/ลวดเชื่อม/แหวนรอง)</div>
-            <div class="text-sky-600 font-semibold mt-0.5">แนะนำใช้ปูน Non-Shrink Grout เทอุดใต้เพลทหนา 20–25 มม. เพื่อป้องกันโพรง (กรณีใช้เพลทเล็กกว่าหน้าเสา)</div>
+            <div class="text-sky-600 font-semibold mt-0.5">แนะนำใช้ปูน Non-Shrink Grout เทอุดใต้เพลทหนา 25 มม. เพื่อป้องกันโพรง (กรณีใช้เพลทเล็กกว่าหน้าเสา)</div>
           </td>
         </tr>`;
     }
@@ -1054,7 +1054,7 @@
       model.qto.grandStockBars6m
     ]));
     lines.push(_rsCsvRow(['หมายเหตุ: น้ำหนักเพลทคำนวณที่ความหนาแน่นเหล็ก 7,850 กก./ลบ.ม. (ไม่รวมค่าเผื่อตัด/ลวดเชื่อม/แหวนรอง)']));
-    lines.push(_rsCsvRow(['แนะนำใช้ปูน Non-Shrink Grout เทอุดใต้เพลทหนา 20–25 มม. เพื่อป้องกันโพรง (กรณีใช้เพลทเล็กกว่าหน้าเสา)']));
+    lines.push(_rsCsvRow(['แนะนำใช้ปูน Non-Shrink Grout เทอุดใต้เพลทหนา 25 มม. เพื่อป้องกันโพรง (กรณีใช้เพลทเล็กกว่าหน้าเสา)']));
 
     const csvText = '\uFEFF' + lines.join('\n');
     const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });

@@ -1594,6 +1594,27 @@
     const mid = new THREE.Vector3();
     const quat = new THREE.Quaternion();
 
+    // Helper to build a single batched LineSegments outline for all boxes (1 draw call)
+    function _buildBatchedBoxEdges(boxes, colorHex, opacity) {
+      const verts = [];
+      for (let i = 0; i < boxes.length; i++) {
+        const b = boxes[i];
+        const x0 = b.cx - b.w * 0.5, x1 = b.cx + b.w * 0.5;
+        const y0 = b.y0, y1 = b.y1;
+        const z0 = b.cz - b.d * 0.5, z1 = b.cz + b.d * 0.5;
+        // Bottom rect
+        verts.push(x0,y0,z0, x1,y0,z0,  x1,y0,z0, x1,y0,z1,  x1,y0,z1, x0,y0,z1,  x0,y0,z1, x0,y0,z0);
+        // Top rect
+        verts.push(x0,y1,z0, x1,y1,z0,  x1,y1,z0, x1,y1,z1,  x1,y1,z1, x0,y1,z1,  x0,y1,z1, x0,y1,z0);
+        // 4 verticals
+        verts.push(x0,y0,z0, x0,y1,z0,  x1,y0,z0, x1,y1,z0,  x1,y0,z1, x1,y1,z1,  x0,y0,z1, x0,y1,z1);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      const mat = new THREE.LineBasicMaterial({ color: colorHex, transparent: opacity < 1, opacity });
+      return new THREE.LineSegments(geo, mat);
+    }
+
     // 0) Optional 25 mm Non-Shrink Grout Pad (InstancedMesh: full col.b x col.h in inset mode)
     if (info.groutThickM > 0.001) {
       const groutGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -1604,6 +1625,7 @@
       });
       const groutInst = new THREE.InstancedMesh(groutGeo, groutMat, info.plates.length);
       groutInst.name = 'r3d_roofGroutPads';
+      const groutEdgeBoxes = [];
       for (let i = 0; i < info.plates.length; i++) {
         const pl = info.plates[i];
         dummy.position.set(pl.cx, pl.yGroutBottom + pl.groutThick * 0.5, pl.cz);
@@ -1611,9 +1633,13 @@
         dummy.scale.set(pl.colW, pl.groutThick, pl.colD);
         dummy.updateMatrix();
         groutInst.setMatrixAt(i, dummy.matrix);
+        groutEdgeBoxes.push({ cx: pl.cx, cz: pl.cz, w: pl.colW, d: pl.colD, y0: pl.yGroutBottom, y1: pl.yGroutTop });
       }
       groutInst.instanceMatrix.needsUpdate = true;
       group.add(groutInst);
+      const groutEdges = _buildBatchedBoxEdges(groutEdgeBoxes, 0x475569, 0.78);
+      groutEdges.name = 'r3d_roofGroutEdges';
+      group.add(groutEdges);
     }
 
     // 1) Steel Base Plates (InstancedMesh: inset or full b x h x t)
@@ -1629,6 +1655,7 @@
     // 2) Embedded J-Bolt Anchor Legs + 90° Inward Bottom Hooks (InstancedMesh: Ø12 mm)
     const boltSegs = [];
     const nutCenters = [];
+    const plateEdgeBoxes = [];
     for (let i = 0; i < info.plates.length; i++) {
       const pl = info.plates[i];
       dummy.position.set(pl.cx, pl.yBottom + pl.thick * 0.5, pl.cz);
@@ -1636,6 +1663,7 @@
       dummy.scale.set(pl.w, pl.thick, pl.d);
       dummy.updateMatrix();
       plateInst.setMatrixAt(i, dummy.matrix);
+      plateEdgeBoxes.push({ cx: pl.cx, cz: pl.cz, w: pl.w, d: pl.d, y0: pl.yBottom, y1: pl.yTop });
 
       for (let b = 0; b < pl.bolts.length; b++) {
         const bt = pl.bolts[b];
@@ -1652,6 +1680,9 @@
     }
     plateInst.instanceMatrix.needsUpdate = true;
     group.add(plateInst);
+    const plateEdges = _buildBatchedBoxEdges(plateEdgeBoxes, 0x0f172a, 0.90);
+    plateEdges.name = 'r3d_roofPlateEdges';
+    group.add(plateEdges);
 
     const boltGeo = new THREE.CylinderGeometry(0.006, 0.006, 1, 8);
     const boltMat = new THREE.MeshStandardMaterial({

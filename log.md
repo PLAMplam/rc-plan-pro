@@ -416,6 +416,17 @@
   - Playwright (`task-1902`, `1280×800` + `390×844`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` (`0.00` diff), `inset 9mm` → `PL 150×150×9 มม.` (`12 แผ่น`, `1.5896 kg/แผ่น`) + `PL 200×200×9 มม.` (`4 แผ่น`), `clampMin100 = true`, `full 12mm` → `PL 200×200×12 มม.` (`3.768 kg/แผ่น`), `hasGroutPad = true` (`groutThickM = 0.025`), Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors.
   - Visually confirmed via `v1096_qto_inset_grout.png` and `v1096_3d_inset_grout_closeup.png`.
 
+## 2026-12-31 — Crisp 3D Edge Outlines on Non-Shrink Grout Pads & Base Plates + Live Inset/Full Switch Verification (`v10.97`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes (`render/rebar-3d.js`, `core/roof-steel.js`, `index.html`, `RC_Plan_Pro_v10.97.html`, `sw.js`, `manifest.json`, `render/svg-sheet.js`):**
+  - Added single-draw-call batched `THREE.LineSegments` edge outlines (`r3d_roofGroutEdges` `#475569` and `r3d_roofPlateEdges` `#0f172a`) inside `roofConnectionsGroup` so the `25 mm` Non-Shrink Grout perimeter lip and inset steel plate read sharply in both Light and Dark themes (even when transparent concrete is OFF).
+  - Aligned QTO footer & CSV Non-Shrink Grout note wording to exact `หนา 25 มม.`.
+  - Bumped `v10.96` → `v10.97` (`schemaVersion: 189`), synced `index.html` ↔ `RC_Plan_Pro_v10.97.html`, removed `RC_Plan_Pro_v10.96.html`, updated `sw.js` (`rc-plan-pro-v10.97`), `manifest.json`, `render/svg-sheet.js`.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js` + inline `<script>` checks (`21/21` balanced, `0` ES modules), `cmp -s index.html RC_Plan_Pro_v10.97.html`, `git diff core/rc-design.js` empty.
+  - Playwright (`task-1929`, `1280×800` + `390×844`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` (`0.00` diff), `p150UnitKg = 1.5896`, `insetNames` contains `r3d_roofGroutPads`, `r3d_roofGroutEdges`, `r3d_roofBasePlates`, `r3d_roofPlateEdges`, `r3d_roofAnchorBolts`, `r3d_roofAnchorNuts`; live switch to `full` sets `fullPlateW = 0.20` and `hasGroutInFull = false`; `r3dToggleRoofSteel(false/true)` hides/shows all together (`visOff = false`, `visOn = true`); Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors.
+  - Visually confirmed via `v1097_3d_grout_edges_closeup.png`.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
