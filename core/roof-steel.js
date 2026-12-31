@@ -460,7 +460,7 @@
 
     const qtoRows = Array.from(rowMap.values()).sort((a, b) => a.order - b.order);
     let grandLenM = 0;
-    let grandWeightKg = 0;
+    let framingWeightKg = 0;
     let grandStockBars6m = 0;
     for (let i = 0; i < qtoRows.length; i++) {
       const r = qtoRows[i];
@@ -468,11 +468,13 @@
       r.piecesLabel = String(r.pieces);
       r.stockDisplay = `${r.stockBars6m} เส้น`;
       grandLenM += r.totalLenM;
-      grandWeightKg += r.totalWeightKg;
+      framingWeightKg += r.totalWeightKg;
       grandStockBars6m += r.stockBars6m;
     }
 
-    // Column-Head Steel Base Plates (b x h x 9 mm x 7,850 kg/m³) & J-Bolts (4/col, Ø12 x 0.30 m)
+    // Column-Head Steel Base Plates (b x h x 9 mm x 7,850 kg/m³) & J-Bolts (4 pcs / 1 set per col, Ø12 x 0.30 m)
+    const connections = [];
+    let connectionsWeightKg = 0;
     const plateGroups = new Map();
     const seenCols = new Set();
     let totalPlates = 0;
@@ -499,6 +501,8 @@
           colW = pts[0] || 0.20;
           colD = pts[1] || colW;
         }
+        if (colW > 5) colW /= 100; // cm -> m safety guard
+        if (colD > 5) colD /= 100;
         if (!colW) colW = 0.20;
         if (!colD) colD = colW;
 
@@ -513,51 +517,50 @@
       }
     }
 
-    const plateList = Array.from(plateGroups.values()).sort((a, b) => (a.bMm * a.hMm) - (b.bMm * b.hMm));
+    const plateList = Array.from(plateGroups.values()).sort((a, b) => (a.bMm * a.hMm) - (b.bMm * b.hMm) || a.bMm - b.bMm);
     for (let i = 0; i < plateList.length; i++) {
       const pg = plateList[i];
-      const wtEach = pg.colW * pg.colD * 0.009 * 7850; // b * h * 9mm * 7,850 kg/m³
-      const totWt = pg.count * wtEach;
-      qtoRows.push({
+      const unitWeightKg = pg.colW * pg.colD * 0.009 * 7850; // b * h * 9 mm * 7,850 kg/m³
+      const totalWeightKg = unitWeightKg * pg.count;
+      connections.push({
         role: 'basePlate',
-        order: 7,
-        roleLabel: 'แผ่นเพลทหัวเสา (Base Plate 9 มม.)',
+        roleLabel: 'เพลทหัวเสา',
         secCode: `PL ${pg.bMm}×${pg.hMm}×9 มม.`,
-        kgPerM: wtEach,
-        isHardware: true,
-        pieces: pg.count,
+        unit: 'แผ่น',
+        qty: pg.count,
         piecesLabel: `${pg.count} แผ่น`,
-        totalLenM: 0,
-        totalWeightKg: totWt,
-        stockBars6m: 0,
+        unitWeightKg,
+        totalWeightKg,
+        lengthM: null,
+        stockBars6m: null,
         stockDisplay: `${pg.count} แผ่น`
       });
-      grandWeightKg += totWt;
+      connectionsWeightKg += totalWeightKg;
     }
 
     const totalBolts = totalPlates * 4;
     if (totalBolts > 0) {
-      const boltLenM = 0.30;
-      const boltKgPerM = 0.888; // Ø12 mm (DB12)
-      const boltTotLen = totalBolts * boltLenM;
-      const boltTotWt = boltTotLen * boltKgPerM; // 0.888 * 0.30 = 0.2664 kg/ตัว
-      qtoRows.push({
+      const boltUnitKg = 0.888 * 0.30; // Ø12 mm x 0.30 m = 0.2664 kg/ตัว (~1.066 kg/ชุด)
+      const totalWeightKg = totalBolts * boltUnitKg;
+      connections.push({
         role: 'anchorBolt',
-        order: 8,
-        roleLabel: 'ขา J-Bolt ยึดเพลท (4 ตัว/ต้น)',
-        secCode: 'J-Bolt Ø12×0.30 ม.',
-        kgPerM: boltKgPerM,
-        isHardware: true,
-        pieces: totalBolts,
-        piecesLabel: `${totalBolts} ตัว (${totalPlates} ชุด)`,
-        totalLenM: boltTotLen,
-        totalWeightKg: boltTotWt,
-        stockBars6m: 0,
+        roleLabel: 'ขาเหล็กยึดเพลท (4 ตัว/ต้น)',
+        secCode: 'J-Bolt Ø12×300 มม.',
+        unit: 'ชุด',
+        qty: totalPlates,
+        boltCount: totalBolts,
+        piecesLabel: `${totalPlates} ชุด (${totalBolts} ตัว)`,
+        unitWeightKg: boltUnitKg * 4,
+        boltUnitWeightKg: boltUnitKg,
+        totalWeightKg,
+        lengthM: null,
+        stockBars6m: null,
         stockDisplay: `${totalBolts} ตัว`
       });
-      grandWeightKg += boltTotWt;
+      connectionsWeightKg += totalWeightKg;
     }
 
+    const grandWeightKg = framingWeightKg + connectionsWeightKg;
     const coveringMeta = ROOF_COVERING_PRESETS[cfg.covering] || ROOF_COVERING_PRESETS.RF1;
 
     const result = {
@@ -593,7 +596,10 @@
       members,
       qto: {
         rows: qtoRows,
+        connections,
         grandLenM,
+        framingWeightKg,
+        connectionsWeightKg,
         grandWeightKg,
         grandStockBars6m,
         totalPlates,
@@ -812,25 +818,18 @@
     setTxt('rs-total-kg', `${model.qto.grandWeightKg.toFixed(1)} กก.`);
     setTxt('rs-total-bars', `${model.qto.grandStockBars6m} เส้น`);
 
-    // Render QTO table
+    // Render QTO table (Framing + Connections divider + Subtotals + Grand Total + Density Note)
     const tbody = document.getElementById('rs-qto-tbody');
     if (tbody) {
-      const rowsHtml = model.qto.rows.map((r) => {
-        const piecesTxt = r.piecesLabel || String(r.pieces);
-        const lenTxt = (r.isHardware && !r.totalLenM) ? '—' : r.totalLenM.toFixed(2);
-        const stockTxt = r.isHardware ? (r.stockDisplay || '—') : String(r.stockBars6m);
-        const stockCls = r.isHardware ? 'text-sky-500 font-bold' : 'text-emerald-300';
-        const rowBg = r.isHardware ? 'bg-sky-500/10 hover:bg-sky-500/15' : 'hover:bg-slate-800/40';
-        return `
-        <tr class="border-b border-slate-800/80 ${rowBg}">
+      const framingHtml = model.qto.rows.map((r) => `
+        <tr class="border-b border-slate-800/80 hover:bg-slate-800/40">
           <td class="py-1.5 px-2 font-semibold text-slate-200">${r.roleLabel}</td>
           <td class="py-1.5 px-2 font-mono text-sky-300 whitespace-nowrap">${r.secCode}</td>
-          <td class="py-1.5 px-2 font-mono text-right text-slate-200 whitespace-nowrap">${piecesTxt}</td>
-          <td class="py-1.5 px-2 font-mono text-right text-slate-200">${lenTxt}</td>
+          <td class="py-1.5 px-2 font-mono text-right text-slate-200 whitespace-nowrap">${r.pieces}</td>
+          <td class="py-1.5 px-2 font-mono text-right text-slate-200">${r.totalLenM.toFixed(2)}</td>
           <td class="py-1.5 px-2 font-mono text-right font-bold text-amber-300">${r.totalWeightKg.toFixed(1)}</td>
-          <td class="py-1.5 px-2 font-mono text-right ${stockCls} whitespace-nowrap">${stockTxt}</td>
-        </tr>`;
-      }).join('');
+          <td class="py-1.5 px-2 font-mono text-right text-emerald-300 whitespace-nowrap">${r.stockBars6m}</td>
+        </tr>`).join('');
 
       const ringNoteRow = (model.config.ringBeamType === 'rc')
         ? `<tr class="border-b border-slate-800/80 bg-slate-900/40">
@@ -839,20 +838,50 @@
           </tr>`
         : '';
 
-      tbody.innerHTML = ringNoteRow + rowsHtml;
+      const conns = Array.isArray(model.qto.connections) ? model.qto.connections : [];
+      const framingSubtotalHtml = conns.length > 0
+        ? `<tr class="border-b border-slate-700/80 bg-slate-800/40 font-bold">
+            <td class="py-1.5 px-2 text-slate-300" colspan="3">รวมโครงเหล็ก (Framing)</td>
+            <td class="py-1.5 px-2 font-mono text-right text-slate-200">${model.qto.grandLenM.toFixed(2)} ม.</td>
+            <td class="py-1.5 px-2 font-mono text-right text-amber-300">${model.qto.framingWeightKg.toFixed(1)}</td>
+            <td class="py-1.5 px-2 font-mono text-right text-emerald-300">${model.qto.grandStockBars6m} เส้น</td>
+          </tr>`
+        : '';
+
+      const connSectionHtml = conns.length > 0
+        ? `<tr class="border-b border-sky-500/30 bg-sky-500/15">
+            <td class="py-1.5 px-2 font-black text-sky-400 text-[11px] uppercase tracking-wide" colspan="6">🔩 อุปกรณ์ยึดเหนี่ยว (เพลทหัวเสา &amp; J-Bolt)</td>
+          </tr>` + conns.map((c) => `
+          <tr class="border-b border-slate-800/80 bg-sky-500/10 hover:bg-sky-500/15">
+            <td class="py-1.5 px-2 font-semibold text-slate-200">${c.roleLabel}</td>
+            <td class="py-1.5 px-2 font-mono text-sky-300 whitespace-nowrap">${c.secCode}</td>
+            <td class="py-1.5 px-2 font-mono text-right text-slate-200 whitespace-nowrap">${c.piecesLabel}</td>
+            <td class="py-1.5 px-2 font-mono text-right text-slate-400">—</td>
+            <td class="py-1.5 px-2 font-mono text-right font-bold text-amber-300">${c.totalWeightKg.toFixed(1)}</td>
+            <td class="py-1.5 px-2 font-mono text-right text-slate-400">—</td>
+          </tr>`).join('') + `
+          <tr class="border-b border-slate-700/80 bg-slate-800/40 font-bold">
+            <td class="py-1.5 px-2 text-slate-300" colspan="3">รวมเพลทและ J-Bolt (Connections)</td>
+            <td class="py-1.5 px-2 font-mono text-right text-slate-400">—</td>
+            <td class="py-1.5 px-2 font-mono text-right text-amber-300">${model.qto.connectionsWeightKg.toFixed(1)}</td>
+            <td class="py-1.5 px-2 font-mono text-right text-sky-400 whitespace-nowrap">${model.qto.totalPlates} ชุด</td>
+          </tr>`
+        : '';
+
+      tbody.innerHTML = ringNoteRow + framingHtml + framingSubtotalHtml + connSectionHtml;
     }
 
     const tfoot = document.getElementById('rs-qto-tfoot');
     if (tfoot) {
-      const hwNote = model.qto.totalPlates > 0
-        ? ` <span class="text-[10px] font-semibold text-sky-500">(+${model.qto.totalPlates} เพลท / ${model.qto.totalBolts} J-Bolt)</span>`
-        : '';
       tfoot.innerHTML = `
         <tr class="bg-slate-800/90 font-black text-white">
-          <td class="py-2 px-2" colspan="3">รวมโครงหลังคาเหล็กทั้งหมด (Standalone QTO)${hwNote}</td>
+          <td class="py-2 px-2" colspan="3">รวมน้ำหนักสุทธิ (Grand Total — Standalone QTO)</td>
           <td class="py-2 px-2 font-mono text-right">${model.qto.grandLenM.toFixed(2)} ม.</td>
           <td class="py-2 px-2 font-mono text-right text-amber-300">${model.qto.grandWeightKg.toFixed(1)} กก.</td>
           <td class="py-2 px-2 font-mono text-right text-emerald-300">${model.qto.grandStockBars6m} เส้น</td>
+        </tr>
+        <tr class="bg-amber-500/10">
+          <td class="py-1.5 px-2 text-[10.5px] font-medium text-slate-500" colspan="6">หมายเหตุ: น้ำหนักเพลทคำนวณที่ความหนาแน่นเหล็ก 7,850 กก./ลบ.ม. (ไม่รวมค่าเผื่อตัด/ลวดเชื่อม/แหวนรอง)</td>
         </tr>`;
     }
 
@@ -916,36 +945,86 @@
     }
   }
 
+  function _rsCsvCell(val) {
+    const s = String(val == null ? '' : val);
+    if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  function _rsCsvRow(arr) {
+    return arr.map(_rsCsvCell).join(',');
+  }
+
   function exportRoofSteelQtoCSV() {
     const model = roofSteelState.lastModel || calculateRoofSteelModel();
     const typeLabels = { gable: 'ทรงจั่ว (Gable)', hip: 'ทรงปั้นหยา (Hip)', monopitch: 'ทรงหมาแหงน (Monopitch)' };
     const lines = [
-      ['RC Plan Pro — ตารางถอดปริมาณโครงหลังคาเหล็ก (Standalone Roof QTO)'].join(','),
-      [`ทรงหลังคา,${typeLabels[model.config.roofType] || model.config.roofType},ความชัน,${model.config.pitchDeg} องศา,ชายคายื่น,${model.config.overhangM.toFixed(2)} ม.`].join(','),
-      [`วัสดุมุง,"${model.config.coveringLabel}",พื้นที่ลาดเอียง,${model.areas.slopedAreaM2.toFixed(2)} ตร.ม.,ระดับอะเส,${model.elevations.ringBeamEl.toFixed(2)} ม.,ระดับอกไก่,${model.elevations.ridgeEl.toFixed(2)} ม.`].join(','),
+      _rsCsvRow(['RC Plan Pro — ตารางถอดปริมาณโครงหลังคาเหล็ก (Standalone Roof QTO)']),
+      _rsCsvRow(['ทรงหลังคา', typeLabels[model.config.roofType] || model.config.roofType, 'ความชัน', `${model.config.pitchDeg} องศา`, 'ชายคายื่น', `${model.config.overhangM.toFixed(2)} ม.`]),
+      _rsCsvRow(['วัสดุมุง', model.config.coveringLabel, 'พื้นที่ลาดเอียง', `${model.areas.slopedAreaM2.toFixed(2)} ตร.ม.`, 'ระดับอะเส', `${model.elevations.ringBeamEl.toFixed(2)} ม.`, 'ระดับอกไก่', `${model.elevations.ridgeEl.toFixed(2)} ม.`]),
       '',
-      ['ชิ้นส่วน', 'หน้าตัดเหล็ก', 'นน.มาตรฐาน (กก./ม.)', 'จำนวนท่อน', 'ความยาวรวม (ม.)', 'น้ำหนักรวม (กก.)', `ประมาณการท่อน 6 ม. (รวมเผื่อ ${model.qto.wastePct}%)`].join(',')
+      _rsCsvRow(['ชิ้นส่วน', 'หน้าตัดเหล็ก', 'นน.มาตรฐาน', 'จำนวน', 'ความยาวรวม (ม.)', 'น้ำหนักรวม (กก.)', `ประมาณการท่อน 6 ม. (รวมเผื่อ ${model.qto.wastePct}%)`])
     ];
+
     model.qto.rows.forEach((r) => {
-      lines.push([
-        `"${r.roleLabel}"`,
-        `"${r.secCode}"`,
-        r.isHardware && r.role === 'basePlate' ? `"${r.kgPerM.toFixed(3)} กก./แผ่น"` : r.kgPerM.toFixed(3),
-        `"${r.piecesLabel || r.pieces}"`,
-        (r.isHardware && !r.totalLenM) ? '""' : r.totalLenM.toFixed(2),
+      lines.push(_rsCsvRow([
+        r.roleLabel,
+        r.secCode,
+        `${r.kgPerM.toFixed(2)} กก./ม.`,
+        r.pieces,
+        r.totalLenM.toFixed(2),
         r.totalWeightKg.toFixed(2),
-        r.isHardware ? `"${r.stockDisplay || ''}"` : r.stockBars6m
-      ].join(','));
+        r.stockBars6m
+      ]));
     });
-    lines.push([
-      `"รวมทั้งหมด (ไม่รวมใน BOQ คสล. | เหล็กรูปพรรณ ${model.qto.grandStockBars6m} เส้น + ${model.qto.totalPlates || 0} เพลท + ${model.qto.totalBolts || 0} J-Bolt)"`,
-      '""',
+
+    const conns = Array.isArray(model.qto.connections) ? model.qto.connections : [];
+    if (conns.length > 0) {
+      lines.push(_rsCsvRow([
+        'รวมโครงเหล็ก (Framing)',
+        '',
+        '',
+        '',
+        model.qto.grandLenM.toFixed(2),
+        model.qto.framingWeightKg.toFixed(2),
+        model.qto.grandStockBars6m
+      ]));
+      lines.push(_rsCsvRow(['อุปกรณ์ยึดเหนี่ยว (เพลทหัวเสา & J-Bolt)', '', '', '', '', '', '']));
+      conns.forEach((c) => {
+        const unitWtStr = c.role === 'basePlate'
+          ? `${c.unitWeightKg.toFixed(3)} กก./แผ่น`
+          : `${(c.boltUnitWeightKg || 0.2664).toFixed(4)} กก./ตัว`;
+        lines.push(_rsCsvRow([
+          c.roleLabel,
+          c.secCode,
+          unitWtStr,
+          c.piecesLabel,
+          '—',
+          c.totalWeightKg.toFixed(2),
+          '—'
+        ]));
+      });
+      lines.push(_rsCsvRow([
+        'รวมเพลทและ J-Bolt (Connections)',
+        '',
+        '',
+        `${model.qto.totalPlates} ชุด`,
+        '—',
+        model.qto.connectionsWeightKg.toFixed(2),
+        '—'
+      ]));
+    }
+
+    lines.push(_rsCsvRow([
+      'รวมน้ำหนักสุทธิ (Grand Total — ไม่รวมใน BOQ คสล.)',
+      '',
       '',
       '',
       model.qto.grandLenM.toFixed(2),
       model.qto.grandWeightKg.toFixed(2),
       model.qto.grandStockBars6m
-    ].join(','));
+    ]));
+    lines.push(_rsCsvRow(['หมายเหตุ: น้ำหนักเพลทคำนวณที่ความหนาแน่นเหล็ก 7,850 กก./ลบ.ม. (ไม่รวมค่าเผื่อตัด/ลวดเชื่อม/แหวนรอง)']));
 
     const csvText = '\uFEFF' + lines.join('\n');
     const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
@@ -957,7 +1036,7 @@
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    return { ok: true, filename: a.download, rows: model.qto.rows.length, grandWeightKg: model.qto.grandWeightKg };
+    return { ok: true, filename: a.download, rows: model.qto.rows.length + conns.length, grandWeightKg: model.qto.grandWeightKg, csvText };
   }
 
   // Expose classic globals

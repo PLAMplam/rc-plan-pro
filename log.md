@@ -391,6 +391,19 @@
   - Playwright (`1280×800` + `390×844`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` (`0.00` diff), textbook preset (`12` × `PL 200×200×9 มม.` = `33.912 kg` + `4` × `PL 250×250×9 มม.` = `17.663 kg` + `64 ตัว (16 ชุด)` J-Bolt = `17.050 kg`, `grandStockBars6m = 95 เส้น`, `grandWeightKg = 1,761.16 kg`), real CSV download verified, Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors.
   - Visually confirmed via `v1094_roof_qto_plates_bolts.png` and `v1094_roof_plan_2d_qto.png`.
 
+## 2026-12-31 — Roof QTO Connections Section (`qto.connections`), Subtotals & RFC-Escaped CSV (`v10.95`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes (`core/roof-steel.js`, `render/roof-plan-2d.js`, `index.html`, `RC_Plan_Pro_v10.95.html`, `sw.js`, `manifest.json`, `render/svg-sheet.js`):**
+  - Separated hardware items into `qto.connections` alongside `qto.rows`, exposing `qto.framingWeightKg`, `qto.connectionsWeightKg`, and `qto.grandWeightKg = framingWeightKg + connectionsWeightKg` with `lengthM: null` and `stockBars6m: null` (`—` in 6 m column).
+  - Upgraded `#rs-modal` QTO table with dedicated section divider **`อุปกรณ์ยึดเหนี่ยว (เพลทหัวเสา & J-Bolt)`**, subtotals (`รวมโครงเหล็ก (Framing)` & `รวมเพลทและ J-Bolt (Connections)`), `รวมน้ำหนักสุทธิ (Grand Total)`, and steel density note (`7,850 กก./ลบ.ม.`).
+  - Upgraded `exportRoofSteelQtoCSV()` with UTF-8 BOM (`\uFEFF`), proper field escaping (`_rsCsvCell`), `—` in 6 m bar column on connection rows, and matching subtotals/grand total.
+  - Updated `render/roof-plan-2d.js` to read both `qto.rows` and `qto.connections` cleanly with zero `NaN`.
+  - Bumped `v10.94` → `v10.95` (`schemaVersion: 187`), synced `index.html` ↔ `RC_Plan_Pro_v10.95.html`, removed `RC_Plan_Pro_v10.94.html`, updated `sw.js` (`rc-plan-pro-v10.95`), `manifest.json`, `render/svg-sheet.js`.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js` + inline `<script>` checks (`21/21` balanced, `0` ES modules), `cmp -s index.html RC_Plan_Pro_v10.95.html`, `git diff core/rc-design.js` empty.
+  - Playwright (`1280×800` + `390×844`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` (`0.00` diff), `totalPlatesQTO = 16 === totalPlates3D = 16`, `p200UnitKg = 2.826` (`±0.001`), `totalBolts = 64 (4×16)`, `framingKg (1692.54) + connsKg (68.62) === grandKg (1761.16)`, `svg2dHasNaN = false`, CSV UTF-8 BOM + escaped fields + `0` `NaN`/`undefined`, Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors.
+  - Visually confirmed via `v1095_qto_desktop.png` and `v1095_qto_mobile.png`.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**

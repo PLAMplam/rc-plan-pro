@@ -513,16 +513,26 @@
     push(`<text x="${px0 + pw - 10}" y="${cy}" text-anchor="end" font-size="8.6" font-weight="800" fill="#334155">6ม.</text>`);
     cy += 15;
 
-    const qRows = Array.isArray(qto.rows) ? qto.rows.slice(0, 8) : [];
+    const combinedRows = (Array.isArray(qto.rows) ? qto.rows : []).concat(
+      Array.isArray(qto.connections) ? qto.connections.map(c => ({
+        roleLabel: c.role === 'basePlate' ? `เพลท ${c.secCode.replace(/^PL\s*/, '')}` : 'ขา J-Bolt Ø12',
+        totalLenM: c.lengthM,
+        totalWeightKg: c.totalWeightKg,
+        stockBars6m: c.stockBars6m,
+        stockDisplay: c.stockDisplay,
+        isHardware: true
+      })) : []
+    );
+    const qRows = combinedRows.slice(0, 8);
     for (let i = 0; i < qRows.length; i++) {
       const r = qRows[i];
-      const shortName = String(r.roleLabel || r.role || '').replace(/\s*\([^)]*\)/g, '').slice(0, 17);
-      const lenTxt = (r.isHardware && !r.totalLenM) ? '—' : _rpF(r.totalLenM, 1);
-      const qtyTxt = r.isHardware ? (r.stockDisplay || String(r.pieces)) : String(r.stockBars6m);
-      push(`<text x="${px0 + 10}" y="${cy}" font-size="8.4" fill="#0f172a">${_rpEsc(shortName)}</text>`);
-      push(`<text x="${px0 + 168}" y="${cy}" text-anchor="end" font-size="8.4" fill="#334155">${_rpEsc(lenTxt)}</text>`);
-      push(`<text x="${px0 + 225}" y="${cy}" text-anchor="end" font-size="8.4" fill="#334155">${_rpF(r.totalWeightKg, 1)}</text>`);
-      push(`<text x="${px0 + pw - 10}" y="${cy}" text-anchor="end" font-size="8.4" font-weight="700" fill="${r.isHardware ? '#0369a1' : '#0f172a'}">${_rpEsc(qtyTxt)}</text>`);
+      const shortName = String(r.roleLabel || r.role || '').replace(/\s*\([^)]*\)/g, '').slice(0, 18);
+      const lenTxt = (r.isHardware || r.totalLenM == null) ? '—' : _rpF(r.totalLenM, 1);
+      const qtyTxt = r.isHardware ? (r.stockDisplay || '—') : String(r.stockBars6m);
+      push(`<text x="${px0 + 10}" y="${cy}" font-size="8.3" fill="#0f172a">${_rpEsc(shortName)}</text>`);
+      push(`<text x="${px0 + 168}" y="${cy}" text-anchor="end" font-size="8.3" fill="#334155">${_rpEsc(lenTxt)}</text>`);
+      push(`<text x="${px0 + 225}" y="${cy}" text-anchor="end" font-size="8.3" fill="#334155">${_rpF(r.totalWeightKg, 1)}</text>`);
+      push(`<text x="${px0 + pw - 10}" y="${cy}" text-anchor="end" font-size="8.3" font-weight="700" fill="${r.isHardware ? '#0369a1' : '#0f172a'}">${_rpEsc(qtyTxt)}</text>`);
       cy += 13.5;
     }
     push(`</g>`);
