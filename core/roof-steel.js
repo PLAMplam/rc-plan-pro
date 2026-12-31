@@ -55,9 +55,24 @@
     purlinSpacingM: 1.00,
     kingPostSec: 'BOX75x75x2.3',
     createKingPostTie: true,
+    plateSizeMode: 'inset', // 'inset' (col - 50 mm, min 100 mm, with 25 mm Non-Shrink Grout) | 'full' (col.b x col.h)
+    plateThickMm: 9,        // 6 | 9 | 12 mm
     wastePct: 7,
     lastModel: null
   };
+
+  function computeBasePlateDims(colWM, colDM, mode) {
+    const w = Math.max(0.10, Number(colWM) || 0.20);
+    const d = Math.max(0.10, Number(colDM) || w);
+    if (mode === 'full') {
+      return { plateWM: w, plateDM: d, isInset: false };
+    }
+    return {
+      plateWM: Math.max(0.10, Number((w - 0.05).toFixed(4))),
+      plateDM: Math.max(0.10, Number((d - 0.05).toFixed(4))),
+      isInset: true
+    };
+  }
 
   function _rsNum(val, fallback, min, max) {
     const n = Number(val);
@@ -472,7 +487,10 @@
       grandStockBars6m += r.stockBars6m;
     }
 
-    // Column-Head Steel Base Plates (b x h x 9 mm x 7,850 kg/m³) & J-Bolts (4 pcs / 1 set per col, Ø12 x 0.30 m)
+    // Column-Head Steel Base Plates (inset or full, 6/9/12 mm x 7,850 kg/m³) & J-Bolts (4 pcs / 1 set per col, Ø12 x 0.30 m)
+    const plateSizeMode = (cfg.plateSizeMode === 'full') ? 'full' : 'inset';
+    const plateThickMm = [6, 9, 12].includes(Number(cfg.plateThickMm)) ? Number(cfg.plateThickMm) : 9;
+    const plateThickM = plateThickMm / 1000;
     const connections = [];
     let connectionsWeightKg = 0;
     const plateGroups = new Map();
@@ -506,11 +524,12 @@
         if (!colW) colW = 0.20;
         if (!colD) colD = colW;
 
-        const bMm = Math.round(colW * 1000);
-        const hMm = Math.round(colD * 1000);
+        const dims = computeBasePlateDims(colW, colD, plateSizeMode);
+        const bMm = Math.round(dims.plateWM * 1000);
+        const hMm = Math.round(dims.plateDM * 1000);
         const szKey = `${bMm}x${hMm}`;
         if (!plateGroups.has(szKey)) {
-          plateGroups.set(szKey, { bMm, hMm, colW, colD, count: 0 });
+          plateGroups.set(szKey, { bMm, hMm, plateWM: dims.plateWM, plateDM: dims.plateDM, count: 0 });
         }
         plateGroups.get(szKey).count += 1;
         totalPlates += 1;
@@ -520,12 +539,12 @@
     const plateList = Array.from(plateGroups.values()).sort((a, b) => (a.bMm * a.hMm) - (b.bMm * b.hMm) || a.bMm - b.bMm);
     for (let i = 0; i < plateList.length; i++) {
       const pg = plateList[i];
-      const unitWeightKg = pg.colW * pg.colD * 0.009 * 7850; // b * h * 9 mm * 7,850 kg/m³
+      const unitWeightKg = pg.plateWM * pg.plateDM * plateThickM * 7850; // b_m * h_m * t_m * 7,850 kg/m³
       const totalWeightKg = unitWeightKg * pg.count;
       connections.push({
         role: 'basePlate',
         roleLabel: 'เพลทหัวเสา',
-        secCode: `PL ${pg.bMm}×${pg.hMm}×9 มม.`,
+        secCode: `PL ${pg.bMm}×${pg.hMm}×${plateThickMm} มม.`,
         unit: 'แผ่น',
         qty: pg.count,
         piecesLabel: `${pg.count} แผ่น`,
@@ -580,6 +599,8 @@
         purlinSpacingM: purlinSp,
         kingPostSec: kingSec.code,
         createKingPostTie: !!cfg.createKingPostTie,
+        plateSizeMode,
+        plateThickMm,
         wastePct
       },
       footprint: fp,
@@ -771,6 +792,8 @@
     setVal('rs-rafter-sp', roofSteelState.rafterSpacingM.toFixed(2));
     setVal('rs-purlin-sp', roofSteelState.purlinSpacingM.toFixed(2));
     setChk('rs-king-enable', roofSteelState.createKingPostTie);
+    setVal('rs-plate-mode', roofSteelState.plateSizeMode || 'inset');
+    setVal('rs-plate-thick', String(roofSteelState.plateThickMm || 9));
 
     const hipWrap = document.getElementById('rs-hip-wrap');
     if (hipWrap) {
@@ -795,6 +818,9 @@
     roofSteelState.purlinSpacingM = _rsNum(getVal('rs-purlin-sp', 1.0), 1.0, 0.3, 2.5);
     roofSteelState.kingPostSec = getVal('rs-king-sec', 'BOX75x75x2.3');
     roofSteelState.createKingPostTie = getChk('rs-king-enable', true);
+    roofSteelState.plateSizeMode = (getVal('rs-plate-mode', roofSteelState.plateSizeMode || 'inset') === 'full') ? 'full' : 'inset';
+    const pt = Number(getVal('rs-plate-thick', roofSteelState.plateThickMm || 9));
+    roofSteelState.plateThickMm = [6, 9, 12].includes(pt) ? pt : 9;
   }
 
   function rsSetRoofType(type) {
@@ -881,7 +907,10 @@
           <td class="py-2 px-2 font-mono text-right text-emerald-300">${model.qto.grandStockBars6m} เส้น</td>
         </tr>
         <tr class="bg-amber-500/10">
-          <td class="py-1.5 px-2 text-[10.5px] font-medium text-slate-500" colspan="6">หมายเหตุ: น้ำหนักเพลทคำนวณที่ความหนาแน่นเหล็ก 7,850 กก./ลบ.ม. (ไม่รวมค่าเผื่อตัด/ลวดเชื่อม/แหวนรอง)</td>
+          <td class="py-1.5 px-2 text-[10.5px] font-medium text-slate-500" colspan="6">
+            <div>หมายเหตุ: น้ำหนักเพลทคำนวณที่ความหนาแน่นเหล็ก 7,850 กก./ลบ.ม. (ไม่รวมค่าเผื่อตัด/ลวดเชื่อม/แหวนรอง)</div>
+            <div class="text-sky-600 font-semibold mt-0.5">แนะนำใช้ปูน Non-Shrink Grout เทอุดใต้เพลทหนา 20–25 มม. เพื่อป้องกันโพรง (กรณีใช้เพลทเล็กกว่าหน้าเสา)</div>
+          </td>
         </tr>`;
     }
 
@@ -1025,6 +1054,7 @@
       model.qto.grandStockBars6m
     ]));
     lines.push(_rsCsvRow(['หมายเหตุ: น้ำหนักเพลทคำนวณที่ความหนาแน่นเหล็ก 7,850 กก./ลบ.ม. (ไม่รวมค่าเผื่อตัด/ลวดเชื่อม/แหวนรอง)']));
+    lines.push(_rsCsvRow(['แนะนำใช้ปูน Non-Shrink Grout เทอุดใต้เพลทหนา 20–25 มม. เพื่อป้องกันโพรง (กรณีใช้เพลทเล็กกว่าหน้าเสา)']));
 
     const csvText = '\uFEFF' + lines.join('\n');
     const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
@@ -1043,6 +1073,7 @@
   global.ROOF_STEEL_CATALOG = ROOF_STEEL_CATALOG;
   global.ROOF_COVERING_PRESETS = ROOF_COVERING_PRESETS;
   global.roofSteelState = roofSteelState;
+  global.computeBasePlateDims = computeBasePlateDims;
   global.getRoofSteelFootprint = getRoofSteelFootprint;
   global.calculateRoofSteelModel = calculateRoofSteelModel;
   global.buildRoofSteelThreeGroup = buildRoofSteelThreeGroup;

@@ -404,6 +404,18 @@
   - Playwright (`1280×800` + `390×844`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` (`0.00` diff), `totalPlatesQTO = 16 === totalPlates3D = 16`, `p200UnitKg = 2.826` (`±0.001`), `totalBolts = 64 (4×16)`, `framingKg (1692.54) + connsKg (68.62) === grandKg (1761.16)`, `svg2dHasNaN = false`, CSV UTF-8 BOM + escaped fields + `0` `NaN`/`undefined`, Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors.
   - Visually confirmed via `v1095_qto_desktop.png` and `v1095_qto_mobile.png`.
 
+## 2026-12-31 — Inset Base Plate Mode (col − 50 mm), Thickness Selector & 3D Non-Shrink Grout Pad (`v10.96`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes (`core/roof-steel.js`, `render/rebar-3d.js`, `index.html`, `RC_Plan_Pro_v10.96.html`, `sw.js`, `manifest.json`, `render/svg-sheet.js`):**
+  - Added `#rs-plate-mode` (`inset` default: `เล็กกว่าหน้าเสา (เผื่อกรอก Grout)` = `max(100 mm, col - 50 mm)` vs `full`: `เท่าขนาดหน้าเสา (b × h)`) and `#rs-plate-thick` (`6 / 9 / 12 มม.`, default `9 มม.`) in `#rs-modal` synced via `roofSteelState` and shared `computeBasePlateDims(colWM, colDM, mode)`.
+  - Added **25 mm Non-Shrink Grout pad (`r3d_roofGroutPads` `InstancedMesh`, `#cbd5e1`)** in `render/rebar-3d.js` between the RC column concrete top and the inset steel base plate (matching full `col.b × col.h` footprint), dynamically inset the 4 J-bolts `25–30 mm` inside the smaller plate, and lifted `roofSteelGroup` flush by `groutThickM + plateThickM`.
+  - Updated Standalone Roof QTO & Export CSV with dynamic plate sizes/weights (`PL 150×150×9 มม.` = `1.5896 kg/แผ่น` for `200×200` column, `PL 200×200×9 มม.` = `2.8260 kg/แผ่น` for `250×250` column) and added the Non-Shrink Grout `20–25 มม.` recommendation note.
+  - Bumped `v10.95` → `v10.96` (`schemaVersion: 188`), synced `index.html` ↔ `RC_Plan_Pro_v10.96.html`, removed `RC_Plan_Pro_v10.95.html`, updated `sw.js` (`rc-plan-pro-v10.96`), `manifest.json`, `render/svg-sheet.js`.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js` + inline `<script>` checks (`21/21` balanced, `0` ES modules), `cmp -s index.html RC_Plan_Pro_v10.96.html`, `git diff core/rc-design.js` empty.
+  - Playwright (`task-1902`, `1280×800` + `390×844`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` (`0.00` diff), `inset 9mm` → `PL 150×150×9 มม.` (`12 แผ่น`, `1.5896 kg/แผ่น`) + `PL 200×200×9 มม.` (`4 แผ่น`), `clampMin100 = true`, `full 12mm` → `PL 200×200×12 มม.` (`3.768 kg/แผ่น`), `hasGroutPad = true` (`groutThickM = 0.025`), Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors.
+  - Visually confirmed via `v1096_qto_inset_grout.png` and `v1096_3d_inset_grout_closeup.png`.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**

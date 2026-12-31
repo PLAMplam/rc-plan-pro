@@ -1470,7 +1470,7 @@
   }
 
   // ===========================================================================
-  // 3B) COLUMN-HEAD STEEL BASE PLATES & EMBEDDED J-BOLTS (v10.93 — InstancedMesh)
+  // 3B) COLUMN-HEAD STEEL BASE PLATES, NON-SHRINK GROUT & J-BOLTS (v10.96 — InstancedMesh)
   // ===========================================================================
   function collectRoofBasePlates3D(model) {
     const gx = _r3dGridXPos();
@@ -1482,9 +1482,14 @@
       ? model.elevations.ringBeamEl
       : _r3dGetLevelZ(roofFl);
 
-    const plateThickM = 0.010; // 10 mm crisp steel base plate
-    const legLenM = 0.22;      // 220 mm embedded anchor leg inside column core
-    const hookLenM = 0.05;     // 50 mm inward 90° J-hook strictly inside stirrup cage
+    const cfg = (model && model.config) || (typeof roofSteelState !== 'undefined' ? roofSteelState : {});
+    const plateSizeMode = (cfg.plateSizeMode === 'full') ? 'full' : 'inset';
+    const plateThickMm = [6, 9, 12].includes(Number(cfg.plateThickMm)) ? Number(cfg.plateThickMm) : 9;
+    const plateThickM = plateThickMm / 1000;
+    const groutThickM = (plateSizeMode === 'inset') ? 0.025 : 0; // 25 mm Non-Shrink Grout bed in inset mode
+    const totalLiftM = groutThickM + plateThickM;
+    const legLenM = 0.22;      // 220 mm embedded anchor leg inside RC column core
+    const hookLenM = 0.045;    // 45 mm inward 90° J-hook strictly inside stirrup cage
     const plates = [];
     const seenKeys = new Set();
 
@@ -1493,7 +1498,6 @@
         const fl = Number(c.floor);
         if (!Number.isFinite(fl) || fl < 0) return;
         const colTopY = _r3dGetLevelZ(fl + 1);
-        // Match every top-floor column whose top reaches the roof ring-beam level
         if (Math.abs(colTopY - ringBeamEl) > 0.06 && fl !== roofFl - 1) return;
         const cx = gx[c.i];
         const cz = gy[c.j];
@@ -1509,14 +1513,27 @@
           colW = parts[0] || 0.20;
           colD = parts[1] || colW;
         }
+        if (colW > 5) colW /= 100;
+        if (colD > 5) colD /= 100;
         if (!colW) colW = 0.20;
         if (!colD) colD = colW;
 
-        // 4 anchor legs inset 35-40 mm from plate corners (strictly inside cover + stirrup cage)
-        const insetX = Math.max(0.035, Math.min(0.045, colW * 0.20));
-        const insetZ = Math.max(0.035, Math.min(0.045, colD * 0.20));
-        const offX = Math.max(0.025, colW * 0.5 - insetX);
-        const offZ = Math.max(0.025, colD * 0.5 - insetZ);
+        const dims = (typeof computeBasePlateDims === 'function')
+          ? computeBasePlateDims(colW, colD, plateSizeMode)
+          : {
+              plateWM: plateSizeMode === 'full' ? colW : Math.max(0.10, Number((colW - 0.05).toFixed(4))),
+              plateDM: plateSizeMode === 'full' ? colD : Math.max(0.10, Number((colD - 0.05).toFixed(4))),
+              isInset: plateSizeMode !== 'full'
+            };
+
+        const plateW = dims.plateWM;
+        const plateD = dims.plateDM;
+
+        // 4 anchor legs inset 25-30 mm from plate edges (cleanly inside smaller inset plate & column stirrup cage)
+        const insetX = Math.max(0.025, Math.min(0.035, plateW * 0.20));
+        const insetZ = Math.max(0.025, Math.min(0.035, plateD * 0.20));
+        const offX = Math.max(0.022, plateW * 0.5 - insetX);
+        const offZ = Math.max(0.022, plateD * 0.5 - insetZ);
         const bolts = [
           { x: cx - offX, z: cz - offZ, sx: 1, sz: 1 },
           { x: cx + offX, z: cz - offZ, sx: -1, sz: 1 },
@@ -1527,25 +1544,46 @@
         plates.push({
           cx,
           cz,
-          yBottom: ringBeamEl,
-          yTop: ringBeamEl + plateThickM,
-          w: colW,
-          d: colD,
+          colW,
+          colD,
+          w: plateW,
+          d: plateD,
           thick: plateThickM,
+          groutThick: groutThickM,
+          yGroutBottom: ringBeamEl,
+          yGroutTop: ringBeamEl + groutThickM,
+          yBottom: ringBeamEl + groutThickM,
+          yTop: ringBeamEl + groutThickM + plateThickM,
           legLen: legLenM,
           hookLen: hookLenM,
           bolts
         });
       });
     }
-    return { plates, plateCount: plates.length, boltCount: plates.length * 4, plateThickM, ringBeamEl };
+    return {
+      plates,
+      plateCount: plates.length,
+      boltCount: plates.length * 4,
+      plateSizeMode,
+      plateThickMm,
+      plateThickM,
+      groutThickM,
+      totalLiftM,
+      ringBeamEl
+    };
   }
 
   function _r3dBuildRoofConnectionsGroup(THREE, model) {
     const info = collectRoofBasePlates3D(model);
     const group = new THREE.Group();
     group.name = 'roofConnectionsGroup';
-    group.userData = { plateCount: info.plateCount, boltCount: info.boltCount, plateThickM: info.plateThickM };
+    group.userData = {
+      plateCount: info.plateCount,
+      boltCount: info.boltCount,
+      plateSizeMode: info.plateSizeMode,
+      plateThickMm: info.plateThickMm,
+      groutThickM: info.groutThickM
+    };
     if (!info.plates.length) return { group, info };
 
     const dummy = new THREE.Object3D();
@@ -1556,7 +1594,29 @@
     const mid = new THREE.Vector3();
     const quat = new THREE.Quaternion();
 
-    // 1) Steel Base Plates (InstancedMesh: exact col.b x col.h x 10 mm)
+    // 0) Optional 25 mm Non-Shrink Grout Pad (InstancedMesh: full col.b x col.h in inset mode)
+    if (info.groutThickM > 0.001) {
+      const groutGeo = new THREE.BoxGeometry(1, 1, 1);
+      const groutMat = new THREE.MeshStandardMaterial({
+        color: 0xcbd5e1,
+        roughness: 0.85,
+        metalness: 0.05
+      });
+      const groutInst = new THREE.InstancedMesh(groutGeo, groutMat, info.plates.length);
+      groutInst.name = 'r3d_roofGroutPads';
+      for (let i = 0; i < info.plates.length; i++) {
+        const pl = info.plates[i];
+        dummy.position.set(pl.cx, pl.yGroutBottom + pl.groutThick * 0.5, pl.cz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(pl.colW, pl.groutThick, pl.colD);
+        dummy.updateMatrix();
+        groutInst.setMatrixAt(i, dummy.matrix);
+      }
+      groutInst.instanceMatrix.needsUpdate = true;
+      group.add(groutInst);
+    }
+
+    // 1) Steel Base Plates (InstancedMesh: inset or full b x h x t)
     const plateGeo = new THREE.BoxGeometry(1, 1, 1);
     const plateMat = new THREE.MeshStandardMaterial({
       color: 0x334155,
@@ -1580,8 +1640,8 @@
       for (let b = 0; b < pl.bolts.length; b++) {
         const bt = pl.bolts[b];
         const yTopBolt = pl.yTop + 0.010; // slight thread protrusion into nut
-        const yBotBolt = pl.yBottom - pl.legLen;
-        // Vertical anchor leg
+        const yBotBolt = pl.yGroutBottom - pl.legLen;
+        // Vertical anchor leg passing through grout pad into RC column core
         boltSegs.push({ x1: bt.x, y1: yTopBolt, z1: bt.z, x2: bt.x, y2: yBotBolt, z2: bt.z });
         // 90° inward J-hook toward column center (strictly inside stirrup cage)
         const hdx = bt.sx * pl.hookLen * 0.707;
@@ -1620,7 +1680,7 @@
     group.add(boltInst);
 
     // 3) Subtle Bolt Nuts on top of plate (InstancedMesh)
-    const nutGeo = new THREE.BoxGeometry(0.020, 0.008, 0.020);
+    const nutGeo = new THREE.BoxGeometry(0.018, 0.008, 0.018);
     const nutMat = new THREE.MeshStandardMaterial({
       color: 0x64748b,
       roughness: 0.35,
@@ -1659,11 +1719,11 @@
     const builtRoof = buildRoofSteelThreeGroup(THREE, model);
     if (builtRoof && builtRoof.group) {
       builtRoof.group.name = 'roofSteelGroup';
-      // Build column-head steel base plates (b x h x 10 mm) + 4 embedded J-bolts
+      // Build column-head Non-Shrink Grout pad (if inset) + steel base plate + 4 embedded J-bolts
       const conn = _r3dBuildRoofConnectionsGroup(THREE, model);
       if (conn && conn.info && conn.info.plateCount > 0) {
-        // Lift blue roof steel members flush onto top of the 10 mm base plate (zero Z-fighting/clipping)
-        const liftY = conn.info.plateThickM;
+        // Lift blue roof steel members flush onto top of the steel base plate (grout + plate thickness)
+        const liftY = conn.info.totalLiftM;
         for (let i = 0; i < builtRoof.group.children.length; i++) {
           builtRoof.group.children[i].position.y += liftY;
         }
