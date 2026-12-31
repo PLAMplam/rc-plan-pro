@@ -1749,20 +1749,89 @@
     const model = calculateRoofSteelModel();
     const builtRoof = buildRoofSteelThreeGroup(THREE, model);
     if (builtRoof && builtRoof.group) {
-      builtRoof.group.name = 'roofSteelGroup';
+      const rootGroup = new THREE.Group();
+      rootGroup.name = 'roofSteelGroup';
+
+      // Separate child group for steel roof framing so lifting framing NEVER lifts base plates or grout pads
+      const framingGroup = builtRoof.group;
+      framingGroup.name = 'roofFramingGroup';
+      framingGroup.visible = true;
+
       // Build column-head Non-Shrink Grout pad (if inset) + steel base plate + 4 embedded J-bolts
       const conn = _r3dBuildRoofConnectionsGroup(THREE, model);
-      if (conn && conn.info && conn.info.plateCount > 0) {
-        // Lift blue roof steel members flush onto top of the steel base plate (grout + plate thickness)
-        const liftY = conn.info.totalLiftM;
-        for (let i = 0; i < builtRoof.group.children.length; i++) {
-          builtRoof.group.children[i].position.y += liftY;
+      const totalPlateLift = (conn && conn.info && conn.info.plateCount > 0) ? conn.info.totalLiftM : 0;
+
+      // Compute exact soffit-to-centerline + outer-edge slope clearance
+      const cfg = model.config || {};
+      const theta = ((Number(cfg.pitchDeg) || 25) * Math.PI) / 180;
+      const cosT = Math.max(0.35, Math.cos(theta));
+      const tanT = Math.tan(theta);
+
+      const hasSteelRing = (cfg.ringBeamType === 'steel_2c' || cfg.ringBeamType === 'steel_box');
+      const ringCat = (typeof ROOF_STEEL_CATALOG !== 'undefined' && ROOF_STEEL_CATALOG[cfg.ringBeamSec || cfg.ridgeSec]) || { hMm: 150 };
+      const rafterCat = (typeof ROOF_STEEL_CATALOG !== 'undefined' && ROOF_STEEL_CATALOG[cfg.rafterSec]) || { hMm: 100 };
+      const hipCat = (typeof ROOF_STEEL_CATALOG !== 'undefined' && ROOF_STEEL_CATALOG[cfg.hipSec]) || rafterCat;
+      const hRing = hasSteelRing ? (ringCat.hMm / 1000) : 0;
+      const hRafter = rafterCat.hMm / 1000;
+      const hHip = hipCat.hMm / 1000;
+
+      // Half support width (use max column/plate width so sloped rafter clears both steel plate & grout pad outer lip)
+      let maxSupportW = 0.20;
+      if (conn && conn.info && conn.info.plates && conn.info.plates.length > 0) {
+        for (let i = 0; i < conn.info.plates.length; i++) {
+          const pl = conn.info.plates[i];
+          const sw = Math.max(pl.colW || 0.20, pl.colD || 0.20, pl.w || 0.15, pl.d || 0.15);
+          if (sw > maxSupportW) maxSupportW = sw;
         }
-        builtRoof.group.add(conn.group);
       }
-      builtRoof.group.visible = (typeof roofSteelState !== 'undefined') ? !!roofSteelState.visible3D : true;
-      r3dState.mainScene.add(builtRoof.group);
-      r3dState.roofSteelGroup = builtRoof.group;
+      const halfSupport = maxSupportW * 0.5;
+      const soffitToCenterRafter = (hRafter * 0.5) / cosT;
+      const edgeClearance = halfSupport * tanT;
+      // Sloped framing lift relative to ringEl so underside clears plate + grout outer edge cleanly
+      const liftSloped = totalPlateLift + hRing + soffitToCenterRafter + edgeClearance;
+      // Extra clearance for deeper hip rafters if hHip > hRafter
+      const extraHipLift = Math.max(0, ((hHip - hRafter) * 0.5) / cosT);
+
+      for (let i = 0; i < framingGroup.children.length; i++) {
+        const mesh = framingGroup.children[i];
+        const ud = mesh.userData || {};
+        const role = ud.roofRole || '';
+        if (role === 'ringBeam') {
+          // Model placed ringBeam centerline at ringEl - hRing/2; lift by totalPlateLift + hRing so bottom = y_plate_top
+          mesh.position.y += totalPlateLift + (ud.hM || hRing);
+        } else if (role === 'kingPost') {
+          if (ud.isVertical) {
+            // Vertical king post: stretch/shift so bottom stays on tie beam top (y_plate_top + kingHM) and top meets lifted ridge
+            const extraTop = Math.max(0, liftSloped - totalPlateLift);
+            const origLen = Math.max(0.1, ud.lenM || 1.0);
+            const newLen = origLen + extraTop;
+            mesh.scale.y = newLen / origLen;
+            mesh.position.y += totalPlateLift + extraTop * 0.5;
+          } else {
+            // Horizontal tie beam: bottom was at ringEl; lift by totalPlateLift so bottom = y_plate_top
+            mesh.position.y += totalPlateLift;
+          }
+        } else if (role === 'hip') {
+          mesh.position.y += liftSloped + extraHipLift;
+        } else {
+          // rafter, ridge, purlin: move rigidly together by liftSloped so purlins remain flush on top of rafters
+          mesh.position.y += liftSloped;
+        }
+      }
+
+      rootGroup.add(framingGroup);
+      if (conn && conn.group && conn.info && conn.info.plateCount > 0) {
+        rootGroup.add(conn.group);
+      }
+      rootGroup.userData = {
+        yPlateTop: (conn && conn.info) ? (conn.info.ringBeamEl + totalPlateLift) : (model.elevations.ringBeamEl + totalPlateLift),
+        liftSloped,
+        totalPlateLift
+      };
+      rootGroup.visible = (typeof roofSteelState !== 'undefined') ? !!roofSteelState.visible3D : true;
+      r3dState.mainScene.add(rootGroup);
+      r3dState.roofSteelGroup = rootGroup;
+      builtRoof.group = rootGroup;
     }
     if (typeof r3dSyncRoofToggleUI === 'function') r3dSyncRoofToggleUI();
     if (!skipRender && r3dState.mainRenderer && r3dState.mainCamera) {

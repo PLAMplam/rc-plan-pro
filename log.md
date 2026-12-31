@@ -461,3 +461,16 @@
 - **Root Cause:**
 - **Fix:**
 - **Verified By:** (command / visual check)
+
+## v11.00 (schemaVersion: 192) — 3D Steel Roof Framing Soffit Seating & Zero-Clipping Alignment
+- **Problem:** In `v10.97`, sloped blue steel roof framing members (`rafter`, `hip`, `ringBeam`, `tieBeam`) were positioned by centerline instead of bottom soffit and lacked slope-thickness (`h / (2 cos θ)`) + outer-edge clearance (`halfSupport · tan θ`), causing rafters to pierce straight through the column-head steel base plates (`150×150×9 mm`) and `25 mm` Non-Shrink Grout pads.
+- **Fixes (`core/roof-steel.js` & `render/rebar-3d.js`):**
+  - Replaced `quat.setFromUnitVectors(upVec, dir)` in `buildRoofSteelThreeGroup()` with an exact right-handed basis `makeBasis(side, dir, normalUp)` so local `Z` (`hM`) is always vertical/slope-normal depth and local `X` (`bM`) is always horizontal transverse width, storing `{ roofRole, secCode, bM, hM, lenM, isVertical }` in `mesh.userData`.
+  - Separated `roofFramingGroup` from `roofConnectionsGroup` inside `roofSteelGroup` so lifting roof framing never shifts grout pads, base plates, or J-bolts.
+  - Seated horizontal `ringBeam` and tie beams (`kingPost` non-vertical) flush on `y_plate_top = ringBeamEl + totalPlateLift` by their bottom soffit (`box.min.y === y_plate_top`).
+  - Lifted sloped `rafter`, `ridge`, `purlin`, and `hip` members by `liftSloped = totalPlateLift + hRing + (hRafter / 2) / cos(θ) + halfSupport · tan(θ)` (plus extra hip depth if `hHip > hRafter`), and stretched vertical king posts cleanly from tie beam top to lifted ridge soffit.
+- **Verification:**
+  - `node --check sw.js core/*.js render/*.js` + 22/22 balanced `<script>` tags, `0` ES modules, `cmp -s index.html RC_Plan_Pro_v11.00.html` pass.
+  - `runInternalSelfAudit()` = `4/4`, `calculateBOQ()` = `6,684.578 kg` / `65.499 m³` (`0.00` diff), Roof QTO unchanged (`1,692.54 kg` framing / `1,739.97 kg` grand total).
+  - Programmatic 3D soffit-plane & bounding-box check across 6 combinations (`gable`/`hip`/`monopitch` × `rc`/`steel_2c` × `inset 9mm`/`full 12mm`) passed with `0` penetration violations (`minRingY = 6.434`, `minTieY = 6.434`, `minRafterSoffitOverPlate >= 6.449 >= yPlateTop = 6.434`).
+  - Visual close-up inspection (`v1100_3d_roof_seated_closeup.png`, `v1100_3d_roof_steel_ring_closeup.png`) confirmed zero clipping and clean vertical stacking; mobile `390×844` `0` overflow, `0` console/page errors.

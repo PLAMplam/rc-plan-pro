@@ -734,7 +734,6 @@
       opacity: 0.50
     });
 
-    const upVec = new THREE.Vector3(0, 1, 0);
     const worldUp = new THREE.Vector3(0, 1, 0);
     const altUp = new THREE.Vector3(1, 0, 0);
     const p1 = new THREE.Vector3();
@@ -742,6 +741,8 @@
     const dir = new THREE.Vector3();
     const mid = new THREE.Vector3();
     const side = new THREE.Vector3();
+    const normalUp = new THREE.Vector3();
+    const basisMat = new THREE.Matrix4();
     const quat = new THREE.Quaternion();
 
     for (let i = 0; i < model.members.length; i++) {
@@ -753,17 +754,23 @@
       if (!Number.isFinite(len) || len < 0.02) continue;
       dir.normalize();
       mid.addVectors(p1, p2).multiplyScalar(0.5);
-      quat.setFromUnitVectors(upVec, dir);
+
+      const isVert = Math.abs(dir.y) > 0.92;
+      const ref = isVert ? altUp : worldUp;
+      side.crossVectors(dir, ref).normalize();
+      normalUp.crossVectors(side, dir).normalize();
+      if (!isVert && normalUp.y < 0) {
+        side.negate();
+        normalUp.negate();
+      }
+      basisMat.makeBasis(side, dir, normalUp);
+      quat.setFromRotationMatrix(basisMat);
 
       const b = Math.max(0.025, m.bM || 0.05);
       const h = Math.max(0.035, m.hM || 0.10);
       const mat = (m.role === 'purlin') ? matPurlin : matMain;
 
       const offsets = m.isDouble ? [-b * 0.56, b * 0.56] : [0];
-      if (m.isDouble) {
-        const ref = Math.abs(dir.dot(worldUp)) > 0.92 ? altUp : worldUp;
-        side.crossVectors(dir, ref).normalize();
-      }
 
       for (let k = 0; k < offsets.length; k++) {
         const geom = new THREE.BoxGeometry(b, len, h);
@@ -773,7 +780,14 @@
           mesh.position.addScaledVector(side, offsets[k]);
         }
         mesh.quaternion.copy(quat);
-        mesh.userData = { roofRole: m.role, secCode: m.secCode };
+        mesh.userData = {
+          roofRole: m.role,
+          secCode: m.secCode,
+          bM: b,
+          hM: h,
+          lenM: len,
+          isVertical: isVert
+        };
 
         const edges = new THREE.EdgesGeometry(geom, 20);
         const line = new THREE.LineSegments(edges, matEdge);
