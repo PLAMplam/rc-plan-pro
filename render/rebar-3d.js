@@ -172,6 +172,229 @@
   }
 
   // ===========================================================================
+  // 0B) TRUE 3D FILLETED PATH (CircularArcCurve3 + buildFilletedPath) & TUBE BUILDERS
+  // ===========================================================================
+  function _r3dGetCircularArcClass() {
+    if (typeof THREE === 'undefined' || !THREE.Curve) return null;
+    if (window.CircularArcCurve3) return window.CircularArcCurve3;
+    class CircularArcCurve3 extends THREE.Curve {
+      constructor(center, startPt, endPt) {
+        super();
+        this.center = center.clone();
+        this.r = startPt.distanceTo(center);
+        this.u = startPt.clone().sub(center);
+        const uLen = this.u.length();
+        if (uLen > 1e-8) this.u.multiplyScalar(1 / uLen);
+        else this.u.set(1, 0, 0);
+        const vRaw = endPt.clone().sub(center);
+        const vLen = vRaw.length();
+        if (vLen > 1e-8) vRaw.multiplyScalar(1 / vLen);
+        else vRaw.set(0, 1, 0);
+        this.sweep = Math.acos(THREE.MathUtils.clamp(this.u.dot(vRaw), -1, 1));
+        const normal = new THREE.Vector3().crossVectors(this.u, vRaw);
+        if (normal.lengthSq() < 1e-10) {
+          normal.set(0, 0, 1);
+          if (Math.abs(this.u.dot(normal)) > 0.99) normal.set(0, 1, 0);
+        }
+        normal.normalize();
+        this.v = new THREE.Vector3().crossVectors(normal, this.u).normalize();
+      }
+      getPoint(t, target = new THREE.Vector3()) {
+        const a = t * this.sweep;
+        return target
+          .copy(this.center)
+          .addScaledVector(this.u, Math.cos(a) * this.r)
+          .addScaledVector(this.v, Math.sin(a) * this.r);
+      }
+    }
+    window.CircularArcCurve3 = CircularArcCurve3;
+    return CircularArcCurve3;
+  }
+
+  function buildFilletedPath(rawPoints, bendRadius) {
+    const path = new THREE.CurvePath();
+    if (!rawPoints || rawPoints.length < 2) return path;
+    const ArcClass = _r3dGetCircularArcClass();
+    const pts = rawPoints.map(p => (p && typeof p.clone === 'function')
+      ? p.clone()
+      : new THREE.Vector3(Number(p[0]) || 0, Number(p[1]) || 0, Number(p[2]) || 0));
+
+    let cursor = pts[0].clone();
+    const rReq = Math.max(0.004, Number(bendRadius) || 0.025);
+
+    for (let i = 1; i < pts.length - 1; i++) {
+      const pPrev = pts[i - 1];
+      const pCurr = pts[i];
+      const pNext = pts[i + 1];
+
+      const v1 = new THREE.Vector3().subVectors(pPrev, pCurr);
+      const v2 = new THREE.Vector3().subVectors(pNext, pCurr);
+      const len1 = v1.length();
+      const len2 = v2.length();
+      if (len1 < 1e-4 || len2 < 1e-4) continue;
+
+      v1.multiplyScalar(1 / len1);
+      v2.multiplyScalar(1 / len2);
+      const angle = Math.acos(THREE.MathUtils.clamp(v1.dot(v2), -1, 1));
+      if (angle > Math.PI - 1e-3 || angle < 1e-3) continue; // collinear
+
+      const halfTan = Math.tan(angle / 2);
+      const halfSin = Math.sin(angle / 2);
+      if (halfTan < 1e-5 || halfSin < 1e-5) continue;
+
+      const tanDist = Math.min(rReq / halfTan, len1 * 0.45, len2 * 0.45);
+      const actualR = tanDist * halfTan;
+      if (tanDist < 1e-4 || actualR < 1e-4) continue;
+
+      const t1 = pCurr.clone().addScaledVector(v1, tanDist);
+      const t2 = pCurr.clone().addScaledVector(v2, tanDist);
+      const bisector = new THREE.Vector3().addVectors(v1, v2);
+      if (bisector.lengthSq() < 1e-10) continue;
+      bisector.normalize();
+      const center = pCurr.clone().addScaledVector(bisector, actualR / halfSin);
+
+      if (cursor.distanceTo(t1) > 1e-4) path.add(new THREE.LineCurve3(cursor, t1)); // addLine
+      if (ArcClass) path.add(new ArcClass(center, t1, t2));                         // addArcCurve3
+      else path.add(new THREE.LineCurve3(t1, t2));
+      cursor = t2;
+    }
+
+    const pLast = pts[pts.length - 1];
+    if (cursor.distanceTo(pLast) > 1e-4) path.add(new THREE.LineCurve3(cursor, pLast));
+    return path;
+  }
+
+  // Adaptive Tube BufferGeometry along a CurvePath:
+  // Packs exact smooth segments into every CircularArcCurve3 while using 1 segment per straight LineCurve3
+  // -> razor-sharp 90-deg & 135-deg circular bends with zero chord cutting AND fewer triangles on mobile!
+  function _r3dBuildAdaptiveTubeGeo(path, radius, radialSegs = 8, arcSegs = 6) {
+    if (!path || !path.curves || path.curves.length === 0) return null;
+    const pts = [];
+    const pushPt = (v) => {
+      if (pts.length === 0 || pts[pts.length - 1].distanceToSquared(v) > 1e-10) {
+        pts.push(v.clone());
+      }
+    };
+    for (let cIdx = 0; cIdx < path.curves.length; cIdx++) {
+      const c = path.curves[cIdx];
+      const isLine = (c instanceof THREE.LineCurve3);
+      const steps = isLine ? 1 : Math.max(4, arcSegs);
+      if (cIdx === 0) pushPt(c.getPoint(0));
+      for (let s = 1; s <= steps; s++) {
+        pushPt(c.getPoint(s / steps));
+      }
+    }
+    const nPts = pts.length;
+    if (nPts < 2) return null;
+
+    // Smooth unit tangents + parallel-transport (Bishop) frames
+    const tangents = new Array(nPts);
+    const segDirs = new Array(nPts - 1);
+    for (let i = 0; i < nPts - 1; i++) {
+      segDirs[i] = new THREE.Vector3().subVectors(pts[i + 1], pts[i]).normalize();
+    }
+    tangents[0] = segDirs[0].clone();
+    tangents[nPts - 1] = segDirs[nPts - 2].clone();
+    for (let i = 1; i < nPts - 1; i++) {
+      const t = new THREE.Vector3().addVectors(segDirs[i - 1], segDirs[i]);
+      if (t.lengthSq() < 1e-10) tangents[i] = segDirs[i].clone();
+      else tangents[i] = t.normalize();
+    }
+
+    const normals = new Array(nPts);
+    const binormals = new Array(nPts);
+    const refAxis = (Math.abs(tangents[0].y) < 0.9) ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    normals[0] = new THREE.Vector3().crossVectors(tangents[0], refAxis).normalize();
+    binormals[0] = new THREE.Vector3().crossVectors(tangents[0], normals[0]).normalize();
+    const rotQ = new THREE.Quaternion();
+    for (let i = 1; i < nPts; i++) {
+      rotQ.setFromUnitVectors(tangents[i - 1], tangents[i]);
+      const n = normals[i - 1].clone().applyQuaternion(rotQ);
+      n.addScaledVector(tangents[i], -n.dot(tangents[i]));
+      if (n.lengthSq() < 1e-10) n.copy(normals[i - 1]);
+      else n.normalize();
+      normals[i] = n;
+      binormals[i] = new THREE.Vector3().crossVectors(tangents[i], n).normalize();
+    }
+
+    const rSegs = Math.max(5, radialSegs);
+    const ringStride = rSegs + 1;
+    const positions = new Float32Array(nPts * ringStride * 3);
+    const normArr = new Float32Array(nPts * ringStride * 3);
+    const indices = [];
+    const tmpN = new THREE.Vector3();
+
+    for (let i = 0; i < nPts; i++) {
+      const p = pts[i];
+      const N = normals[i];
+      const B = binormals[i];
+      for (let j = 0; j <= rSegs; j++) {
+        const theta = (j / rSegs) * Math.PI * 2;
+        const cs = Math.cos(theta), sn = Math.sin(theta);
+        tmpN.set(
+          cs * N.x + sn * B.x,
+          cs * N.y + sn * B.y,
+          cs * N.z + sn * B.z
+        ).normalize();
+        const idx3 = (i * ringStride + j) * 3;
+        normArr[idx3] = tmpN.x;
+        normArr[idx3 + 1] = tmpN.y;
+        normArr[idx3 + 2] = tmpN.z;
+        positions[idx3] = p.x + tmpN.x * radius;
+        positions[idx3 + 1] = p.y + tmpN.y * radius;
+        positions[idx3 + 2] = p.z + tmpN.z * radius;
+      }
+    }
+    for (let i = 0; i < nPts - 1; i++) {
+      for (let j = 0; j < rSegs; j++) {
+        const a = i * ringStride + j;
+        const b = (i + 1) * ringStride + j;
+        const c = (i + 1) * ringStride + (j + 1);
+        const d = i * ringStride + (j + 1);
+        indices.push(a, b, d, b, c, d);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
+    geo.setIndex(indices);
+    geo.userData = { isFilletedTube: true, curveCount: path.curves.length, ringCount: nPts };
+    return geo;
+  }
+
+  function _r3dBuildStirrupTubeGeo(wM, hM, dStirM, radialSegs) {
+    const hw = Math.max(0.02, wM * 0.5);
+    const hh = Math.max(0.02, hM * 0.5);
+    const dM = Math.max(0.006, dStirM);
+    const rBend = Math.min(Math.max(0.015, 2.5 * dM), Math.min(hw, hh) * 0.65);
+    const tail = Math.min(Math.max(6 * dM, 0.075), Math.min(hw, hh) * 0.85);
+    const s45 = Math.SQRT1_2;
+    const dz = dM * 0.65; // longitudinal offset so 135-deg hook legs pass cleanly with ZERO Z-fighting
+
+    // Closed rectangular stirrup in local XY plane, 135-deg seismic hook at top-right (+hw, +hh)
+    const rawPts = [
+      new THREE.Vector3(hw - tail * s45, hh - tail * s45, -dz),
+      new THREE.Vector3(hw, hh, -dz),
+      new THREE.Vector3(hw, -hh, -dz * 0.35),
+      new THREE.Vector3(-hw, -hh, 0),
+      new THREE.Vector3(-hw, hh, dz * 0.35),
+      new THREE.Vector3(hw, hh, dz),
+      new THREE.Vector3(hw - tail * s45, hh - tail * s45, dz)
+    ];
+    const path = buildFilletedPath(rawPts, rBend);
+    const stRadSegs = Math.min(radialSegs, 6);
+    return _r3dBuildAdaptiveTubeGeo(path, dM * 0.5, stRadSegs, 4);
+  }
+
+  function _r3dBuildBentBarTubeGeo(relPts, dM, bendR, radialSegs) {
+    const vecs = relPts.map(p => new THREE.Vector3(p[0], p[1], p[2]));
+    const path = buildFilletedPath(vecs, bendR);
+    if (!path.curves.length) return null;
+    return _r3dBuildAdaptiveTubeGeo(path, Math.max(0.004, dM * 0.5), radialSegs, 6);
+  }
+
+  // ===========================================================================
   // 1) UNIFIED 3D REBAR GEOMETRY COLLECTOR — collectModelRebarData3D(opts)
   // ===========================================================================
   // Right-handed Three.js coordinates (meters):
@@ -191,6 +414,8 @@
     const roofFl = (typeof getRoofFloor === 'function') ? getRoofFloor() : 3;
 
     const segments = [];
+    const bentBars = [];
+    const stirrups = [];
     const concreteBoxes = [];
 
     const inCropPt = (x, y, z, pad = 0) => {
@@ -241,6 +466,72 @@
       segments.push({ x1: ax, y1: ay, z1: az, x2: bx, y2: by, z2: bz, rM, group });
     };
 
+    // Push a continuous 3D bent bar (routed via buildFilletedPath -> cached TubeGeometry InstancedMesh)
+    const pushBentBar = (rawPts, diaMm, group, bendRadiusOverride) => {
+      if (!Array.isArray(rawPts) || rawPts.length < 2) return;
+      const clean = [];
+      let mnX = Infinity, mxX = -Infinity, mnY = Infinity, mxY = -Infinity, mnZ = Infinity, mxZ = -Infinity;
+      for (let i = 0; i < rawPts.length; i++) {
+        const p = rawPts[i];
+        const x = Number(p[0]), y = Number(p[1]), z = Number(p[2]);
+        if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
+        if (clean.length > 0) {
+          const prev = clean[clean.length - 1];
+          if (Math.hypot(x - prev[0], y - prev[1], z - prev[2]) < 0.004) continue;
+        }
+        clean.push([x, y, z]);
+        if (x < mnX) mnX = x; if (x > mxX) mxX = x;
+        if (y < mnY) mnY = y; if (y > mxY) mxY = y;
+        if (z < mnZ) mnZ = z; if (z > mxZ) mxZ = z;
+      }
+      if (clean.length < 2) return;
+      if (cropBox && (mxX < cropBox.min.x || mnX > cropBox.max.x ||
+          mxY < cropBox.min.y || mnY > cropBox.max.y ||
+          mxZ < cropBox.min.z || mnZ > cropBox.max.z)) return;
+      if (clean.length === 2) {
+        pushSeg(clean[0][0], clean[0][1], clean[0][2], clean[1][0], clean[1][1], clean[1][2], diaMm, group);
+        return;
+      }
+      const dM = Math.max(0.006, (Number(diaMm) || 12) / 1000);
+      // Standard EIT/ACI centerline bend radius: 3.5d for <= DB16, 4.5d for > DB16
+      const bendR = Number.isFinite(bendRadiusOverride) ? bendRadiusOverride : ((dM <= 0.016 ? 3.5 : 4.5) * dM);
+      const o = clean[0];
+      const relPts = clean.map(p => [p[0] - o[0], p[1] - o[1], p[2] - o[2]]);
+      const key = `${group}|${Math.round(dM * 1000)}|${Math.round(bendR * 1000)}|` +
+        relPts.map(p => `${Math.round(p[0] * 1000)},${Math.round(p[1] * 1000)},${Math.round(p[2] * 1000)}`).join(';');
+      bentBars.push({
+        ox: o[0], oy: o[1], oz: o[2],
+        pts: clean,
+        relPts,
+        dM,
+        bendR,
+        group,
+        key
+      });
+    };
+
+    // Push a closed rounded 135-deg stirrup (cached TubeGeometry per (w, h, d) -> InstancedMesh)
+    const pushStirrupLoop = (cx, cy, cz, ax, ay, az, bx, by, bz, wM, hM, diaMm, group = 'stirrup') => {
+      if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(cz)) return;
+      if (!Number.isFinite(wM) || !Number.isFinite(hM) || wM < 0.04 || hM < 0.04) return;
+      const rad = Math.hypot(wM, hM) * 0.5;
+      if (cropBox && (
+        cx + rad < cropBox.min.x || cx - rad > cropBox.max.x ||
+        cy + rad < cropBox.min.y || cy - rad > cropBox.max.y ||
+        cz + rad < cropBox.min.z || cz - rad > cropBox.max.z
+      )) return;
+      const dM = Math.max(0.006, (Number(diaMm) || 6) / 1000);
+      const key = `${group}|${Math.round(wM * 1000)}x${Math.round(hM * 1000)}x${Math.round(dM * 1000)}`;
+      stirrups.push({
+        cx, cy, cz,
+        ax, ay, az,
+        bx, by, bz,
+        wM, hM, dM,
+        group,
+        key
+      });
+    };
+
     const pushBox = (cx, cy, cz, sx, sy, sz, kind, label = '') => {
       if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(cz) ||
           sx <= 0.01 || sy <= 0.01 || sz <= 0.01) return;
@@ -267,12 +558,11 @@
       concreteBoxes.push({ cx, cy, cz, sx, sy, sz, kind, label });
     };
 
+    let _hTieFlip = 0;
     const pushClosedRectH = (cx, y, cz, wx, wz, diaMm, group) => {
-      const hx = wx / 2, hz = wz / 2;
-      pushSeg(cx - hx, y, cz - hz, cx + hx, y, cz - hz, diaMm, group);
-      pushSeg(cx + hx, y, cz - hz, cx + hx, y, cz + hz, diaMm, group);
-      pushSeg(cx + hx, y, cz + hz, cx - hx, y, cz + hz, diaMm, group);
-      pushSeg(cx - hx, y, cz + hz, cx - hx, y, cz - hz, diaMm, group);
+      // Horizontal closed stirrup/tie with rounded corners & 135-deg hooks (alternating corners)
+      const flip = ((_hTieFlip++) % 2 === 0) ? 1 : -1;
+      pushStirrupLoop(cx, y, cz, flip, 0, 0, 0, 0, flip, wx, wz, diaMm, group);
     };
 
     const zFloor0 = _r3dGetLevelZ(0); // footing bottom/reference (-1.20)
@@ -469,19 +759,21 @@
           const crankHoriz = Math.hypot(oxIn - ox, ozIn - oz);
           const crankH = Math.max(0.14, crankHoriz * 6.0, 0.35);
           const yCrankStart = Math.max(yMatSeat + 0.08, pedTopY - crankH);
-          // 3-segment 1:6 cranked pedestal starter bar (straight -> diagonal in GB -> 40d lap inside F1 col)
-          pushSeg(fx + ox, yMatSeat, fz + oz, fx + ox, yCrankStart, fz + oz, pMain.mm, 'column');
-          pushSeg(fx + ox, yCrankStart, fz + oz, fx + oxIn, pedTopY, fz + ozIn, pMain.mm, 'column');
-          pushSeg(fx + oxIn, pedTopY, fz + ozIn, fx + oxIn, pedTopY + pedLapM, fz + ozIn, pMain.mm, 'column');
           // 90-deg bottom hook (OUTWARD on wide spread/multi-pile footings; INWARD on narrow F1 caps)
           const dirX = bendInward ? (ox >= 0 ? -1 : 1) : (ox >= 0 ? 1 : -1);
           const dirZ = bendInward ? (oz >= 0 ? -1 : 1) : (oz >= 0 ? 1 : -1);
           const yHk = yMatSeat + (bendInward ? (idx % 2) * 0.016 : 0);
-          if (Math.abs(ox) >= Math.abs(oz)) {
-            pushSeg(fx + ox, yHk, fz + oz, fx + ox + dirX * effHookX, yHk, fz + oz, pMain.mm, 'column');
-          } else {
-            pushSeg(fx + ox, yHk, fz + oz, fx + ox, yHk, fz + oz + dirZ * effHookZ, pMain.mm, 'column');
-          }
+          const hkTip = (Math.abs(ox) >= Math.abs(oz))
+            ? [fx + ox + dirX * effHookX, yHk, fz + oz]
+            : [fx + ox, yHk, fz + oz + dirZ * effHookZ];
+          // Continuous filleted pedestal starter bar: 90-deg bottom hook -> vertical -> 1:6 diagonal crank -> 40d lap
+          pushBentBar([
+            hkTip,
+            [fx + ox, yHk, fz + oz],
+            [fx + ox, yCrankStart, fz + oz],
+            [fx + oxIn, pedTopY, fz + ozIn],
+            [fx + oxIn, pedTopY + pedLapM, fz + ozIn]
+          ], pMain.mm, 'column');
         });
 
         // 2-3 Holding ties inside footing depth (ปลอกล็อกเดือยเสา) + pedestal ties + tight GB joint ties
@@ -593,6 +885,14 @@
         }
 
         pts.forEach(([ox, oz]) => {
+          const barPts = [];
+          if (isTransferCol) {
+            const dxIn = ox === 0 ? 0 : (ox > 0 ? -1 : 1);
+            const dzIn = oz === 0 ? 0 : (oz > 0 ? -1 : 1);
+            const hkBase = Math.min(0.22, Math.max(0.14, 12 * mInfo.mm / 1000));
+            barPts.push([cx + ox + dxIn * hkBase * 0.72, barBotY, cz + oz + dzIn * hkBase * 0.72]);
+          }
+          barPts.push([cx + ox, barBotY, cz + oz]);
           if (!isRoofTerm) {
             const oxIn = ox === 0 ? 0 : (ox > 0 ? ox - Math.min(colOffX, Math.max(0, Math.abs(ox) - 0.018)) : ox + Math.min(colOffX, Math.max(0, Math.abs(ox) - 0.018)));
             const ozIn = oz === 0 ? 0 : (oz > 0 ? oz - Math.min(colOffZ, Math.max(0, Math.abs(oz) - 0.018)) : oz + Math.min(colOffZ, Math.max(0, Math.abs(oz) - 0.018)));
@@ -600,29 +900,19 @@
             const minCrankH = Math.max(0.12, crankHoriz * 6.0); // ACI 318 / วสท. slope <= 1:6
             const crankH = Math.max(minCrankH, Math.min(Math.max(beamHAtTop || 0.40, minCrankH), 0.55));
             const yCrankStart = Math.max(barBotY + 0.10, yTop - crankH);
-            // Seg 1: straight up to beam soffit
-            pushSeg(cx + ox, barBotY, cz + oz, cx + ox, yCrankStart, cz + oz, mInfo.mm, 'column');
-            // Seg 2: diagonal 1:6 crank inward inside beam depth
-            pushSeg(cx + ox, yCrankStart, cz + oz, cx + oxIn, yTop, cz + ozIn, mInfo.mm, 'column');
-            // Seg 3: straight vertical 40d lap splice above beam top (sitting inside straight upper column bars)
-            pushSeg(cx + oxIn, yTop, cz + ozIn, cx + oxIn, barTopY, cz + ozIn, mInfo.mm, 'column');
+            // Continuous filleted 3-segment 1:6 cranked column bar
+            barPts.push([cx + ox, yCrankStart, cz + oz]);
+            barPts.push([cx + oxIn, yTop, cz + ozIn]);
+            barPts.push([cx + oxIn, barTopY, cz + ozIn]);
           } else {
-            pushSeg(cx + ox, barBotY, cz + oz, cx + ox, barTopY, cz + oz, mInfo.mm, 'column');
-          }
-          if (isTransferCol) {
-            // 90-deg inward anchorage hook inside transfer beam core
-            const dxIn = ox === 0 ? 0 : (ox > 0 ? -1 : 1);
-            const dzIn = oz === 0 ? 0 : (oz > 0 ? -1 : 1);
-            const hkBase = Math.min(0.22, Math.max(0.14, 12 * mInfo.mm / 1000));
-            pushSeg(cx + ox, barBotY, cz + oz, cx + ox + dxIn * hkBase * 0.72, barBotY, cz + oz + dzIn * hkBase * 0.72, mInfo.mm, 'column');
-          }
-          if (isRoofTerm) {
-            // 90-deg inward 12d bend into terminating beam joint
+            barPts.push([cx + ox, barTopY, cz + oz]);
+            // 90-deg inward 12d bend into terminating roof beam joint
             const dxIn = ox === 0 ? 0 : (ox > 0 ? -1 : 1);
             const dzIn = oz === 0 ? 0 : (oz > 0 ? -1 : 1);
             const hk = Math.min(Math.max(0.10, Math.min(cDims.w, cDims.l) * 0.70), Math.max(0.12, 12 * mInfo.mm / 1000));
-            pushSeg(cx + ox, barTopY, cz + oz, cx + ox + dxIn * hk * 0.7, barTopY, cz + oz + dzIn * hk * 0.7, mInfo.mm, 'column');
+            barPts.push([cx + ox + dxIn * hk * 0.7, barTopY, cz + oz + dzIn * hk * 0.7]);
           }
+          pushBentBar(barPts, mInfo.mm, 'column');
         });
 
         if (includeStirrups) {
@@ -711,25 +1001,39 @@
         const end2Dirs = nodeDirsMap.get(`${fl}_${b.end.i}_${b.end.j}`);
         const isTerm1 = end1Dirs ? (isX ? !(end1Dirs.has('+X') && end1Dirs.has('-X')) : !(end1Dirs.has('+Z') && end1Dirs.has('-Z'))) : true;
         const isTerm2 = end2Dirs ? (isX ? !(end2Dirs.has('+X') && end2Dirs.has('-X')) : !(end2Dirs.has('+Z') && end2Dirs.has('-Z'))) : true;
-        const hkTop = Math.min(bh - 0.09, Math.max(0.18, 12 * top.mm / 1000));
-        const hkBot = Math.min(bh - 0.09, Math.max(0.15, 12 * bot.mm / 1000));
+        const dTopM = top.mm / 1000;
+        const dBotM = bot.mm / 1000;
+        const dStirM = stir.mm / 1000;
+        const bendRTop = (dTopM <= 0.016 ? 3.5 : 4.5) * dTopM;
+        const bendRBot = (dBotM <= 0.016 ? 3.5 : 4.5) * dBotM;
+        const innerH = Math.max(0.14, yTopBar - yBotBar);
+        // Clamp hook length so opposing top/bottom hook tips keep a crisp ~30 mm vertical gap (zero collision, never pierces cover)
+        const maxHkGap = Math.max(0.06, innerH * 0.5 - 0.015);
+        const hkTop = Math.min(12 * dTopM + bendRTop, maxHkGap, Math.max(0.06, yTopBar - (yBot + cov + dStirM)));
+        const hkBot = Math.min(12 * dBotM + bendRBot, maxHkGap, Math.max(0.06, (yTop - cov - dStirM) - yBotBar));
 
-        // Extend terminating beam ends toward far face of column core (stopping safely inside 40 mm col cover+tie)
+        // Extend terminating beam ends toward far face of column core (stopping safely inside 45 mm col cover+tie)
         const ext1 = isTerm1 ? Math.max(0, colHalf1 - 0.045) : 0;
         const ext2 = isTerm2 ? Math.max(0, colHalf2 - 0.045) : 0;
         const tx1 = x1 - ux * ext1, tz1 = z1 - uz * ext1;
         const tx2 = x2 + ux * ext2, tz2 = z2 + uz * ext2;
-        // Tuck bottom UP-hook 18 mm inside top DOWN-hook leg at terminating column core
-        const bx1 = isTerm1 ? (tx1 + ux * 0.018) : x1, bz1 = isTerm1 ? (tz1 + uz * 0.018) : z1;
-        const bx2 = isTerm2 ? (tx2 - ux * 0.018) : x2, bz2 = isTerm2 ? (tz2 - uz * 0.018) : z2;
+        // Align bottom bar end cleanly with top bar end (tips never collide vertically thanks to 30 mm gap!)
+        const bx1 = tx1, bz1 = tz1;
+        const bx2 = tx2, bz2 = tz2;
 
-        // Top main bars (+ 90-deg 12d down hooks inside far column core at exterior/corner ends)
+        // Top main bars (+ smoothly filleted 90-deg DOWN hooks inside far column core at exterior/corner ends)
         spread(top.n).forEach(off => {
           const sx = tx1 + nx * off, sz = tz1 + nz * off;
           const exP = tx2 + nx * off, ezP = tz2 + nz * off;
-          pushSeg(sx, yTopBar, sz, exP, yTopBar, ezP, top.mm, group);
-          if (isTerm1) pushSeg(sx, yTopBar, sz, sx, yTopBar - hkTop, sz, top.mm, group);
-          if (isTerm2) pushSeg(exP, yTopBar, ezP, exP, yTopBar - hkTop, ezP, top.mm, group);
+          if (isTerm1 || isTerm2) {
+            const pts = [];
+            if (isTerm1) pts.push([sx, yTopBar - hkTop, sz]);
+            pts.push([sx, yTopBar, sz], [exP, yTopBar, ezP]);
+            if (isTerm2) pts.push([exP, yTopBar - hkTop, ezP]);
+            pushBentBar(pts, top.mm, group, bendRTop);
+          } else {
+            pushSeg(sx, yTopBar, sz, exP, yTopBar, ezP, top.mm, group);
+          }
         });
 
         // Extra top bars near supports (~L/4)
@@ -746,19 +1050,29 @@
           });
         }
 
-        // Bottom main bars (+ 90-deg 12d up hooks inside column core at exterior/corner ends)
+        // Bottom main bars (+ smoothly filleted 90-deg UP hooks inside column core at exterior/corner ends)
         spread(bot.n).forEach(off => {
           const sx = bx1 + nx * off, sz = bz1 + nz * off;
           const exP = bx2 + nx * off, ezP = bz2 + nz * off;
-          pushSeg(sx, yBotBar, sz, exP, yBotBar, ezP, bot.mm, group);
-          if (isTerm1) pushSeg(sx, yBotBar, sz, sx, yBotBar + hkBot, sz, bot.mm, group);
-          if (isTerm2) pushSeg(exP, yBotBar, ezP, exP, yBotBar + hkBot, ezP, bot.mm, group);
+          if (isTerm1 || isTerm2) {
+            const pts = [];
+            if (isTerm1) pts.push([sx, yBotBar + hkBot, sz]);
+            pts.push([sx, yBotBar, sz], [exP, yBotBar, ezP]);
+            if (isTerm2) pts.push([exP, yBotBar + hkBot, ezP]);
+            pushBentBar(pts, bot.mm, group, bendRBot);
+          } else {
+            pushSeg(sx, yBotBar, sz, exP, yBotBar, ezP, bot.mm, group);
+          }
         });
 
-        // Closed Stirrups: stop cleanly 50 mm OUTSIDE column faces (ZERO beam stirrups inside column core!)
+        // Closed Rounded 135-deg Stirrups: stop cleanly 50 mm OUTSIDE column faces (ZERO beam stirrups inside column core!)
         if (includeStirrups) {
-          const stHW = Math.max(0.04, bw / 2 - cov);
-          const stYT = yTop - cov, stYB = yBot + cov;
+          const stHW = Math.max(0.035, bw / 2 - cov - dStirM * 0.5);
+          const stYT = yTop - cov - dStirM * 0.5;
+          const stYB = yBot + cov + dStirM * 0.5;
+          const stW = 2 * stHW;
+          const stH = Math.max(0.08, stYT - stYB);
+          const stYC = (stYT + stYB) * 0.5;
           const legInfo = (typeof computeStirrupLegs === 'function')
             ? computeStirrupLegs(bw * 1000, Math.max(top.n, bot.n), cov * 1000, stir.mm, Math.max(top.mm, bot.mm))
             : { legs: 2, hasInner: false };
@@ -772,17 +1086,12 @@
             for (let k = 0; k < count; k++) {
               const distAlong = stStart + (clearLen * k) / Math.max(1, count - 1);
               const px = x1 + ux * distAlong, pz = z1 + uz * distAlong;
-              // Outer closed loop
-              pushSeg(px - nx * stHW, stYT, pz - nz * stHW, px + nx * stHW, stYT, pz + nz * stHW, stir.mm, 'stirrup');
-              pushSeg(px + nx * stHW, stYT, pz + nz * stHW, px + nx * stHW, stYB, pz + nz * stHW, stir.mm, 'stirrup');
-              pushSeg(px + nx * stHW, stYB, pz + nz * stHW, px - nx * stHW, stYB, pz - nz * stHW, stir.mm, 'stirrup');
-              pushSeg(px - nx * stHW, stYB, pz - nz * stHW, px - nx * stHW, stYT, pz - nz * stHW, stir.mm, 'stirrup');
-              // Inner closed 4-leg loop
+              const flip = (k % 2 === 0) ? 1 : -1; // alternate 135-deg hook top corner
+              // Outer closed rounded 135-deg stirrup
+              pushStirrupLoop(px, stYC, pz, nx * flip, 0, nz * flip, 0, 1, 0, stW, stH, stir.mm, 'stirrup');
+              // Inner closed 4-leg stirrup
               if (legInfo.hasInner && inHW > 0.03) {
-                pushSeg(px - nx * inHW, stYT, pz - nz * inHW, px + nx * inHW, stYT, pz + nz * inHW, stir.mm, 'stirrup');
-                pushSeg(px + nx * inHW, stYT, pz + nz * inHW, px + nx * inHW, stYB, pz + nz * inHW, stir.mm, 'stirrup');
-                pushSeg(px + nx * inHW, stYB, pz + nz * inHW, px - nx * inHW, stYB, pz - nz * inHW, stir.mm, 'stirrup');
-                pushSeg(px - nx * inHW, stYB, pz - nz * inHW, px - nx * inHW, stYT, pz - nz * inHW, stir.mm, 'stirrup');
+                pushStirrupLoop(px, stYC, pz, -nx * flip, 0, -nz * flip, 0, 1, 0, 2 * inHW, stH, stir.mm, 'stirrup');
               }
             }
           }
@@ -871,35 +1180,49 @@
         const ext2 = sup2 ? Math.max(0, sup2.pb.bw * 0.5 - cov - sup2.pb.stirMm / 1000 - 0.012) : 0;
         const ax1 = x1 - ux * ext1, az1 = z1 - uz * ext1;
         const ax2 = x2 + ux * ext2, az2 = z2 + uz * ext2;
-        // Tuck bottom UP-hook 18 mm inside top DOWN-hook leg
-        const bx1 = ax1 + ux * 0.018, bz1 = az1 + uz * 0.018;
-        const bx2 = ax2 - ux * 0.018, bz2 = az2 - uz * 0.018;
+        const bx1 = ax1, bz1 = az1;
+        const bx2 = ax2, bz2 = az2;
 
-        const hkTop = Math.min(Math.max(0.12, yTopBar - yBotBar - 0.02), Math.max(0.16, 12 * top.mm / 1000));
-        const hkBot = Math.min(Math.max(0.12, yTopBar - yBotBar - 0.02), Math.max(0.15, 12 * bot.mm / 1000));
+        const dTopM = top.mm / 1000;
+        const dBotM = bot.mm / 1000;
+        const dStirM = stir.mm / 1000;
+        const bendRTop = (dTopM <= 0.016 ? 3.5 : 4.5) * dTopM;
+        const bendRBot = (dBotM <= 0.016 ? 3.5 : 4.5) * dBotM;
+        const innerH = Math.max(0.14, yTopBar - yBotBar);
+        const maxHkGap = Math.max(0.06, innerH * 0.5 - 0.015);
+        const hkTop = Math.min(12 * dTopM + bendRTop, maxHkGap, Math.max(0.06, yTopBar - (yBot + cov + dStirM)));
+        const hkBot = Math.min(12 * dBotM + bendRBot, maxHkGap, Math.max(0.06, (yTop - cov - dStirM) - yBotBar));
 
-        // Top bars + 90-deg DOWN hooks
+        // Top bars + smoothly filleted 90-deg DOWN hooks
         spreadSB(top.n).forEach(off => {
           const sx = ax1 + nx * off, sz = az1 + nz * off;
           const exP = ax2 + nx * off, ezP = az2 + nz * off;
-          pushSeg(sx, yTopBar, sz, exP, yTopBar, ezP, top.mm, 'secBeam');
-          pushSeg(sx, yTopBar, sz, sx, yTopBar - hkTop, sz, top.mm, 'secBeam');
-          pushSeg(exP, yTopBar, ezP, exP, yTopBar - hkTop, ezP, top.mm, 'secBeam');
+          pushBentBar([
+            [sx, yTopBar - hkTop, sz],
+            [sx, yTopBar, sz],
+            [exP, yTopBar, ezP],
+            [exP, yTopBar - hkTop, ezP]
+          ], top.mm, 'secBeam', bendRTop);
         });
 
-        // Bottom bars (resting ON TOP OF PB bottom bars) + 90-deg UP hooks
+        // Bottom bars (resting ON TOP OF PB bottom bars) + smoothly filleted 90-deg UP hooks
         spreadSB(bot.n).forEach(off => {
           const sx = bx1 + nx * off, sz = bz1 + nz * off;
           const exP = bx2 + nx * off, ezP = bz2 + nz * off;
-          pushSeg(sx, yBotBar, sz, exP, yBotBar, ezP, bot.mm, 'secBeam');
-          pushSeg(sx, yBotBar, sz, sx, yBotBar + hkBot, sz, bot.mm, 'secBeam');
-          pushSeg(exP, yBotBar, ezP, exP, yBotBar + hkBot, ezP, bot.mm, 'secBeam');
+          pushBentBar([
+            [sx, yBotBar + hkBot, sz],
+            [sx, yBotBar, sz],
+            [exP, yBotBar, ezP],
+            [exP, yBotBar + hkBot, ezP]
+          ], bot.mm, 'secBeam', bendRBot);
         });
 
         if (includeStirrups) {
           // Regular SB stirrups: stop cleanly 50 mm outside supporting PB side faces (never inside PB core)
-          const stHW = Math.max(0.03, bw / 2 - cov);
-          const stYT = yTop - cov, stYB = yBot + cov;
+          const stHW = Math.max(0.03, bw / 2 - cov - dStirM * 0.5);
+          const stYT = yTop - cov - dStirM * 0.5;
+          const stYB = yBot + cov + dStirM * 0.5;
+          const stW = 2 * stHW, stH = Math.max(0.08, stYT - stYB), stYC = (stYT + stYB) * 0.5;
           const sStart = sup1 ? (sup1.pb.bw * 0.5 + 0.05) : 0.05;
           const sEnd = len - (sup2 ? (sup2.pb.bw * 0.5 + 0.05) : 0.05);
           const clearSpan = Math.max(0, sEnd - sStart);
@@ -908,10 +1231,8 @@
             for (let k = 0; k < cnt; k++) {
               const distAlong = sStart + (clearSpan * k) / Math.max(1, cnt - 1);
               const px = x1 + ux * distAlong, pz = z1 + uz * distAlong;
-              pushSeg(px - nx * stHW, stYT, pz - nz * stHW, px + nx * stHW, stYT, pz + nz * stHW, stir.mm, 'stirrup');
-              pushSeg(px + nx * stHW, stYT, pz + nz * stHW, px + nx * stHW, stYB, pz + nz * stHW, stir.mm, 'stirrup');
-              pushSeg(px + nx * stHW, stYB, pz + nz * stHW, px - nx * stHW, stYB, pz - nz * stHW, stir.mm, 'stirrup');
-              pushSeg(px - nx * stHW, stYB, pz - nz * stHW, px - nx * stHW, stYT, pz - nz * stHW, stir.mm, 'stirrup');
+              const flip = (k % 2 === 0) ? 1 : -1;
+              pushStirrupLoop(px, stYC, pz, nx * flip, 0, nz * flip, 0, 1, 0, stW, stH, stir.mm, 'stirrup');
             }
           }
 
@@ -920,8 +1241,10 @@
             if (!sup) return;
             const pb = sup.pb;
             const hDia = Math.max(9, pb.stirMm); // min RB9 closed hanger stirrup
-            const pbHW = Math.max(0.04, pb.bw / 2 - pb.cov);
-            const pbYT = pb.yTop - pb.cov, pbYB = pb.yBot + pb.cov;
+            const hDiaM = hDia / 1000;
+            const pbHW = Math.max(0.035, pb.bw / 2 - pb.cov - hDiaM * 0.5);
+            const pbYT = pb.yTop - pb.cov - hDiaM * 0.5, pbYB = pb.yBot + pb.cov + hDiaM * 0.5;
+            const pbW = 2 * pbHW, pbH = Math.max(0.08, pbYT - pbYB), pbYC = (pbYT + pbYB) * 0.5;
             const nEach = 3;
             const stepM = 0.06; // 6 cm tight hanger spacing within hs/2
             for (let sideSign of [-1, 1]) {
@@ -930,10 +1253,8 @@
                 if (distAlong < 0.04 || distAlong > pb.len - 0.04) continue;
                 const hxP = pb.x1 + pb.ux * distAlong;
                 const hzP = pb.z1 + pb.uz * distAlong;
-                pushSeg(hxP - pb.nx * pbHW, pbYT, hzP - pb.nz * pbHW, hxP + pb.nx * pbHW, pbYT, hzP + pb.nz * pbHW, hDia, 'stirrup');
-                pushSeg(hxP + pb.nx * pbHW, pbYT, hzP + pb.nz * pbHW, hxP + pb.nx * pbHW, pbYB, hzP + pb.nz * pbHW, hDia, 'stirrup');
-                pushSeg(hxP + pb.nx * pbHW, pbYB, hzP + pb.nz * pbHW, hxP - pb.nx * pbHW, pbYB, hzP - pb.nz * pbHW, hDia, 'stirrup');
-                pushSeg(hxP - pb.nx * pbHW, pbYB, hzP - pb.nz * pbHW, hxP - pb.nx * pbHW, pbYT, hzP - pb.nz * pbHW, hDia, 'stirrup');
+                const flip = (hIdx % 2 === 0) ? 1 : -1;
+                pushStirrupLoop(hxP, pbYC, hzP, pb.nx * flip, 0, pb.nz * flip, 0, 1, 0, pbW, pbH, hDia, 'stirrup');
                 hangerStirrupLoops++;
               }
             }
@@ -1153,13 +1474,14 @@
         });
         if (includeStirrups) {
           const nLbSt = Math.min(32, Math.max(3, Math.ceil(bayW / 0.15) + 1));
-          const lbHW = Math.max(0.04, lbBw / 2 - 0.03);
+          const lbHW = Math.max(0.035, lbBw / 2 - 0.03 - 0.0045);
+          const lbStW = 2 * lbHW;
+          const lbStH = Math.max(0.08, (lbYTop + 0.01) - (lbYBot - 0.01));
+          const lbStYC = ((lbYTop + 0.01) + (lbYBot - 0.01)) * 0.5;
           for (let k = 1; k < nLbSt - 1; k++) {
             const xp = x0 + (bayW * k) / (nLbSt - 1);
-            pushSeg(xp, lbYTop + 0.01, zLandEnd - lbHW, xp, lbYTop + 0.01, zLandEnd + lbHW, 9, 'stirrup');
-            pushSeg(xp, lbYTop + 0.01, zLandEnd + lbHW, xp, lbYBot - 0.01, zLandEnd + lbHW, 9, 'stirrup');
-            pushSeg(xp, lbYBot - 0.01, zLandEnd + lbHW, xp, lbYBot - 0.01, zLandEnd - lbHW, 9, 'stirrup');
-            pushSeg(xp, lbYBot - 0.01, zLandEnd - lbHW, xp, lbYTop + 0.01, zLandEnd - lbHW, 9, 'stirrup');
+            const flip = (k % 2 === 0) ? 1 : -1;
+            pushStirrupLoop(xp, lbStYC, zLandEnd, 0, 0, flip, 0, 1, 0, lbStW, lbStH, 9, 'stirrup');
             stairRebarSegments += 4;
           }
         }
@@ -1190,19 +1512,28 @@
         for (let k = 0; k < nBarsFlight; k++) {
           const xp = f1XMin + ((f1XMax - f1XMin) * k) / Math.max(1, nBarsFlight - 1);
           // Bar (1): Lower flight bottom bar -> 90° UP hook (12d) in lower beam -> continues straight UP into landing TOP face -> 90° DOWN hook (12d) in outer LB
-          pushSeg(xp, yBase - yOffBot, beamCoreZ, xp, yBase - yOffBot + hook12d, beamCoreZ, mainDiaMm, 'secBeam');
-          pushSeg(xp, yBase - yOffBot, beamCoreZ, xp, yLandTop, zLandStart + 0.05, mainDiaMm, 'secBeam');
-          pushSeg(xp, yLandTop, zLandStart + 0.05, xp, yLandTop, lbCoreZ, mainDiaMm, 'secBeam');
-          pushSeg(xp, yLandTop, lbCoreZ, xp, yLandTop - hook12d, lbCoreZ, mainDiaMm, 'secBeam');
+          pushBentBar([
+            [xp, yBase - yOffBot + hook12d, beamCoreZ],
+            [xp, yBase - yOffBot, beamCoreZ],
+            [xp, yLandTop, zLandStart + 0.05],
+            [xp, yLandTop, lbCoreZ],
+            [xp, yLandTop - hook12d, lbCoreZ]
+          ], mainDiaMm, 'secBeam');
 
           // Bar (4): Lower flight top bar -> 90° DOWN hook (12d) in lower beam -> runs up to re-entrant corner
-          pushSeg(xp, yBase - yOffTop, beamCoreZ, xp, yBase - yOffTop - hook12d, beamCoreZ, mainDiaMm, 'secBeam');
-          pushSeg(xp, yBase - yOffTop, beamCoreZ, xp, yLandTop - 0.014, zLandStart - 0.04, mainDiaMm, 'secBeam');
+          pushBentBar([
+            [xp, yBase - yOffTop - hook12d, beamCoreZ],
+            [xp, yBase - yOffTop, beamCoreZ],
+            [xp, yLandTop - 0.014, zLandStart - 0.04]
+          ], mainDiaMm, 'secBeam');
 
           // Bar (2): Mid-landing bottom bar -> 90° UP hook (12d) in outer LB -> extends straight across into Flight 1 waist slab (true X-scissor!)
-          pushSeg(xp, yLandBot, lbCoreZ, xp, yLandBot + hook12d, lbCoreZ, mainDiaMm, 'secBeam');
-          pushSeg(xp, yLandBot, lbCoreZ, xp, yLandBot, zLandStart - 0.04, mainDiaMm, 'secBeam');
-          pushSeg(xp, yLandBot, zLandStart - 0.04, xp, yLandBot - uSlopeY * scisExt, zLandStart - 0.04 - uSlopeZ * scisExt, mainDiaMm, 'secBeam');
+          pushBentBar([
+            [xp, yLandBot + hook12d, lbCoreZ],
+            [xp, yLandBot, lbCoreZ],
+            [xp, yLandBot, zLandStart - 0.04],
+            [xp, yLandBot - uSlopeY * scisExt, zLandStart - 0.04 - uSlopeZ * scisExt]
+          ], mainDiaMm, 'secBeam');
           stairRebarSegments += 9;
           stairScissorPairs++;
         }
@@ -1211,24 +1542,36 @@
         for (let k = 0; k < nBarsFlight; k++) {
           const xp = f2XMin + ((f2XMax - f2XMin) * k) / Math.max(1, nBarsFlight - 1);
           // Bar (1): Upper flight bottom bar -> 90° UP hook (12d) in outer LB -> runs smoothly through landing & up Flight 2 slope to upper beam
-          pushSeg(xp, yLandBot, lbCoreZ, xp, yLandBot + hook12d, lbCoreZ, mainDiaMm, 'secBeam');
-          pushSeg(xp, yLandBot, lbCoreZ, xp, yLandBot, zLandStart, mainDiaMm, 'secBeam');
-          pushSeg(xp, yLandBot, zLandStart, xp, yTop - yOffBot, beamCoreZ, mainDiaMm, 'secBeam');
+          pushBentBar([
+            [xp, yLandBot + hook12d, lbCoreZ],
+            [xp, yLandBot, lbCoreZ],
+            [xp, yLandBot, zLandStart],
+            [xp, yTop - yOffBot, beamCoreZ]
+          ], mainDiaMm, 'secBeam');
 
           // Upper flight top bar -> 90° DOWN hook (12d) in outer LB -> runs across landing top & up Flight 2 slope
-          pushSeg(xp, yLandTop, lbCoreZ, xp, yLandTop - hook12d, lbCoreZ, mainDiaMm, 'secBeam');
-          pushSeg(xp, yLandTop, lbCoreZ, xp, yLandTop, zLandStart - 0.04, mainDiaMm, 'secBeam');
-          pushSeg(xp, yLandTop, zLandStart - 0.04, xp, yTop - yOffTop, beamCoreZ, mainDiaMm, 'secBeam');
+          pushBentBar([
+            [xp, yLandTop - hook12d, lbCoreZ],
+            [xp, yLandTop, lbCoreZ],
+            [xp, yLandTop, zLandStart - 0.04],
+            [xp, yTop - yOffTop, beamCoreZ]
+          ], mainDiaMm, 'secBeam');
 
           // Upper Beam (+3.20m) Top Starter Bar (4): 90° DOWN hook (12d) inside upper beam + >= 500 mm slope lap tucked cleanly inside Flight 2 top bar
           const stTopY = yTop - yOffTop - 0.014;
-          pushSeg(xp, yTop - yOffTop, beamCoreZ - 0.015, xp, yTop - yOffTop - hook12d, beamCoreZ - 0.015, mainDiaMm, 'secBeam');
-          pushSeg(xp, stTopY, beamCoreZ - 0.015, xp, stTopY - uSlopeY * starterLap, z0 + uSlopeZ * starterLap, mainDiaMm, 'secBeam');
+          pushBentBar([
+            [xp, stTopY - hook12d, beamCoreZ - 0.015],
+            [xp, stTopY, beamCoreZ - 0.015],
+            [xp, stTopY - uSlopeY * starterLap, z0 + uSlopeZ * starterLap]
+          ], mainDiaMm, 'secBeam');
 
           // Upper Beam (+3.20m) Bottom Starter Bar (1): 90° UP hook (12d) inside upper beam + >= 500 mm slope lap tucked cleanly inside Flight 2 bottom bar
           const stBotY = yTop - yOffBot + 0.014;
-          pushSeg(xp, yTop - yOffBot, beamCoreZ - 0.015, xp, yTop - yOffBot + hook12d, beamCoreZ - 0.015, mainDiaMm, 'secBeam');
-          pushSeg(xp, stBotY, beamCoreZ - 0.015, xp, stBotY - uSlopeY * starterLap, z0 + uSlopeZ * starterLap, mainDiaMm, 'secBeam');
+          pushBentBar([
+            [xp, stBotY + hook12d, beamCoreZ - 0.015],
+            [xp, stBotY, beamCoreZ - 0.015],
+            [xp, stBotY - uSlopeY * starterLap, z0 + uSlopeZ * starterLap]
+          ], mainDiaMm, 'secBeam');
           stairRebarSegments += 10;
           stairStarterCount += 2;
         }
@@ -1256,6 +1599,8 @@
 
     return {
       segments,
+      bentBars,
+      stirrups,
       concreteBoxes,
       hangerStirrupLoops,
       slabBeamHooks,
@@ -1386,6 +1731,103 @@
           im.setMatrixAt(validIdx++, mat4);
           bounds.expandByPoint(p1);
           bounds.expandByPoint(p2);
+        }
+        im.count = validIdx;
+        im.instanceMatrix.needsUpdate = true;
+        if (typeof im.computeBoundingSphere === 'function') im.computeBoundingSphere();
+        root.add(im);
+        instancedRebarMeshes++;
+        totalInstances += validIdx;
+      });
+    }
+
+    // Shared material cache per rebar color group (disposed automatically by _r3dDisposeGroup)
+    const rebarMatCache = new Map();
+    const getRebarMat = (gKey) => {
+      if (rebarMatCache.has(gKey)) return rebarMatCache.get(gKey);
+      const m = new THREE.MeshStandardMaterial({
+        color: R3D_COLORS[gKey] || '#64748b',
+        roughness: 0.42,
+        metalness: 0.35
+      });
+      rebarMatCache.set(gKey, m);
+      return m;
+    };
+
+    // 3) Rounded 135-deg Stirrups -> 1 cached TubeGeometry + 1 InstancedMesh per unique (w, h, d)
+    if (showStirrups && Array.isArray(data.stirrups) && data.stirrups.length > 0) {
+      const stirrupBuckets = new Map();
+      for (let i = 0; i < data.stirrups.length; i++) {
+        const st = data.stirrups[i];
+        if (!stirrupBuckets.has(st.key)) stirrupBuckets.set(st.key, []);
+        stirrupBuckets.get(st.key).push(st);
+      }
+      const axV = new THREE.Vector3();
+      const bxV = new THREE.Vector3();
+      const nxV = new THREE.Vector3();
+      const basisM = new THREE.Matrix4();
+      const posV = new THREE.Vector3();
+
+      stirrupBuckets.forEach((list, key) => {
+        const proto = list[0];
+        const geo = _r3dBuildStirrupTubeGeo(proto.wM, proto.hM, proto.dM, radialSegs);
+        if (!geo) return;
+        const mat = getRebarMat(proto.group || 'stirrup');
+        const im = new THREE.InstancedMesh(geo, mat, list.length);
+        im.name = `r3d_stirrup_tube_${key}`;
+        let validIdx = 0;
+        for (let i = 0; i < list.length; i++) {
+          const st = list[i];
+          axV.set(st.ax, st.ay, st.az).normalize();
+          bxV.set(st.bx, st.by, st.bz).normalize();
+          nxV.crossVectors(axV, bxV);
+          if (nxV.lengthSq() < 1e-8) continue;
+          nxV.normalize();
+          bxV.crossVectors(nxV, axV).normalize();
+          basisM.makeBasis(axV, bxV, nxV);
+          basisM.setPosition(st.cx, st.cy, st.cz);
+          im.setMatrixAt(validIdx++, basisM);
+          posV.set(st.cx, st.cy, st.cz);
+          bounds.expandByPoint(posV);
+        }
+        im.count = validIdx;
+        im.instanceMatrix.needsUpdate = true;
+        if (typeof im.computeBoundingSphere === 'function') im.computeBoundingSphere();
+        root.add(im);
+        instancedRebarMeshes++;
+        totalInstances += validIdx;
+      });
+    }
+
+    // 4) Filleted Bent Rebars -> 1 cached TubeGeometry + 1 InstancedMesh per unique canonical shape
+    if (showMainBars && Array.isArray(data.bentBars) && data.bentBars.length > 0) {
+      const bentBuckets = new Map();
+      for (let i = 0; i < data.bentBars.length; i++) {
+        const bb = data.bentBars[i];
+        if (bb.group === 'stirrup' && !showStirrups) continue;
+        if (bb.group === 'slab' && !showSlabMesh) continue;
+        if (!bentBuckets.has(bb.key)) bentBuckets.set(bb.key, []);
+        bentBuckets.get(bb.key).push(bb);
+      }
+      const transM = new THREE.Matrix4();
+      const ptV = new THREE.Vector3();
+
+      bentBuckets.forEach((list) => {
+        const proto = list[0];
+        const geo = _r3dBuildBentBarTubeGeo(proto.relPts, proto.dM, proto.bendR, radialSegs);
+        if (!geo) return;
+        const mat = getRebarMat(proto.group || 'beamX');
+        const im = new THREE.InstancedMesh(geo, mat, list.length);
+        im.name = `r3d_bent_${proto.group}`;
+        let validIdx = 0;
+        for (let i = 0; i < list.length; i++) {
+          const bb = list[i];
+          transM.makeTranslation(bb.ox, bb.oy, bb.oz);
+          im.setMatrixAt(validIdx++, transM);
+          for (let j = 0; j < bb.pts.length; j++) {
+            ptV.set(bb.pts[j][0], bb.pts[j][1], bb.pts[j][2]);
+            bounds.expandByPoint(ptV);
+          }
         }
         im.count = validIdx;
         im.instanceMatrix.needsUpdate = true;
@@ -2491,9 +2933,10 @@
     data.concreteBoxes.forEach(b => {
       lines.push(`  add_box(box_def, ents, lay_map['concrete'], mat_map['concrete'], ${f3(b.cx)}, ${f3(b.cy)}, ${f3(b.cz)}, ${f3(b.sx)}, ${f3(b.sy)}, ${f3(b.sz)})`);
     });
+    const allSegs = _r3dExpandAllSegments(data);
     lines.push(``);
-    lines.push(`  # Rebar Segments (${data.segments.length})`);
-    data.segments.forEach(s => {
+    lines.push(`  # Rebar Segments (${allSegs.length})`);
+    allSegs.forEach(s => {
       const k = layerMap[s.group] ? s.group : 'stirrup';
       lines.push(`  add_bar(bar_def, ents, lay_map['${k}'], mat_map['${k}'], ${f3(s.x1)}, ${f3(s.y1)}, ${f3(s.z1)}, ${f3(s.x2)}, ${f3(s.y2)}, ${f3(s.z2)}, ${s.rM.toFixed(4)})`);
     });
@@ -2517,7 +2960,38 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       _r3dShowToast(`ดาวน์โหลด ${filename} แล้ว — เปิด SketchUp Desktop > Extensions > Developer > Ruby Console แล้วรัน load '...'`);
     }
-    return { filename, script, segmentCount: data.segments.length, boxCount: data.concreteBoxes.length, sizeBytes: script.length };
+    return { filename, script, segmentCount: allSegs.length, boxCount: data.concreteBoxes.length, sizeBytes: script.length };
+  }
+
+  function _r3dExpandAllSegments(data) {
+    const out = Array.isArray(data.segments) ? data.segments.slice() : [];
+    if (Array.isArray(data.bentBars)) {
+      data.bentBars.forEach(bb => {
+        const rM = Math.max(0.004, (bb.dM || 0.012) * 0.5);
+        for (let i = 0; i < bb.pts.length - 1; i++) {
+          const a = bb.pts[i], b = bb.pts[i + 1];
+          out.push({ x1: a[0], y1: a[1], z1: a[2], x2: b[0], y2: b[1], z2: b[2], rM, group: bb.group });
+        }
+      });
+    }
+    if (Array.isArray(data.stirrups)) {
+      data.stirrups.forEach(st => {
+        const hw = st.wM * 0.5, hh = st.hM * 0.5;
+        const rM = Math.max(0.003, (st.dM || 0.006) * 0.5);
+        const c = (sx, sy) => [
+          st.cx + st.ax * (sx * hw) + st.bx * (sy * hh),
+          st.cy + st.ay * (sx * hw) + st.by * (sy * hh),
+          st.cz + st.az * (sx * hw) + st.bz * (sy * hh)
+        ];
+        const p1 = c(-1, 1), p2 = c(1, 1), p3 = c(1, -1), p4 = c(-1, -1);
+        const g = st.group || 'stirrup';
+        out.push({ x1: p1[0], y1: p1[1], z1: p1[2], x2: p2[0], y2: p2[1], z2: p2[2], rM, group: g });
+        out.push({ x1: p2[0], y1: p2[1], z1: p2[2], x2: p3[0], y2: p3[1], z2: p3[2], rM, group: g });
+        out.push({ x1: p3[0], y1: p3[1], z1: p3[2], x2: p4[0], y2: p4[1], z2: p4[2], rM, group: g });
+        out.push({ x1: p4[0], y1: p4[1], z1: p4[2], x2: p1[0], y2: p1[1], z2: p1[2], rM, group: g });
+      });
+    }
+    return out;
   }
 
   // ===========================================================================
@@ -2611,7 +3085,7 @@
 
     // Bake rebar segments per color group into standard Meshes (100% GLTFExporter r128 compatible)
     const byGroup = {};
-    data.segments.forEach(s => {
+    _r3dExpandAllSegments(data).forEach(s => {
       if (!byGroup[s.group]) byGroup[s.group] = [];
       byGroup[s.group].push(s);
     });
@@ -2654,6 +3128,8 @@
   }
 
   // Expose classic global API
+  _r3dGetCircularArcClass();
+  window.buildFilletedPath = buildFilletedPath;
   window.R3D_COLORS = R3D_COLORS;
   window.r3dState = r3dState;
   window.collectModelRebarData3D = collectModelRebarData3D;

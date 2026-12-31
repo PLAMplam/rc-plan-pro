@@ -474,3 +474,16 @@
   - `runInternalSelfAudit()` = `4/4`, `calculateBOQ()` = `6,684.578 kg` / `65.499 m³` (`0.00` diff), Roof QTO unchanged (`1,692.54 kg` framing / `1,739.97 kg` grand total).
   - Programmatic 3D soffit-plane & bounding-box check across 6 combinations (`gable`/`hip`/`monopitch` × `rc`/`steel_2c` × `inset 9mm`/`full 12mm`) passed with `0` penetration violations (`minRingY = 6.434`, `minTieY = 6.434`, `minRafterSoffitOverPlate >= 6.449 >= yPlateTop = 6.434`).
   - Visual close-up inspection (`v1100_3d_roof_seated_closeup.png`, `v1100_3d_roof_steel_ring_closeup.png`) confirmed zero clipping and clean vertical stacking; mobile `390×844` `0` overflow, `0` console/page errors.
+
+## v11.01 (schemaVersion: 193) — True 3D Filleted Rebar & 135° Rounded Stirrups (`CircularArcCurve3` + Adaptive Tube `InstancedMesh`)
+- **Geometry Engine (`render/rebar-3d.js`):**
+  - Added `CircularArcCurve3 extends THREE.Curve` (true 3D circular arc interpolation with orthonormal `(u, v)` basis and `sweep` angle) and `buildFilletedPath(rawPoints, bendRadius)` (`THREE.CurvePath` combining `LineCurve3` + `CircularArcCurve3` with tangent clamping `tanDist <= 0.45 * min(len1, len2)`).
+  - Built `_r3dBuildAdaptiveTubeGeo(path, radius, radialSegs, arcSegs)` packing exact smooth circular segments (`4–6` segs) into every `CircularArcCurve3` while using `1` segment per straight `LineCurve3` (preventing diagonal chord-cutting on long beams while keeping triangle count lightweight on mobile).
+  - **Rounded 135° Stirrups:** Built closed stirrups with 4 rounded corners (`R = max(0.015, 2.5d)`), alternating 135° seismic hooks (`tail >= max(6d, 75 mm)`), and `±0.65d` longitudinal offset at the overlap corner for zero Z-fighting. Cached `1` geometry per unique `(w, h, d)` and rendered **2,607 stirrups in 8 `InstancedMesh` draw calls**.
+  - **Filleted Bent Rebars & Beam-End 90° Hooks:** Routed primary/secondary beam hooked bars, column cranked/roof-hooked bars, pedestal dowels, and ST-01 stair bars through `buildFilletedPath` with EIT/ACI centerline bend radius `(d <= 16 mm ? 3.5 : 4.5) * d`, cached via `InstancedMesh` (**488 bent bars in 69 `InstancedMesh` draw calls**). Clamped beam-end 90° hook leg `hk = min(12d + R, innerH / 2 - 0.015)` to maintain a crisp **`30 mm` vertical gap** between opposing top/bottom hook tips with zero cover violation.
+  - Preserved SketchUp `.rb` (`14,054` expanded segments) and `.glb` export compatibility via `_r3dExpandAllSegments(data)`.
+- **Verification:**
+  - `node --check sw.js core/*.js render/*.js`, `22/22` balanced `<script>` tags, `0` ES modules, `cmp -s index.html RC_Plan_Pro_v11.01.html` pass.
+  - `runInternalSelfAudit()` = `4/4`, `calculateBOQ()` = `6,684.578 kg` / `65.499 m³` (`0.00` diff), Roof QTO unchanged (`1,692.54 kg` framing / `1,739.97 kg` grand total).
+  - `CircularArcCurve3` unit test `maxRadiusErr = 0.000000`, `52` beam-end hook pairs verified `minVerticalTipGapMm = 30.0 mm`, `0` plain rebar meshes, mobile `390×844` `0` overflow, `0` console/page errors.
+  - Visual close-up inspection (`v1101_beam_end_fillet_closeup.png`, `v1101_beam_end_oblique_closeup.png`) confirmed razor-sharp 90° circular beam-end hooks, clean 30 mm tip gap, and zero-Z-fighting 135° stirrups.
