@@ -1006,10 +1006,13 @@
             <input id="slab-elev" type="number" step="0.05" value="0.00" onchange="saveFloorMemory()" class="w-full border rounded px-1.5 py-1 font-mono" />
           </div>
         </div>
-        <div class="flex items-center justify-between gap-2 bg-blue-50/60 border border-blue-200 rounded-lg px-2 py-1 text-[10.5px]">
-          <label for="slab-dl" class="font-bold text-blue-900 shrink-0">น้ำหนักพื้น DL (กก./ม²):</label>
-          <input id="slab-dl" type="number" step="10" min="0" max="2500" value="240" onchange="saveFloorMemory()" class="w-20 border border-blue-300 rounded px-1.5 py-0.5 font-mono font-bold text-right text-slate-900 bg-white" />
-          <span id="slab-dl-hint" class="text-[9.5px] font-mono text-blue-700 whitespace-nowrap">= 24 × 10 ซม.</span>
+        <div class="space-y-1 bg-blue-50/60 border border-blue-200 rounded-lg px-2 py-1 text-[10.5px]">
+          <div class="flex items-center justify-between gap-2">
+            <label for="slab-dl" class="font-bold text-blue-900 shrink-0">น้ำหนักพื้น DL (กก./ม²):</label>
+            <input id="slab-dl" type="number" step="10" min="0" max="2500" value="240" onchange="saveFloorMemory()" class="w-20 border border-blue-300 rounded px-1.5 py-0.5 font-mono font-bold text-right text-slate-900 bg-white" />
+            <span id="slab-dl-hint" class="text-[9.5px] font-mono text-blue-700 whitespace-nowrap">= 24 × 10 ซม.</span>
+          </div>
+          <div class="text-[9px] text-slate-500 leading-tight">งานเก่าที่เคยเปลี่ยนความหนาพื้น ต้องตรวจช่อง DL เอง โปรแกรมไม่แก้ค่าเดิมให้</div>
         </div>
         <div id="slab-rebar-box" class="bg-emerald-50/70 border border-emerald-200 rounded-lg p-1.5 space-y-1">
           <span class="text-[10px] font-bold text-emerald-900 block">🔩 เหล็กเสริมพื้น (หลัก &amp; กันร้าว ≥ Ø8 มม.)</span>

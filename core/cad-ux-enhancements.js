@@ -89,14 +89,26 @@
     const modeRaw = typeEl ? (typeEl.value.split('|')[4] || 'auto') : 'auto';
     const rawVal = parseFloat(thickEl.value);
     const thickM = modeRaw === 'roof' ? 0 : (Number.isFinite(rawVal) && rawVal >= 0 ? rawVal : 0.10);
-    const autoDl = uxCalcSlabAutoDL(thickM);
+    const newAutoDl = uxCalcSlabAutoDL(thickM);
 
-    dlEl.value = String(autoDl);
+    const prevThickM = thickEl.dataset.prevThickM !== undefined ? parseFloat(thickEl.dataset.prevThickM) : thickM;
+    const prevAutoDl = uxCalcSlabAutoDL(Number.isFinite(prevThickM) ? prevThickM : thickM);
+    const curDl = parseFloat(dlEl.value);
+
+    let nextDl = newAutoDl;
+    let isDeltaShifted = false;
+    if (modeRaw !== 'roof' && Number.isFinite(curDl) && Math.abs(curDl - prevAutoDl) > 1) {
+      nextDl = Math.max(0, Math.round(curDl + (newAutoDl - prevAutoDl)));
+      isDeltaShifted = true;
+    }
+
+    thickEl.dataset.prevThickM = String(thickM);
+    dlEl.value = String(nextDl);
     if (hintEl) {
       const cm = (thickM * 100).toFixed(thickM * 100 % 1 === 0 ? 0 : 1);
       hintEl.textContent = modeRaw === 'roof'
         ? 'หลังคา = 0 กก./ม²'
-        : `= 24 × ${cm} ซม.`;
+        : (isDeltaShifted ? `ปรับ DL ตามความหนาอัตโนมัติ (${cm} ซม.)` : `= 24 × ${cm} ซม.`);
     }
     if (!skipSave && typeof saveFloorMemory === 'function') {
       saveFloorMemory();
@@ -132,9 +144,31 @@
   function uxUpdateColScopeCount() {
     const scopeEl = document.getElementById('ux-col-scope');
     const countEl = document.getElementById('ux-col-count');
-    if (!scopeEl || !countEl || uxState.selectedColIdx < 0) return;
-    const matched = uxGetColumnScopeIndices(uxState.selectedColIdx, scopeEl.value || 'single');
-    countEl.textContent = `กระทบ ${matched.length} ต้น`;
+    if (!scopeEl || uxState.selectedColIdx < 0) return;
+
+    const c = (typeof columns !== 'undefined' && columns[uxState.selectedColIdx]) ? columns[uxState.selectedColIdx] : null;
+    const tag = c ? (c.tag || 'C1') : 'C1';
+    const nSingle = uxGetColumnScopeIndices(uxState.selectedColIdx, 'single').length;
+    const nStack = uxGetColumnScopeIndices(uxState.selectedColIdx, 'stack').length;
+    const nFloor = uxGetColumnScopeIndices(uxState.selectedColIdx, 'floor').length;
+    const nBldg = uxGetColumnScopeIndices(uxState.selectedColIdx, 'building').length;
+    const nSame = uxGetColumnScopeIndices(uxState.selectedColIdx, 'sameType').length;
+
+    const labels = {
+      single: `เฉพาะต้นนี้ (${nSingle} ต้น)`,
+      stack: `แนวนี้ทุกชั้น (${nStack} ต้น)`,
+      floor: `ทุกต้นในชั้นนี้ (${nFloor} ต้น)`,
+      building: `ทุกต้นทั้งอาคาร (${nBldg} ต้น)`,
+      sameType: `เฉพาะต้นที่เป็น Type เดียวกัน ${tag} (${nSame} ต้น)`
+    };
+    Array.from(scopeEl.options).forEach((opt) => {
+      if (labels[opt.value]) opt.textContent = labels[opt.value];
+    });
+
+    if (countEl) {
+      const matched = uxGetColumnScopeIndices(uxState.selectedColIdx, scopeEl.value || 'single');
+      countEl.textContent = `กระทบ ${matched.length} ต้น`;
+    }
   }
 
   function uxHideColumnBar(redraw) {
@@ -170,9 +204,6 @@
     const dEl = document.getElementById('ux-col-d');
     if (wEl) wEl.value = String(Math.round((Number(c.w) || 0.20) * 100));
     if (dEl) dEl.value = String(Math.round((Number(c.d) || 0.20) * 100));
-
-    const optSame = document.getElementById('ux-col-scope-sametype');
-    if (optSame) optSame.textContent = `เฉพาะ Type เดียวกัน (${c.tag || 'C1'})`;
 
     uxUpdateColScopeCount();
     bar.classList.remove('hidden');
