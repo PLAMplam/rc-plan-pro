@@ -351,6 +351,20 @@
   - Playwright (`task-1692`, `1280×800` + `390×844`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` (`0.00` diff), `slabBeamHooks = 416`, `slabContinuousEdges = 42`, `psDowels = 14`, `stairRebarSegments = 302`, `stairScissorPairs = 8`, `stairStarterCount = 16`, `instancedMeshes = 7` (`<= 7`), Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors.
   - Visually confirmed via `v1091_slab_beam_ext_closeup.png` and `v1091_stair_st01_scissor_starter_closeup.png`.
 
+## 2026-12-31 — BIM Phase 2: 2D Roof Framing Plan SVG A3 Sheet (`v10.92`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes (`render/roof-plan-2d.js`, `index.html`, `RC_Plan_Pro_v10.92.html`, `sw.js`, `manifest.json`, `render/svg-sheet.js`):**
+  - Created classic global script `render/roof-plan-2d.js` (precached in `sw.js` `rc-plan-pro-v10.92`):
+    - `renderRoofPlan2DSVG(options)` renders a print-ready A3 landscape CAD-style SVG (`viewBox="0 0 1190 842"`) driven directly by `calculateRoofSteelModel()` (100% synced with 3D `roofSteelGroup` & Roof QTO across `gable`, `hip`, and `monopitch`).
+    - Renders grid lines & bubbles (`A, B, C...` / `1, 2, 3...`), bay & overall dimensions, outer eave dashed perimeter with 4-side overhang dimensions, ring beam outline & elevation, distinct member weights (`2×C` double-line ridge, hip rafters, rafters, toggleable purlins, `☒` king post markers), down-slope `SLOPE <pitch>°` arrows, non-overlapping representative leader callouts, Legend, compact Roof QTO panel, `NOT FOR ISSUE` notes, and standard CAD Title Block (`S-RF01`).
+    - Modal controller (`openRoofPlan2DModal`, `rp2dSetRoofType`, `rp2dRender`, `rp2dExportSVG`, `rp2dPrintSVG`, `rp2dJumpToEditSections`).
+  - Wired `#rp2d-modal`, `#rp2d-nav-btn` under `📐 แบบขยาย`, and `#rs-btn-plan2d` inside `#rs-modal` header in `index.html`.
+  - Bumped `v10.91` → `v10.92` (`schemaVersion: 184`), synced `index.html` ↔ `RC_Plan_Pro_v10.92.html`, removed `RC_Plan_Pro_v10.91.html`, updated `sw.js`, `manifest.json`, `render/svg-sheet.js`.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js` + inline `<script>` checks (`21/21` balanced, `0` ES modules), `cmp -s index.html RC_Plan_Pro_v10.92.html`, `git diff core/rc-design.js` empty.
+  - Playwright (`1280×800` + `390×844`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` (`0.00` diff), `gable` (`18` purlins / `0` when toggled OFF, `26` rafters, `2` ridge lines, `4` king posts, `2` slopes), square `hip` (`4` hips, `4` slopes), rectangular `12×8 m` `hip` (`2` central ridge lines, `4` hips, `38` rafters, `28` purlins, `4` slopes), `monopitch` (`1` slope), `0` `NaN`/`Infinity`, Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors (fixed SVG `height="auto"` attribute → CSS style).
+  - Visually confirmed via `v1092_roof_plan_2d_gable.png`, `v1092_roof_plan_2d_hip_rect.png`, and `v1092_roof_plan_2d_mobile.png`.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
