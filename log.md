@@ -274,6 +274,16 @@
   - `runInternalSelfAudit()` → `4/4 passed`, BOQ baseline `6,684.578 kg` / `65.499 m³` (`0.00` diff).
   - Playwright E2E (`task-1439`): UX 1 (`"3"` → `"35"` mid-typing intact), UX 2 (5 scopes `1/3/16/48/24` + batch `35×35` applied to 3-floor stack), UX 3 (3 beams batch-changed to `B2`), UX 4 (`0.20 m → 480`, `S2 0.12 m → 288`), Mobile `390×844` `0` overflow, `0` console/page errors.
 
+## 2026-12-31 — 3D Rebar Audit Round 1: Secondary–Primary Beam Layering, Hanger Stirrups & Column Continuity (`v10.85.2`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes (`render/rebar-3d.js`, `sw.js`):**
+  - **Secondary–Primary Beam (`SB-PB`):** Detect supporting primary beam(s) at each SB end; enforce exact bar-layering (`SB` top bar strictly under `PB` top bar, `SB` bottom bar strictly on top of `PB` bottom bar even on flush-depth beams); added missing 90° **UP** bottom hooks tucked 18 mm inside top DOWN hooks; added **Hanger Stirrups** (3 closed `>= RB9` loops @ 6 cm on BOTH faces of every supporting PB intersection); updated beam stirrup counts to `Math.ceil(len / spacing) + 1` per `RULES.md` §2.
+  - **Floating Column Fix (Transfer Column & Single-Floor Continuity):** Columns on `floor >= 1` with no column below (Transfer Columns) now descend into the supporting beam (`yBot - beamH + 0.055`) with 90° inward anchorage hooks; single-floor mode (`floorFilter !== 'all'`) extends column bars down through the beam joint core with tightened joint shear ties (`<= 10 cm`) so columns never appear floating above beams.
+  - Bumped `sw.js` cache key to `rc-plan-pro-v10.85.2`.
+- **Verified By:**
+  - `node --check render/rebar-3d.js sw.js`, `cmp -s index.html RC_Plan_Pro_v10.85.html`, `git diff core/rc-design.js` empty.
+  - Playwright 3D geometry check: flush `SB1 (0.15×0.40)` on `PB (0.20×0.40)` → `sbTopY (3.117) < pbTopY (3.136)`, `sbBotY (2.885) > pbBotY (2.864)`, `8` vertical end hooks (4 down + 4 up), `12` hanger stirrup loops (3/side × 2 sides × 2 ends); Transfer Column `C2 (6-DB16)` descends to `y = 2.855 m` with `6` 90° inward base hooks; single-floor `floorFilter: 2` extends to `2.840 m`; BOQ `6,684.578 kg` unchanged (`0.00` diff); `0` errors.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**

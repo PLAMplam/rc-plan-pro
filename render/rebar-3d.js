@@ -469,8 +469,37 @@
       });
     }
 
+    // Helper: max beam depth (m) at node (fl, ci, cj) including beams passing mid-span (transfer beams)
+    const getMaxBeamDepthAt = (fl, ci, cj) => {
+      if (typeof beams === 'undefined' || !Array.isArray(beams)) return 0;
+      const px = gx[ci], pz = gy[cj];
+      if (px == null || pz == null) return 0;
+      let maxH = 0;
+      for (let idx = 0; idx < beams.length; idx++) {
+        const b = beams[idx];
+        if (!b || Number(b.floor) !== fl || !b.start || !b.end) continue;
+        const bx1 = gx[b.start.i], bz1 = gy[b.start.j];
+        const bx2 = gx[b.end.i], bz2 = gy[b.end.j];
+        if (bx1 == null || bz1 == null || bx2 == null || bz2 == null) continue;
+        const dx = bx2 - bx1, dz = bz2 - bz1;
+        const l2 = dx * dx + dz * dz;
+        let dist = 999;
+        if (l2 > 1e-6) {
+          const t = Math.max(0, Math.min(1, ((px - bx1) * dx + (pz - bz1) * dz) / l2));
+          dist = Math.hypot(px - (bx1 + t * dx), pz - (bz1 + t * dz));
+        }
+        if (dist <= 0.25) {
+          const parts = String(b.size || '0.20x0.40').split('x').map(Number);
+          const bh = parts[1] || 0.40;
+          if (bh > maxH) maxH = bh;
+        }
+      }
+      return maxH;
+    };
+
     // -------------------------------------------------------------------------
     // B) COLUMNS (floors >= 1, plus any standalone floor-0 pedestal without footing)
+    //    Includes Transfer-Column 90-deg base anchorage & single-floor joint continuity
     // -------------------------------------------------------------------------
     if (typeof columns !== 'undefined' && Array.isArray(columns)) {
       columns.forEach(c => {
@@ -500,12 +529,30 @@
           else pts.push([0, -hz], [0, hz]);
         }
 
+        const hasColBelow = colMap.has(`${c.floor - 1}_${c.i}_${c.j}`) || (c.floor === 1 && pedestalGeneratedAt.has(`${c.i}_${c.j}`));
         const hasColAbove = colMap.has(`${c.floor + 1}_${c.i}_${c.j}`);
         const isRoofTerm = !hasColAbove || (c.floor + 1 >= roofFl);
+        const beamHAtBase = c.floor >= 1 ? getMaxBeamDepthAt(c.floor, c.i, c.j) : 0;
+        const beamHAtTop = getMaxBeamDepthAt(c.floor + 1, c.i, c.j);
+
+        // Prevent floating columns:
+        // - Transfer column (!hasColBelow on floor >= 1): descend into supporting beam + 90-deg hooks
+        // - Single-floor view (floorFilter !== 'all'): extend down through beam joint core
+        const isTransferCol = (c.floor >= 1) && !hasColBelow && beamHAtBase > 0;
+        const barBotY = isTransferCol
+          ? (yBot - beamHAtBase + 0.055)
+          : ((c.floor >= 1 && floorFilter !== 'all' && beamHAtBase > 0) ? (yBot - beamHAtBase + 0.04) : yBot);
         const barTopY = isRoofTerm ? (yTop - 0.06) : (yTop + 0.65);
 
         pts.forEach(([ox, oz]) => {
-          pushSeg(cx + ox, yBot, cz + oz, cx + ox, barTopY, cz + oz, mInfo.mm, 'column');
+          pushSeg(cx + ox, barBotY, cz + oz, cx + ox, barTopY, cz + oz, mInfo.mm, 'column');
+          if (isTransferCol) {
+            // 90-deg inward anchorage hook inside transfer beam core
+            const dxIn = ox === 0 ? 0 : (ox > 0 ? -1 : 1);
+            const dzIn = oz === 0 ? 0 : (oz > 0 ? -1 : 1);
+            const hkBase = Math.min(0.22, Math.max(0.14, 12 * mInfo.mm / 1000));
+            pushSeg(cx + ox, barBotY, cz + oz, cx + ox + dxIn * hkBase * 0.72, barBotY, cz + oz + dzIn * hkBase * 0.72, mInfo.mm, 'column');
+          }
           if (isRoofTerm) {
             // 90-deg inward bend into terminating beam joint
             const dxIn = ox === 0 ? 0 : (ox > 0 ? -1 : 1);
@@ -519,12 +566,14 @@
           const tieW = 2 * hx + 0.012, tieL = 2 * hz + 0.012;
           const lo = Math.min(h * 0.30, Math.max(0.45, h / 6));
           const sEnd = Math.max(0.08, Math.min(tInfo.spaceM, 0.12));
+          const sJoint = Math.max(0.075, Math.min(sEnd, 0.10));
           const sMid = Math.max(sEnd, tInfo.spaceM);
-          let y = yBot + 0.06;
+          let y = barBotY + 0.05;
           while (y < yTop - 0.04) {
             pushClosedRectH(cx, y, cz, tieW, tieL, tInfo.mm, 'stirrup');
+            const inJoint = (beamHAtTop > 0 && y >= yTop - beamHAtTop) || (y < yBot);
             const inEnd = (y - yBot <= lo) || (yTop - y <= lo);
-            y += inEnd ? sEnd : sMid;
+            y += inJoint ? sJoint : (inEnd ? sEnd : sMid);
           }
         }
       });
@@ -533,6 +582,7 @@
     // -------------------------------------------------------------------------
     // C) PRIMARY BEAMS (X = red #dc2626, Y = orange #d97706, 4-leg stirrups)
     // -------------------------------------------------------------------------
+    const pbRecords = [];
     if (typeof beams !== 'undefined' && Array.isArray(beams)) {
       beams.forEach(b => {
         if (!b.start || !b.end) return;
@@ -570,6 +620,12 @@
         const yTopBar = yTop - cov - stir.mm / 1000 - top.mm / 2000 - layerDropY;
         const yBotBar = yBot + cov + stir.mm / 1000 + bot.mm / 2000 + layerDropY;
         const halfCoreW = Math.max(0.03, bw / 2 - cov - stir.mm / 1000 - Math.max(top.mm, bot.mm) / 2000);
+
+        pbRecords.push({
+          fl, x1, z1, x2, z2, dx, dz, len, ux, uz, nx, nz, isX,
+          bw, bh, yTop, yBot, yTopBar, yBotBar,
+          topMm: top.mm, botMm: bot.mm, stirMm: stir.mm, cov
+        });
 
         const spread = (n) => {
           if (n <= 1) return [0];
@@ -617,7 +673,7 @@
           if (isTerm2) pushSeg(exP, yBotBar, ezP, exP, yBotBar + hkBot, ezP, bot.mm, group);
         });
 
-        // Closed Stirrups (with 4-leg inner ring when ACI 318 lateral support rule triggers!)
+        // Closed Stirrups (RULES.md §2: ceil(span/spacing)+1; 4-leg inner ring when ACI 318 triggers)
         if (includeStirrups) {
           const stHW = Math.max(0.04, bw / 2 - cov);
           const stYT = yTop - cov, stYB = yBot + cov;
@@ -626,9 +682,9 @@
             : { legs: 2, hasInner: false };
           const inHW = legInfo.hasInner ? (legInfo.innerW / 2000) : 0;
           const sStep = Math.max(0.10, stir.spaceM);
-          const count = Math.min(48, Math.max(2, Math.floor(len / sStep)));
-          for (let k = 1; k < count; k++) {
-            const t = k / count;
+          const count = Math.min(64, Math.max(2, Math.ceil(len / sStep) + 1));
+          for (let k = 1; k < count - 1; k++) {
+            const t = k / (count - 1);
             const px = x1 + dx * t, pz = z1 + dz * t;
             // Outer closed loop
             pushSeg(px - nx * stHW, stYT, pz - nz * stHW, px + nx * stHW, stYT, pz + nz * stHW, stir.mm, 'stirrup');
@@ -648,8 +704,29 @@
     }
 
     // -------------------------------------------------------------------------
-    // D) SECONDARY BEAMS (#2563eb) — top under PB top, bottom over PB bottom
+    // D) SECONDARY BEAMS (#2563eb) — STRICT ACI 318 LAYERING + HANGER STIRRUPS
+    //    - SB top bars pass strictly UNDER PB top bars (90-deg DOWN hooks)
+    //    - SB bottom bars rest strictly ON TOP OF PB bottom bars (90-deg UP hooks)
+    //    - Hanger stirrups (3 loops/side @ 6cm) wrap supporting PB on BOTH faces
     // -------------------------------------------------------------------------
+    let hangerStirrupLoops = 0;
+    const findSupportingPB = (fl, px, pz, sbIsX) => {
+      let best = null, bestD = 999;
+      for (let i = 0; i < pbRecords.length; i++) {
+        const pb = pbRecords[i];
+        if (pb.fl !== fl || pb.isX === sbIsX) continue;
+        const t = Math.max(0, Math.min(1, ((px - pb.x1) * pb.dx + (pz - pb.z1) * pb.dz) / (pb.len * pb.len)));
+        const projX = pb.x1 + pb.dx * t;
+        const projZ = pb.z1 + pb.dz * t;
+        const d = Math.hypot(px - projX, pz - projZ);
+        if (d <= pb.bw * 0.5 + 0.18 && d < bestD) {
+          bestD = d;
+          best = { pb, tAlong: t * pb.len, projX, projZ };
+        }
+      }
+      return best;
+    };
+
     if (typeof secondaryBeams !== 'undefined' && Array.isArray(secondaryBeams)) {
       secondaryBeams.forEach(sb => {
         const fl = Number(sb.floor);
@@ -672,32 +749,103 @@
         const bot = _r3dParseBar(sb.botBar || '2-DB16', 2, 'DB16');
         const stir = _r3dParseTie(sb.stirrup || 'RB6@0.15', 'RB6', 0.15);
         const cov = 0.03;
-        const nx = -dz / len, nz = dx / len;
-        const halfCW = Math.max(0.025, bw / 2 - cov - stir.mm / 1000 - 0.008);
-        // Layer SB bars strictly inside PB top/bottom bars
-        const yTopBar = yTop - cov - 0.028;
-        const yBotBar = yBot + cov + 0.028;
+        const ux = dx / len, uz = dz / len;
+        const nx = -uz, nz = ux;
+        const halfCW = Math.max(0.025, bw / 2 - cov - stir.mm / 1000 - Math.max(top.mm, bot.mm) / 2000);
+        const spreadSB = (n) => {
+          if (n <= 1) return [0];
+          const arr = [];
+          for (let k = 0; k < n; k++) arr.push(-halfCW + (2 * halfCW * k) / (n - 1));
+          return arr;
+        };
 
-        [-halfCW, halfCW].forEach(off => {
-          pushSeg(x1 + nx * off, yTopBar, z1 + nz * off, x2 + nx * off, yTopBar, z2 + nz * off, top.mm, 'secBeam');
-          pushSeg(x1 + nx * off, yBotBar, z1 + nz * off, x2 + nx * off, yBotBar, z2 + nz * off, bot.mm, 'secBeam');
-          // End hooks into primary beam
-          pushSeg(x1 + nx * off, yTopBar, z1 + nz * off, x1 + nx * off, yTopBar - 0.16, z1 + nz * off, top.mm, 'secBeam');
-          pushSeg(x2 + nx * off, yTopBar, z2 + nz * off, x2 + nx * off, yTopBar - 0.16, z2 + nz * off, top.mm, 'secBeam');
+        // Detect supporting primary beams at both ends
+        const sup1 = findSupportingPB(fl, x1, z1, isX);
+        const sup2 = findSupportingPB(fl, x2, z2, isX);
+
+        // Enforce exact bar-layering geometry against supporting primary beams:
+        // SB top bar strictly UNDER PB top bar; SB bottom bar strictly ON TOP OF PB bottom bar
+        let yTopBar = yTop - cov - stir.mm / 1000 - top.mm / 2000;
+        let yBotBar = yBot + cov + stir.mm / 1000 + bot.mm / 2000;
+        [sup1, sup2].forEach(sup => {
+          if (!sup) return;
+          const pb = sup.pb;
+          const maxTopUnderPB = pb.yTopBar - pb.topMm / 2000 - top.mm / 2000 - 0.005;
+          const minBotOverPB = pb.yBotBar + pb.botMm / 2000 + bot.mm / 2000 + 0.005;
+          if (maxTopUnderPB < yTopBar) yTopBar = maxTopUnderPB;
+          if (minBotOverPB > yBotBar) yBotBar = minBotOverPB;
+        });
+        if (yTopBar < yBotBar + 0.04) {
+          yTopBar = yBotBar + 0.04;
+        }
+
+        // Extend ends slightly into far side of PB core (respecting PB side cover)
+        const ext1 = sup1 ? Math.max(0, sup1.pb.bw * 0.5 - cov - sup1.pb.stirMm / 1000 - 0.012) : 0;
+        const ext2 = sup2 ? Math.max(0, sup2.pb.bw * 0.5 - cov - sup2.pb.stirMm / 1000 - 0.012) : 0;
+        const ax1 = x1 - ux * ext1, az1 = z1 - uz * ext1;
+        const ax2 = x2 + ux * ext2, az2 = z2 + uz * ext2;
+        // Tuck bottom UP-hook 18 mm inside top DOWN-hook leg
+        const bx1 = ax1 + ux * 0.018, bz1 = az1 + uz * 0.018;
+        const bx2 = ax2 - ux * 0.018, bz2 = az2 - uz * 0.018;
+
+        const hkTop = Math.min(Math.max(0.12, yTopBar - yBotBar - 0.02), Math.max(0.16, 12 * top.mm / 1000));
+        const hkBot = Math.min(Math.max(0.12, yTopBar - yBotBar - 0.02), Math.max(0.15, 12 * bot.mm / 1000));
+
+        // Top bars + 90-deg DOWN hooks
+        spreadSB(top.n).forEach(off => {
+          const sx = ax1 + nx * off, sz = az1 + nz * off;
+          const exP = ax2 + nx * off, ezP = az2 + nz * off;
+          pushSeg(sx, yTopBar, sz, exP, yTopBar, ezP, top.mm, 'secBeam');
+          pushSeg(sx, yTopBar, sz, sx, yTopBar - hkTop, sz, top.mm, 'secBeam');
+          pushSeg(exP, yTopBar, ezP, exP, yTopBar - hkTop, ezP, top.mm, 'secBeam');
+        });
+
+        // Bottom bars (resting ON TOP OF PB bottom bars) + 90-deg UP hooks
+        spreadSB(bot.n).forEach(off => {
+          const sx = bx1 + nx * off, sz = bz1 + nz * off;
+          const exP = bx2 + nx * off, ezP = bz2 + nz * off;
+          pushSeg(sx, yBotBar, sz, exP, yBotBar, ezP, bot.mm, 'secBeam');
+          pushSeg(sx, yBotBar, sz, sx, yBotBar + hkBot, sz, bot.mm, 'secBeam');
+          pushSeg(exP, yBotBar, ezP, exP, yBotBar + hkBot, ezP, bot.mm, 'secBeam');
         });
 
         if (includeStirrups) {
+          // Regular SB stirrups (RULES.md §2: ceil(span/spacing)+1)
           const stHW = Math.max(0.03, bw / 2 - cov);
           const stYT = yTop - cov, stYB = yBot + cov;
-          const cnt = Math.min(36, Math.max(2, Math.floor(len / Math.max(0.12, stir.spaceM))));
-          for (let k = 1; k < cnt; k++) {
-            const t = k / cnt;
+          const cnt = Math.min(48, Math.max(2, Math.ceil(len / Math.max(0.10, stir.spaceM)) + 1));
+          for (let k = 1; k < cnt - 1; k++) {
+            const t = k / (cnt - 1);
             const px = x1 + dx * t, pz = z1 + dz * t;
             pushSeg(px - nx * stHW, stYT, pz - nz * stHW, px + nx * stHW, stYT, pz + nz * stHW, stir.mm, 'stirrup');
             pushSeg(px + nx * stHW, stYT, pz + nz * stHW, px + nx * stHW, stYB, pz + nz * stHW, stir.mm, 'stirrup');
             pushSeg(px + nx * stHW, stYB, pz + nz * stHW, px - nx * stHW, stYB, pz - nz * stHW, stir.mm, 'stirrup');
             pushSeg(px - nx * stHW, stYB, pz - nz * stHW, px - nx * stHW, stYT, pz - nz * stHW, stir.mm, 'stirrup');
           }
+
+          // Hanger Stirrups (ปลอกแขวน / ปลอกถี่ขนาบข้างจุดฝาก) on BOTH faces of supporting PB
+          [sup1, sup2].forEach(sup => {
+            if (!sup) return;
+            const pb = sup.pb;
+            const hDia = Math.max(9, pb.stirMm); // min RB9 closed hanger stirrup
+            const pbHW = Math.max(0.04, pb.bw / 2 - pb.cov);
+            const pbYT = pb.yTop - pb.cov, pbYB = pb.yBot + pb.cov;
+            const nEach = 3;
+            const stepM = 0.06; // 6 cm tight hanger spacing within hs/2
+            for (let sideSign of [-1, 1]) {
+              for (let hIdx = 0; hIdx < nEach; hIdx++) {
+                const distAlong = sup.tAlong + sideSign * (bw * 0.5 + 0.05 + hIdx * stepM);
+                if (distAlong < 0.04 || distAlong > pb.len - 0.04) continue;
+                const hxP = pb.x1 + pb.ux * distAlong;
+                const hzP = pb.z1 + pb.uz * distAlong;
+                pushSeg(hxP - pb.nx * pbHW, pbYT, hzP - pb.nz * pbHW, hxP + pb.nx * pbHW, pbYT, hzP + pb.nz * pbHW, hDia, 'stirrup');
+                pushSeg(hxP + pb.nx * pbHW, pbYT, hzP + pb.nz * pbHW, hxP + pb.nx * pbHW, pbYB, hzP + pb.nz * pbHW, hDia, 'stirrup');
+                pushSeg(hxP + pb.nx * pbHW, pbYB, hzP + pb.nz * pbHW, hxP - pb.nx * pbHW, pbYB, hzP - pb.nz * pbHW, hDia, 'stirrup');
+                pushSeg(hxP - pb.nx * pbHW, pbYB, hzP - pb.nz * pbHW, hxP - pb.nx * pbHW, pbYT, hzP - pb.nz * pbHW, hDia, 'stirrup');
+                hangerStirrupLoops++;
+              }
+            }
+          });
         }
       });
     }
@@ -736,7 +884,7 @@
       });
     }
 
-    return { segments, concreteBoxes };
+    return { segments, concreteBoxes, hangerStirrupLoops };
   }
 
   // ===========================================================================
