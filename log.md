@@ -315,6 +315,17 @@
   - `node --check sw.js core/*.js render/*.js`, `cmp -s index.html RC_Plan_Pro_v10.88.html`, `git diff core/rc-design.js` empty.
   - Playwright (`task-1570`): `crankCount = 136`, `minSlope = 6.0` (`<= 1:6` verified), `instancedMeshes = 5` (`<= 7`), `auditPass = true`, `boqRebar = 6,684.578 kg` (`0.00` diff), `0` errors; visually confirmed via `v1088_col_crank_closeup.png`.
 
+## 2026-12-31 — 3D Rebar Joint Detailing Round 3: Footing–Pedestal Joint (`v10.89`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes (`render/rebar-3d.js`, `sw.js`, `index.html`, `RC_Plan_Pro_v10.89.html`, `manifest.json`, `render/svg-sheet.js`):**
+  - **Perimeter Confining Hoops (`เหล็กรัดรอบฐานราก`):** Added 1–2 closed horizontal perimeter confining hoops on spread & multi-pile footings tying the 90° bent-up mat legs inside the `7.5 cm` side cover (and updated mat bar count to `ceil(span/spacing)+1` per `RULES.md` §2).
+  - **Exact Dowel Seating & Outward/Inward Hooks:** Pedestal starter dowels rest precisely on top of the footing mat top layer (`dowelSeatY = -1.447 m` above `matMinY = -1.475 m`, never piercing the `7.5 cm` bottom cover) with 90° outward hooks inside the `7.5 cm` side cover on wide spread/multi-pile footings (and inward hooks on narrow `0.50×0.50` F1 caps).
+  - **Holding Ties & GB Joint Ties:** Placed 2–3 pedestal holding ties (`ปลอกล็อกเดือยเสา`) inside the footing depth plus tightened ties (`≤ 10 cm`) inside the Grade Beam joint core.
+  - Bumped `v10.88` → `v10.89` (`schemaVersion: 181`), synced `index.html` ↔ `RC_Plan_Pro_v10.89.html`, removed `RC_Plan_Pro_v10.88.html`, updated `sw.js` (`rc-plan-pro-v10.89`), `manifest.json`, `render/svg-sheet.js`.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js`, `cmp -s index.html RC_Plan_Pro_v10.89.html`, `git diff core/rc-design.js` empty.
+  - Playwright (`task-1601`): `hasPerimeterHoop = true`, `dowelOnTopOfMat = true` (`-1.447 > -1.475`), `outwardInsideCover = true` (`0.268 <= 0.425`), `holdTiesInFooting = 2`, `instancedMeshes = 5`, `auditPass = true`, `boqRebar = 6,684.578 kg` (`0.00` diff), `0` errors; visually confirmed via `v1089_ftg_ped_closeup.png`.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**

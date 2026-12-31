@@ -388,15 +388,15 @@
             pushClosedRectH(fx, yr, fz, 2 * halfClearW + 0.012, 2 * halfClearL + 0.012, ringDiaMm, 'footing');
           }
         } else {
-          // Spread or Multi-pile footing bottom mat inside 7.5 cm side cover with 90-deg bent-up legs
+          // Spread or Multi-pile footing bottom mat inside 7.5 cm side cover with 90-deg bent-up legs + perimeter confining hoops
           const botInfo = _r3dParseBar(f.botBar ? `1-${f.botBar}` : '1-DB12', 1, 'DB12');
           const bSp = Math.max(0.10, parseFloat(f.botSpace) || 0.15);
           const halfCW = Math.max(0.12, (w - 2 * covSide) / 2);
           const halfCL = Math.max(0.12, (l - 2 * covSide) / 2);
           const yMat = pCount > 0 ? (yFootBot + pileEmbedM + covSide) : (yFootBot + covSide);
           const legH = Math.min(d - (yMat - yFootBot) - 0.06, Math.max(0.12, 12 * botInfo.mm / 1000));
-          const nX = Math.max(3, Math.min(11, Math.floor((2 * halfCL) / bSp) + 1));
-          const nZ = Math.max(3, Math.min(11, Math.floor((2 * halfCW) / bSp) + 1));
+          const nX = Math.max(3, Math.min(13, Math.ceil((2 * halfCL) / bSp) + 1));
+          const nZ = Math.max(3, Math.min(13, Math.ceil((2 * halfCW) / bSp) + 1));
           for (let k = 0; k < nX; k++) {
             const zo = -halfCL + (2 * halfCL * k) / Math.max(1, nX - 1);
             pushSeg(fx - halfCW, yMat, fz + zo, fx + halfCW, yMat, fz + zo, botInfo.mm, 'footing');
@@ -409,6 +409,14 @@
             pushSeg(fx + xo, yMat + 0.012, fz - halfCL, fx + xo, yMat + 0.012 + legH, fz - halfCL, botInfo.mm, 'footing');
             pushSeg(fx + xo, yMat + 0.012, fz + halfCL, fx + xo, yMat + 0.012 + legH, fz + halfCL, botInfo.mm, 'footing');
           }
+          // Perimeter confining hoops (เหล็กรัดรอบฐานราก) tying 90-deg bent-up legs inside 7.5 cm side cover
+          const hoopDiaMm = (f.tieBar && /DB12/i.test(f.tieBar)) ? 12 : 9;
+          const nHoops = d >= 0.45 ? 2 : 1;
+          for (let hIdx = 0; hIdx < nHoops; hIdx++) {
+            const frac = nHoops === 1 ? 0.82 : (0.45 + 0.45 * hIdx);
+            const yh = yMat + 0.012 + legH * frac;
+            pushClosedRectH(fx, yh, fz, 2 * halfCW + 0.010, 2 * halfCL + 0.010, hoopDiaMm, 'footing');
+          }
         }
 
         // GUARANTEED TRANSLUCENT PEDESTAL SHELL connecting footing top -> floor 1 grade beam base
@@ -419,7 +427,7 @@
         pushBox(fx, yFootTop + pedH / 2, fz, pDims.w, pedH, pDims.l, 'pedestal', ped.tag || 'PC1');
         pedestalGeneratedAt.add(`${f.i}_${f.j}`);
 
-        // Pedestal starter/main bars descending onto footing mat with inward/outward 90-deg hooks
+        // Pedestal starter/main bars resting precisely ON TOP OF footing mat with 90-deg outward/inward hooks
         const pMain = _r3dParseBar(ped.mainBar || '4-DB16', 4, 'DB16');
         const pTie = _r3dParseTie(ped.tieBar || 'RB6@0.15', 'RB6', 0.15);
         const pCov = 0.035;
@@ -431,9 +439,13 @@
         if (pMain.n >= 6) pedBarOffsets.push([0, -pHZ], [0, pHZ]);
         if (pMain.n >= 8) pedBarOffsets.push([-pHX, 0], [pHX, 0]);
 
-        const yMatSeat = (pCount === 1 && det && det.f1Basket)
-          ? (yFootBot + det.f1Basket.pileEmbedM + 0.024)
-          : (pCount > 0 ? (yFootBot + pileEmbedM + covSide + 0.024) : (yFootBot + covSide + 0.024));
+        const matBarDiaM = ((typeof BAR_DIA_MM !== 'undefined' && BAR_DIA_MM[f.botBar]) || 12) / 1000;
+        const pMainDiaM = (Number(pMain.mm) || 16) / 1000;
+        const yMatTopSurface = (pCount === 1 && det && det.f1Basket)
+          ? (yFootBot + det.f1Basket.pileEmbedM + 0.012 + matBarDiaM * 0.5)
+          : (pCount > 0 ? (yFootBot + pileEmbedM + covSide + 0.012 + matBarDiaM * 0.5) : (yFootBot + covSide + 0.012 + matBarDiaM * 0.5));
+        // Dowel horizontal hook centerline rests cleanly ON TOP OF the top mat layer (never piercing 7.5 cm cover)
+        const yMatSeat = yMatTopSurface + pMainDiaM * 0.5 + 0.002;
         const hookLenReq = Math.max(0.15, 12 * pMain.mm / 1000);
         const availOutX = (w / 2 - covSide) - pHX;
         const availOutZ = (l / 2 - covSide) - pHZ;
@@ -442,7 +454,7 @@
         const effHookZ = bendInward ? Math.min(hookLenReq, Math.max(0.07, pHZ * 1.45)) : Math.min(hookLenReq, availOutZ - 0.01);
         const pedLapM = Math.max(0.50, (40 * pMain.mm) / 1000);
         const colF1Above = colMap.get(`1_${f.i}_${f.j}`) || null;
-        const pedDbM = (Number(pMain.mm) || 16) / 1000;
+        const pedDbM = pMainDiaM;
         const pedBaseOff = Math.max(0.016, Math.min(0.025, pedDbM + 0.004));
         let pedOffX = pedBaseOff, pedOffZ = pedBaseOff;
         if (colF1Above && typeof getColDims === 'function') {
@@ -461,7 +473,7 @@
           pushSeg(fx + ox, yMatSeat, fz + oz, fx + ox, yCrankStart, fz + oz, pMain.mm, 'column');
           pushSeg(fx + ox, yCrankStart, fz + oz, fx + oxIn, pedTopY, fz + ozIn, pMain.mm, 'column');
           pushSeg(fx + oxIn, pedTopY, fz + ozIn, fx + oxIn, pedTopY + pedLapM, fz + ozIn, pMain.mm, 'column');
-          // 90-deg bottom hook (INWARD for narrow F1 caps so it NEVER pierces 7.5 cm side cover!)
+          // 90-deg bottom hook (OUTWARD on wide spread/multi-pile footings; INWARD on narrow F1 caps)
           const dirX = bendInward ? (ox >= 0 ? -1 : 1) : (ox >= 0 ? 1 : -1);
           const dirZ = bendInward ? (oz >= 0 ? -1 : 1) : (oz >= 0 ? 1 : -1);
           const yHk = yMatSeat + (bendInward ? (idx % 2) * 0.016 : 0);
@@ -472,15 +484,22 @@
           }
         });
 
-        // At least 2 holding ties inside footing depth + regular pedestal ties
+        // 2-3 Holding ties inside footing depth (ปลอกล็อกเดือยเสา) + pedestal ties + tight GB joint ties
         if (includeStirrups) {
           const tieW = 2 * pHX + 0.012, tieL = 2 * pHZ + 0.012;
-          const yHold1 = Math.max(yMatSeat + 0.06, yFootTop - 0.08);
-          const yHold2 = Math.min(yHold1 - 0.08, yMatSeat + 0.06);
-          pushClosedRectH(fx, yHold1, fz, tieW, tieL, pTie.mm, 'stirrup');
-          if (yHold1 - yHold2 >= 0.05) pushClosedRectH(fx, yHold2, fz, tieW, tieL, pTie.mm, 'stirrup');
-          for (let yt = yFootTop + 0.08; yt <= pedTopY - 0.05; yt += Math.max(0.10, pTie.spaceM)) {
+          const yHoldTop = Math.max(yMatSeat + 0.06, yFootTop - 0.06);
+          const yHoldBot = Math.min(yHoldTop - 0.06, yMatSeat + 0.07);
+          const nHold = (yHoldTop - yHoldBot >= 0.22) ? 3 : 2;
+          for (let hi = 0; hi < nHold; hi++) {
+            const yh = yHoldBot + ((yHoldTop - yHoldBot) * hi) / Math.max(1, nHold - 1);
+            pushClosedRectH(fx, yh, fz, tieW, tieL, pTie.mm, 'stirrup');
+          }
+          const sPed = Math.max(0.10, pTie.spaceM);
+          const sGBJoint = Math.min(sPed, 0.10);
+          let yt = yFootTop + 0.06;
+          while (yt <= pedTopY - 0.04) {
             pushClosedRectH(fx, yt, fz, tieW, tieL, pTie.mm, 'stirrup');
+            yt += (yt >= pedTopY - 0.40) ? sGBJoint : sPed;
           }
         }
       });
