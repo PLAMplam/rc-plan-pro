@@ -542,7 +542,8 @@
         const barBotY = isTransferCol
           ? (yBot - beamHAtBase + 0.055)
           : ((c.floor >= 1 && floorFilter !== 'all' && beamHAtBase > 0) ? (yBot - beamHAtBase + 0.04) : yBot);
-        const barTopY = isRoofTerm ? (yTop - 0.06) : (yTop + 0.65);
+        const lapLenM = Math.max(0.50, (40 * mInfo.mm) / 1000);
+        const barTopY = isRoofTerm ? (yTop - 0.06) : (yTop + lapLenM);
 
         pts.forEach(([ox, oz]) => {
           pushSeg(cx + ox, barBotY, cz + oz, cx + ox, barTopY, cz + oz, mInfo.mm, 'column');
@@ -554,10 +555,10 @@
             pushSeg(cx + ox, barBotY, cz + oz, cx + ox + dxIn * hkBase * 0.72, barBotY, cz + oz + dzIn * hkBase * 0.72, mInfo.mm, 'column');
           }
           if (isRoofTerm) {
-            // 90-deg inward bend into terminating beam joint
+            // 90-deg inward 12d bend into terminating beam joint
             const dxIn = ox === 0 ? 0 : (ox > 0 ? -1 : 1);
             const dzIn = oz === 0 ? 0 : (oz > 0 ? -1 : 1);
-            const hk = Math.min(0.18, Math.max(0.09, Math.min(cDims.w, cDims.l) * 0.65));
+            const hk = Math.min(Math.max(0.10, Math.min(cDims.w, cDims.l) * 0.70), Math.max(0.12, 12 * mInfo.mm / 1000));
             pushSeg(cx + ox, barTopY, cz + oz, cx + ox + dxIn * hk * 0.7, barTopY, cz + oz + dzIn * hk * 0.7, mInfo.mm, 'column');
           }
         });
@@ -810,17 +811,22 @@
         });
 
         if (includeStirrups) {
-          // Regular SB stirrups (RULES.md §2: ceil(span/spacing)+1)
+          // Regular SB stirrups: stop cleanly 50 mm outside supporting PB side faces (never inside PB core)
           const stHW = Math.max(0.03, bw / 2 - cov);
           const stYT = yTop - cov, stYB = yBot + cov;
-          const cnt = Math.min(48, Math.max(2, Math.ceil(len / Math.max(0.10, stir.spaceM)) + 1));
-          for (let k = 1; k < cnt - 1; k++) {
-            const t = k / (cnt - 1);
-            const px = x1 + dx * t, pz = z1 + dz * t;
-            pushSeg(px - nx * stHW, stYT, pz - nz * stHW, px + nx * stHW, stYT, pz + nz * stHW, stir.mm, 'stirrup');
-            pushSeg(px + nx * stHW, stYT, pz + nz * stHW, px + nx * stHW, stYB, pz + nz * stHW, stir.mm, 'stirrup');
-            pushSeg(px + nx * stHW, stYB, pz + nz * stHW, px - nx * stHW, stYB, pz - nz * stHW, stir.mm, 'stirrup');
-            pushSeg(px - nx * stHW, stYB, pz - nz * stHW, px - nx * stHW, stYT, pz - nz * stHW, stir.mm, 'stirrup');
+          const sStart = sup1 ? (sup1.pb.bw * 0.5 + 0.05) : 0.05;
+          const sEnd = len - (sup2 ? (sup2.pb.bw * 0.5 + 0.05) : 0.05);
+          const clearSpan = Math.max(0, sEnd - sStart);
+          if (clearSpan > 0.04) {
+            const cnt = Math.min(48, Math.max(2, Math.ceil(clearSpan / Math.max(0.10, stir.spaceM)) + 1));
+            for (let k = 0; k < cnt; k++) {
+              const distAlong = sStart + (clearSpan * k) / Math.max(1, cnt - 1);
+              const px = x1 + ux * distAlong, pz = z1 + uz * distAlong;
+              pushSeg(px - nx * stHW, stYT, pz - nz * stHW, px + nx * stHW, stYT, pz + nz * stHW, stir.mm, 'stirrup');
+              pushSeg(px + nx * stHW, stYT, pz + nz * stHW, px + nx * stHW, stYB, pz + nz * stHW, stir.mm, 'stirrup');
+              pushSeg(px + nx * stHW, stYB, pz + nz * stHW, px - nx * stHW, stYB, pz - nz * stHW, stir.mm, 'stirrup');
+              pushSeg(px - nx * stHW, stYB, pz - nz * stHW, px - nx * stHW, stYT, pz - nz * stHW, stir.mm, 'stirrup');
+            }
           }
 
           // Hanger Stirrups (ปลอกแขวน / ปลอกถี่ขนาบข้างจุดฝาก) on BOTH faces of supporting PB

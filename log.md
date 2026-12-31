@@ -284,6 +284,16 @@
   - `node --check render/rebar-3d.js sw.js`, `cmp -s index.html RC_Plan_Pro_v10.85.html`, `git diff core/rc-design.js` empty.
   - Playwright 3D geometry check: flush `SB1 (0.15×0.40)` on `PB (0.20×0.40)` → `sbTopY (3.117) < pbTopY (3.136)`, `sbBotY (2.885) > pbBotY (2.864)`, `8` vertical end hooks (4 down + 4 up), `12` hanger stirrup loops (3/side × 2 sides × 2 ends); Transfer Column `C2 (6-DB16)` descends to `y = 2.855 m` with `6` 90° inward base hooks; single-floor `floorFilter: 2` extends to `2.840 m`; BOQ `6,684.578 kg` unchanged (`0.00` diff); `0` errors.
 
+## 2026-12-31 — 3D Rebar Joint Detailing Round 1 Release (`v10.86`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes:**
+  - Refined `render/rebar-3d.js`: secondary beam stirrups stop cleanly `50 mm` outside supporting primary beam side faces (never drawn inside PB core); upgraded column intermediate lap splice to standard `40d` (`min 0.50 m`) and roof inward bend to `12d`.
+  - Bumped `v10.85` → `v10.86` (`schemaVersion: 178`), synced `index.html` ↔ `RC_Plan_Pro_v10.86.html`, removed `RC_Plan_Pro_v10.85.html`, updated `sw.js` (`rc-plan-pro-v10.86`), `manifest.json`, and `render/svg-sheet.js`.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js` + inline `<script>` checks, `cmp -s index.html RC_Plan_Pro_v10.86.html`, `git diff core/rc-design.js` empty.
+  - `runInternalSelfAudit()` → `4/4 passed`, BOQ baseline `6,684.578 kg` / `65.499 m³` (`0.00` diff), mobile `390×844` `0` overflow, `0` console/page errors.
+  - Visually verified close-up 3D screenshots (`v1086_closeup_sb_pb.png` & `v1086_closeup_bc_joint.png`): SB bottom bars rest on top of PB bottom bars with 90° UP hooks, SB top bars pass under PB top bars with 90° DOWN hooks, 3-per-side hanger stirrups flank the SB face, and green column bars run continuously through the beam-column joint with zero floating gap.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
