@@ -427,6 +427,22 @@
   - Playwright (`task-1929`, `1280×800` + `390×844`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` (`0.00` diff), `p150UnitKg = 1.5896`, `insetNames` contains `r3d_roofGroutPads`, `r3d_roofGroutEdges`, `r3d_roofBasePlates`, `r3d_roofPlateEdges`, `r3d_roofAnchorBolts`, `r3d_roofAnchorNuts`; live switch to `full` sets `fullPlateW = 0.20` and `hasGroutInFull = false`; `r3dToggleRoofSteel(false/true)` hides/shows all together (`visOff = false`, `visOn = true`); Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors.
   - Visually confirmed via `v1097_3d_grout_edges_closeup.png`.
 
+## 2026-12-31 — BIM Phase 3: Steel Roof Framing Calculation Sheet A4 (5 Sections, EIT / AISC LRFD) (`v10.98`)
+- **Status:** Completed (`calculateBOQ()` / ปร.4 / ปร.5 untouched, `0.00` diff; no ES modules).
+- **Changes (`core/roof-steel-calc.js`, `index.html`, `RC_Plan_Pro_v10.98.html`, `sw.js`, `manifest.json`, `render/svg-sheet.js`):**
+  - Created classic global script `core/roof-steel-calc.js` (precached in `sw.js` `rc-plan-pro-v10.98`) synced directly with `calculateRoofSteelModel()`:
+    1. **Design Criteria & Loads:** SS400 (`Fy = 2,400 ksc`, `E = 2.04×10⁶ ksc`), live `fc'` from `getActiveFcKsc()`, DL (active roofing preset + self-weight + editable ceiling/MEP), editable LL (`30 kg/m²`) & WL (`50 kg/m²`), EIT LRFD load combos (`1.4DL+1.7LL`, `0.75(1.4DL+1.7LL+1.7WL)`, wind uplift).
+    2. **Purlin (Biaxial Bending):** `w_x = w cosθ`, `w_y = w sinθ`, `Mux/φMnx + Muy/φMny <= 1.0`, shear, and deflection `<= L/180`.
+    3. **Rafter / Ridge / Hip Rafter:** Flexure (`Mu <= φMn`), Shear (`Vu <= φVn`), Deflection (`<= L/240`), D/C ratio, and honest `PASS`/`FAIL` badges.
+    4. **King Post & Tie Beam:** Compression slenderness (`KL/r <= 200`), AISC LRFD `Fcr` buckling (`Pu <= φcPn`), and Tie tension (`Tu <= φtPn`).
+    5. **Column-Head Base Plate, 4×J-Bolt & Fillet Weld:** Concrete bearing stress (`fpu <= φc·0.85fc'√(A2/A1)` reading live `inset` `150×150` vs `full` `200×200`), min plate thickness `t_req` vs selected `6/9/12 mm`, 4×J-Bolt `Ø12` uplift/shear, and `4 mm` E60XX fillet weld check, plus explicit Gross Section (non-AISI S100 cold-formed) & `NOT FOR ISSUE` disclaimer.
+  - Wired `#rscalc-modal`, `#rs-btn-calc` (`📄 รายการคำนวณ (A4)`), and `#rscalc-nav-btn` under `📐 แบบขยาย` in `index.html`.
+  - Bumped `v10.97` → `v10.98` (`schemaVersion: 190`), synced `index.html` ↔ `RC_Plan_Pro_v10.98.html`, removed `RC_Plan_Pro_v10.97.html`, updated `sw.js`, `manifest.json`, `render/svg-sheet.js`.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js` + inline `<script>` checks (`22/22` balanced, `0` ES modules), `cmp -s index.html RC_Plan_Pro_v10.98.html`, `git diff core/rc-design.js` empty.
+  - Playwright (`1280×800` + `390×844`): `auditPassed = 4/4`, `boqRebar = 6,684.578 kg` / `boqConc = 65.499 m³` (`0.00` diff); Roof Calc Sheet renders all 5 sections (`purlinDC = 0.48`, `ridgeDC = 0.756`, `kpCompDC = 0.318`, `plateInsetFpu = 8.41 ksc` vs `plateFullFpu = 4.73 ksc`, `tReqMm = 4.85 mm <= 9 mm`, `boltTDC = 0.07`, `weldDC = 0.047`, `0` `NaN`/`undefined`, `Gross Section` & `NOT FOR ISSUE` present); existing RC Calculation Report (`#report-modal`) verified healthy (`84,548` chars, `0` `NaN`/`undefined`); Mobile `390×844` `0` overflow (`390 === 390`), `0` console/page errors.
+  - Visually confirmed via `v1098_roof_calc_desktop.png` and `v1098_roof_calc_mobile.png`.
+
 ## Post-Mortem Template (Append On Real Bugs)
 - **Date:** YYYY-MM-DD
 - **Scope / File:**
