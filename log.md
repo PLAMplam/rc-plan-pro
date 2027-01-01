@@ -487,3 +487,19 @@
   - `runInternalSelfAudit()` = `4/4`, `calculateBOQ()` = `6,684.578 kg` / `65.499 m³` (`0.00` diff), Roof QTO unchanged (`1,692.54 kg` framing / `1,739.97 kg` grand total).
   - `CircularArcCurve3` unit test `maxRadiusErr = 0.000000`, `52` beam-end hook pairs verified `minVerticalTipGapMm = 30.0 mm`, `0` plain rebar meshes, mobile `390×844` `0` overflow, `0` console/page errors.
   - Visual close-up inspection (`v1101_beam_end_fillet_closeup.png`, `v1101_beam_end_oblique_closeup.png`) confirmed razor-sharp 90° circular beam-end hooks, clean 30 mm tip gap, and zero-Z-fighting 135° stirrups.
+
+## v11.02 (schemaVersion: 194) — Client-Side ASCII DXF 2D Underlay (`core/dxf-underlay.js`, `#dxf-panel`) & `.gitignore`
+- **Repository Hygiene (`.gitignore`):**
+  - Added `.gitignore` ignoring `tmp_cad/`, `*.dwg`, `*.dxf`, and local Playwright/debug/OS artifacts so raw CAD scratch files never leak into Git.
+- **ASCII DXF Underlay Engine (`core/dxf-underlay.js`, Classic `<script>`, precached in `sw.js`):**
+  - Implemented `parseDxfAscii(text)` supporting `\r\n` and `\n`, immediately rejecting `"AutoCAD Binary DXF"` with a clear Thai message.
+  - Parses `$INSUNITS` (`in/ft/mm/cm/m`, fallback `mm = 0.001`), `TABLES/LAYER` ACI colors, and `ENTITIES`: `LINE`, `LWPOLYLINE`, `POLYLINE`/`VERTEX`/`SEQEND`, `CIRCLE`, `ARC`, `TEXT`/`MTEXT` (stripping MTEXT formatting codes & escaping all strings on render). Counts `INSERT` blocks and surfaces a non-blocking Thai `Explode (X)` hint.
+  - Computes `bounds` (`minX, minY, maxX, maxY, width, height`) and per-layer counts/colors/visibility; keeps `dxfUnderlayState` in memory only (zero `localStorage` persistence).
+- **2D Underlay Renderer & `#dxf-panel` (`index.html`):**
+  - Hooked `drawDxfUnderlay2D(ctx, ox, oy, scale)` at the top of `renderPlanContent()` strictly underneath grid, footings, columns, beams, slabs, and dimensions.
+  - Added `📐 นำเข้า DXF` button in `#cad-overlay-bar`, `#dxf-drag-overlay` (`pointer-events: none` when `moveMode` is OFF), and mobile-safe `#dxf-panel` with dropzone/picker, file/entity/size readout, hide/remove, opacity slider (default `35%`), text toggle, unit & custom scale, `✋ ลากย้ายจุดอ้างอิง`, `X / Y / หมุน (°)`, `🎯 ชิดมุม (0,0)`, `📍 รีเซ็ตตำแหน่ง`, and scrollable layer toggles (`เปิดทั้งหมด` / `ปิดทั้งหมด`).
+- **Verification:**
+  - `git check-ignore` confirmed `tmp_cad/test.dwg` and `tmp_cad/output/test.dxf` are ignored.
+  - `node --check sw.js core/*.js render/*.js`, `23/23` balanced `<script>` tags, `0` ES modules, `cmp -s index.html RC_Plan_Pro_v11.02.html` pass.
+  - `runInternalSelfAudit()` = `4/4`, `calculateBOQ()` = `6,684.578 kg` / `65.499 m³` (`0.00` diff before/after DXF load).
+  - Playwright (`1280×800` + `390×844`) verified Binary DXF rejection, synthetic 2-layer ASCII DXF (`LINE`, `LWPOLYLINE`, `CIRCLE`, `ARC`, `TEXT` with XSS payload, `MTEXT`, 2 `INSERT`s), `🎯 ชิดมุม (0,0)` (`-500, 311.5`), layer toggle, `moveMode` `pointer-events`, zero `localStorage` leak, `0` mobile overflow (`390 === 390`), and `0` console/page errors.

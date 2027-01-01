@@ -1,0 +1,12 @@
+# Local CAD scratch & conversion files (never commit raw DWG/DXF)
+tmp_cad/
+*.dwg
+*.dxf
+
+# Local Playwright / debug / OS artifacts
+playwright-report/
+test-results/
+.playwright/
+*.log
+.DS_Store
+Thumbs.db
