@@ -503,3 +503,18 @@
   - `node --check sw.js core/*.js render/*.js`, `23/23` balanced `<script>` tags, `0` ES modules, `cmp -s index.html RC_Plan_Pro_v11.02.html` pass.
   - `runInternalSelfAudit()` = `4/4`, `calculateBOQ()` = `6,684.578 kg` / `65.499 m³` (`0.00` diff before/after DXF load).
   - Playwright (`1280×800` + `390×844`) verified Binary DXF rejection, synthetic 2-layer ASCII DXF (`LINE`, `LWPOLYLINE`, `CIRCLE`, `ARC`, `TEXT` with XSS payload, `MTEXT`, 2 `INSERT`s), `🎯 ชิดมุม (0,0)` (`-500, 311.5`), layer toggle, `moveMode` `pointer-events`, zero `localStorage` leak, `0` mobile overflow (`390 === 390`), and `0` console/page errors.
+
+## v11.03 (schemaVersion: 195) — Lightweight DXF Snap (End + Mid Only) & Large-File Guard (`> 5,000` Segments)
+- **DXF Snap Engine (`core/dxf-underlay.js`, Classic `<script>`):**
+  - Added `getVisibleSnapPoints(transform)` collecting deduplicated endpoints and segment midpoints from **visible layers only** (honoring scale, rotation, `offsetX`, `offsetY`, and `(0,0)` anchor) with an in-memory cache (never persisted to `localStorage`).
+  - Added `findDxfSnap(worldX, worldY, tolWorld)` with strict priority **`end > mid`**; default **OFF** (`snapEnabled: false`).
+  - Added large-file protection (`MAX_SNAP_SEGMENTS = 5000`): when visible segments exceed `5,000`, snap pauses automatically (`snapPausedLarge = true`) and displays a short Thai notice in `#dxf-snap-notice` advising the user to hide unused layers; turning off heavy layers resumes snap automatically.
+  - Added `dxfUpdateHoverSnap(...)` and `drawDxfSnapMarker2D(...)` drawing a crisp square (`END`) or triangle (`MID`) marker on the 2D canvas.
+- **UI & 2D Integration (`index.html`, `sw.js`):**
+  - Added `🧲 Snap DXF: ปิด (End / Mid)` toggle (`#dxf-btn-snap-toggle`) and `#dxf-snap-notice` inside `#dxf-panel`.
+  - Hooked hover snap into `pointermove` and `drawDxfSnapMarker2D` into `renderPlanContent`; kept `pointer-events: none` on `#dxf-drag-overlay` when `moveMode` is OFF.
+  - Bumped `sw.js` cache key to `rc-plan-pro-v11.03` and synced `index.html` byte-for-byte with `RC_Plan_Pro_v11.03.html`.
+- **Verification:**
+  - `node --check sw.js core/*.js render/*.js`, `23/23` balanced `<script>` tags, `0` ES modules, `cmp -s index.html RC_Plan_Pro_v11.03.html` pass.
+  - `runInternalSelfAudit()` = `4/4`, `calculateBOQ()` = `6,684.578 kg` / `65.499 m³` (`0.00` diff).
+  - Playwright (`1280×800` + `390×844`) verified default OFF, `end > mid` priority, layer-hide snap removal, **21,600-entity** heavy DXF auto-pause (`0.30 ms` for 200 hover queries — zero lag) & auto-resume after hiding heavy layer, zero `localStorage` snap persistence, `0` mobile overflow (`390 === 390`), and `0` console/page errors.

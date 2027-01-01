@@ -50,12 +50,18 @@
     m: 1.0
   };
 
+  const MAX_SNAP_SEGMENTS = 5000;
+
   // In-memory state ONLY (never persisted to localStorage)
   const dxfUnderlayState = {
     loaded: false,
     visible: true,
     panelOpen: false,
     moveMode: false,
+    snapEnabled: false, // default OFF
+    snapPausedLarge: false,
+    snapVisibleSegs: 0,
+    snapActive: null, // { x, y, kind: 'end' | 'mid', layer }
     fileName: '',
     fileSizeBytes: 0,
     entityCount: 0,
@@ -75,6 +81,20 @@
     warningMsg: '',
     errorMsg: ''
   };
+
+  // In-memory snap cache (never persisted to localStorage)
+  let _dxfSnapCache = {
+    key: '',
+    paused: false,
+    visibleSegs: 0,
+    endpoints: [],
+    midpoints: []
+  };
+
+  function _dxfInvalidateSnapCache() {
+    _dxfSnapCache.key = '';
+    dxfUnderlayState.snapActive = null;
+  }
 
   function _dxfEscapeHtml(str) {
     return String(str == null ? '' : str)
@@ -601,6 +621,235 @@
   }
 
   // ===========================================================================
+  // 2B) LIGHTWEIGHT DXF SNAP ENGINE (End + Mid ONLY, priority: End > Mid, >5000 guard)
+  // ===========================================================================
+  function getVisibleSnapPoints(transform) {
+    if (!dxfUnderlayState.loaded || !dxfUnderlayState.visible || !Array.isArray(dxfUnderlayState.entities)) {
+      dxfUnderlayState.snapPausedLarge = false;
+      dxfUnderlayState.snapVisibleSegs = 0;
+      return { paused: false, visibleSegs: 0, endpoints: [], midpoints: [] };
+    }
+
+    const scaleM = (transform && Number.isFinite(transform.scaleM)) ? transform.scaleM : _dxfEffectiveScaleM();
+    const rotDeg = (transform && Number.isFinite(transform.rotationDeg)) ? transform.rotationDeg : (Number(dxfUnderlayState.rotationDeg) || 0);
+    const offX = (transform && Number.isFinite(transform.offsetX)) ? transform.offsetX : (Number(dxfUnderlayState.offsetX) || 0);
+    const offY = (transform && Number.isFinite(transform.offsetY)) ? transform.offsetY : (Number(dxfUnderlayState.offsetY) || 0);
+
+    const layers = dxfUnderlayState.layers || {};
+    const layerMask = Object.keys(layers).sort().map(k => (layers[k] && layers[k].visible ? '1' : '0')).join('');
+    const cacheKey = `${dxfUnderlayState.fileName}|${dxfUnderlayState.entityCount}|${scaleM.toFixed(6)}|${rotDeg.toFixed(3)}|${offX.toFixed(4)}|${offY.toFixed(4)}|${layerMask}`;
+
+    if (!transform && _dxfSnapCache.key === cacheKey) {
+      dxfUnderlayState.snapPausedLarge = _dxfSnapCache.paused;
+      dxfUnderlayState.snapVisibleSegs = _dxfSnapCache.visibleSegs;
+      return _dxfSnapCache;
+    }
+
+    const rad = rotDeg * Math.PI / 180;
+    const cosR = Math.cos(rad);
+    const sinR = Math.sin(rad);
+    const toWorld = (x, y) => {
+      const mx = x * scaleM;
+      const my = -y * scaleM;
+      return {
+        x: (mx * cosR - my * sinR) + offX,
+        y: (mx * sinR + my * cosR) + offY
+      };
+    };
+
+    const ents = dxfUnderlayState.entities;
+    const endpoints = [];
+    const midpoints = [];
+    const endSeen = new Set();
+    let visibleSegs = 0;
+    let paused = false;
+
+    const pushEnd = (wx, wy, layer) => {
+      if (!Number.isFinite(wx) || !Number.isFinite(wy)) return;
+      const k = `${Math.round(wx * 1000)}_${Math.round(wy * 1000)}`;
+      if (endSeen.has(k)) return;
+      endSeen.add(k);
+      endpoints.push({ x: wx, y: wy, kind: 'end', layer });
+    };
+    const pushMid = (wx, wy, layer) => {
+      if (!Number.isFinite(wx) || !Number.isFinite(wy)) return;
+      midpoints.push({ x: wx, y: wy, kind: 'mid', layer });
+    };
+
+    for (let i = 0; i < ents.length; i++) {
+      const e = ents[i];
+      const lyr = layers[e.layer];
+      if (lyr && !lyr.visible) continue;
+
+      if (e.type === 'LINE') {
+        visibleSegs++;
+        if (visibleSegs > MAX_SNAP_SEGMENTS) { paused = true; break; }
+        const p1 = toWorld(e.x1, e.y1);
+        const p2 = toWorld(e.x2, e.y2);
+        pushEnd(p1.x, p1.y, e.layer);
+        pushEnd(p2.x, p2.y, e.layer);
+        pushMid((p1.x + p2.x) * 0.5, (p1.y + p2.y) * 0.5, e.layer);
+      } else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') {
+        const pts = e.pts;
+        if (!pts || pts.length < 2) continue;
+        const segCount = e.closed ? pts.length : (pts.length - 1);
+        visibleSegs += segCount;
+        if (visibleSegs > MAX_SNAP_SEGMENTS) { paused = true; break; }
+        for (let k = 0; k < segCount; k++) {
+          const a = pts[k];
+          const b = pts[(k + 1) % pts.length];
+          const p1 = toWorld(a.x, a.y);
+          const p2 = toWorld(b.x, b.y);
+          pushEnd(p1.x, p1.y, e.layer);
+          pushEnd(p2.x, p2.y, e.layer);
+          pushMid((p1.x + p2.x) * 0.5, (p1.y + p2.y) * 0.5, e.layer);
+        }
+      } else if (e.type === 'ARC') {
+        visibleSegs++;
+        if (visibleSegs > MAX_SNAP_SEGMENTS) { paused = true; break; }
+        const sa = (Number(e.startAngle) || 0) * Math.PI / 180;
+        let ea = (Number(e.endAngle) || 360) * Math.PI / 180;
+        while (ea <= sa) ea += Math.PI * 2;
+        const ma = (sa + ea) * 0.5;
+        const p1 = toWorld(e.cx + e.r * Math.cos(sa), e.cy + e.r * Math.sin(sa));
+        const p2 = toWorld(e.cx + e.r * Math.cos(ea), e.cy + e.r * Math.sin(ea));
+        const pm = toWorld(e.cx + e.r * Math.cos(ma), e.cy + e.r * Math.sin(ma));
+        pushEnd(p1.x, p1.y, e.layer);
+        pushEnd(p2.x, p2.y, e.layer);
+        pushMid(pm.x, pm.y, e.layer);
+      }
+    }
+
+    const result = paused
+      ? { key: cacheKey, paused: true, visibleSegs, endpoints: [], midpoints: [] }
+      : { key: cacheKey, paused: false, visibleSegs, endpoints, midpoints };
+
+    if (!transform) {
+      _dxfSnapCache = result;
+      dxfUnderlayState.snapPausedLarge = result.paused;
+      dxfUnderlayState.snapVisibleSegs = result.visibleSegs;
+    }
+    return result;
+  }
+
+  function findDxfSnap(worldX, worldY, tolWorld = 0.25) {
+    if (!dxfUnderlayState.loaded || !dxfUnderlayState.visible || !dxfUnderlayState.snapEnabled) return null;
+    if (!Number.isFinite(worldX) || !Number.isFinite(worldY)) return null;
+    const tol = Math.max(0.02, Number(tolWorld) || 0.25);
+    const tolSq = tol * tol;
+
+    const snapData = getVisibleSnapPoints();
+    if (snapData.paused) return null;
+
+    // Priority 1: Endpoint
+    let bestEnd = null;
+    let bestEndSq = tolSq;
+    const ends = snapData.endpoints;
+    for (let i = 0; i < ends.length; i++) {
+      const pt = ends[i];
+      const dx = pt.x - worldX;
+      const dy = pt.y - worldY;
+      const d2 = dx * dx + dy * dy;
+      if (d2 <= bestEndSq) {
+        bestEndSq = d2;
+        bestEnd = pt;
+      }
+    }
+    if (bestEnd) {
+      return { x: bestEnd.x, y: bestEnd.y, kind: 'end', layer: bestEnd.layer, dist: Math.sqrt(bestEndSq) };
+    }
+
+    // Priority 2: Midpoint
+    let bestMid = null;
+    let bestMidSq = tolSq;
+    const mids = snapData.midpoints;
+    for (let i = 0; i < mids.length; i++) {
+      const pt = mids[i];
+      const dx = pt.x - worldX;
+      const dy = pt.y - worldY;
+      const d2 = dx * dx + dy * dy;
+      if (d2 <= bestMidSq) {
+        bestMidSq = d2;
+        bestMid = pt;
+      }
+    }
+    if (bestMid) {
+      return { x: bestMid.x, y: bestMid.y, kind: 'mid', layer: bestMid.layer, dist: Math.sqrt(bestMidSq) };
+    }
+    return null;
+  }
+
+  function dxfUpdateHoverSnap(worldX, worldY, tolWorld = 0.25) {
+    const prev = dxfUnderlayState.snapActive;
+    const next = (!dxfUnderlayState.moveMode && dxfUnderlayState.snapEnabled)
+      ? findDxfSnap(worldX, worldY, tolWorld)
+      : null;
+    const prevKey = prev ? `${prev.kind}_${prev.x.toFixed(4)}_${prev.y.toFixed(4)}` : '';
+    const nextKey = next ? `${next.kind}_${next.x.toFixed(4)}_${next.y.toFixed(4)}` : '';
+    if (prevKey !== nextKey) {
+      dxfUnderlayState.snapActive = next;
+      return true;
+    }
+    return false;
+  }
+
+  function drawDxfSnapMarker2D(ctx, ox, oy, scale) {
+    if (!ctx || !dxfUnderlayState.loaded || !dxfUnderlayState.visible || !dxfUnderlayState.snapEnabled) return;
+    const sp = dxfUnderlayState.snapActive;
+    if (!sp || !Number.isFinite(sp.x) || !Number.isFinite(sp.y)) return;
+    const px = ox + sp.x * (scale || 45);
+    const py = oy + sp.y * (scale || 45);
+
+    ctx.save();
+    if (sp.kind === 'end') {
+      // Crisp small square marker for Endpoint
+      const s = 5.5;
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.strokeRect(px - s, py - s, s * 2, s * 2);
+      ctx.lineWidth = 2.0;
+      ctx.strokeStyle = '#059669';
+      ctx.strokeRect(px - s, py - s, s * 2, s * 2);
+      ctx.font = 'bold 9px monospace';
+      ctx.fillStyle = '#059669';
+      ctx.fillText('END', px + 8, py - 6);
+    } else {
+      // Crisp small triangle marker for Midpoint
+      const r = 6.5;
+      const drawTri = () => {
+        ctx.beginPath();
+        ctx.moveTo(px, py - r);
+        ctx.lineTo(px + r * 0.9, py + r * 0.65);
+        ctx.lineTo(px - r * 0.9, py + r * 0.65);
+        ctx.closePath();
+        ctx.stroke();
+      };
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      drawTri();
+      ctx.lineWidth = 2.0;
+      ctx.strokeStyle = '#0284c7';
+      drawTri();
+      ctx.font = 'bold 9px monospace';
+      ctx.fillStyle = '#0284c7';
+      ctx.fillText('MID', px + 8, py - 6);
+    }
+    ctx.restore();
+  }
+
+  function dxfSetSnapEnabled(on) {
+    dxfUnderlayState.snapEnabled = !!on;
+    dxfUnderlayState.snapActive = null;
+    if (dxfUnderlayState.snapEnabled && dxfUnderlayState.loaded) {
+      getVisibleSnapPoints();
+    } else {
+      dxfUnderlayState.snapPausedLarge = false;
+    }
+    _dxfSyncPanelUI();
+    if (typeof draw === 'function') draw();
+  }
+
+  // ===========================================================================
   // 3) TRANSFORM & SNAP HELPERS (🎯 ชิดมุม (0,0), รีเซ็ต, ลากย้าย)
   // ===========================================================================
   function dxfSnapToOrigin() {
@@ -629,6 +878,7 @@
       dxfUnderlayState.offsetX = Number((-rMinX).toFixed(3));
       dxfUnderlayState.offsetY = Number((-rMinY).toFixed(3));
     }
+    _dxfInvalidateSnapCache();
     _dxfSyncPanelUI();
     if (typeof draw === 'function') draw();
   }
@@ -640,12 +890,14 @@
     dxfUnderlayState.customScale = 1.0;
     dxfUnderlayState.unitMode = 'auto';
     _dxfEffectiveScaleM();
+    _dxfInvalidateSnapCache();
     _dxfSyncPanelUI();
     if (typeof draw === 'function') draw();
   }
 
   function dxfSetMoveMode(on) {
     dxfUnderlayState.moveMode = !!on && dxfUnderlayState.loaded;
+    dxfUnderlayState.snapActive = null;
     const ov = document.getElementById('dxf-drag-overlay');
     if (ov) {
       if (dxfUnderlayState.moveMode) {
@@ -661,6 +913,7 @@
 
   function dxfToggleVisible() {
     dxfUnderlayState.visible = !dxfUnderlayState.visible;
+    dxfUnderlayState.snapActive = null;
     _dxfSyncPanelUI();
     if (typeof draw === 'function') draw();
   }
@@ -669,6 +922,10 @@
     dxfUnderlayState.loaded = false;
     dxfUnderlayState.visible = true;
     dxfUnderlayState.moveMode = false;
+    dxfUnderlayState.snapEnabled = false;
+    dxfUnderlayState.snapPausedLarge = false;
+    dxfUnderlayState.snapVisibleSegs = 0;
+    dxfUnderlayState.snapActive = null;
     dxfUnderlayState.fileName = '';
     dxfUnderlayState.fileSizeBytes = 0;
     dxfUnderlayState.entityCount = 0;
@@ -678,6 +935,7 @@
     dxfUnderlayState.bounds = null;
     dxfUnderlayState.warningMsg = '';
     dxfUnderlayState.errorMsg = '';
+    _dxfInvalidateSnapCache();
     dxfSetMoveMode(false);
     const inp = document.getElementById('dxf-file-input');
     if (inp) inp.value = '';
@@ -689,6 +947,8 @@
     Object.keys(dxfUnderlayState.layers).forEach(k => {
       dxfUnderlayState.layers[k].visible = !!vis;
     });
+    _dxfInvalidateSnapCache();
+    if (dxfUnderlayState.snapEnabled) getVisibleSnapPoints();
     _dxfSyncPanelUI();
     if (typeof draw === 'function') draw();
   }
@@ -696,6 +956,9 @@
   function dxfToggleLayer(layerName, checked) {
     if (dxfUnderlayState.layers[layerName]) {
       dxfUnderlayState.layers[layerName].visible = !!checked;
+      _dxfInvalidateSnapCache();
+      if (dxfUnderlayState.snapEnabled) getVisibleSnapPoints();
+      _dxfSyncPanelUI();
       if (typeof draw === 'function') draw();
     }
   }
@@ -734,6 +997,8 @@
     dxfUnderlayState.layers = parsed.layers;
     dxfUnderlayState.bounds = parsed.bounds;
     dxfUnderlayState.errorMsg = '';
+    _dxfInvalidateSnapCache();
+    if (dxfUnderlayState.snapEnabled) getVisibleSnapPoints();
 
     const warns = [];
     if (parsed.insertCount > 0) {
@@ -856,6 +1121,30 @@
       }
     }
 
+    const btnSnap = document.getElementById('dxf-btn-snap-toggle');
+    if (btnSnap) {
+      if (dxfUnderlayState.snapEnabled) {
+        btnSnap.className = 'w-full px-2 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition shadow';
+        btnSnap.textContent = dxfUnderlayState.snapPausedLarge
+          ? '🧲 Snap DXF: หยุดชั่วคราว (>5,000 เส้น)'
+          : '🧲 Snap DXF: เปิด (End / Mid)';
+      } else {
+        btnSnap.className = 'w-full px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-600 font-bold text-[11px] transition';
+        btnSnap.textContent = '🧲 Snap DXF: ปิด (End / Mid)';
+      }
+    }
+
+    const snapNotice = document.getElementById('dxf-snap-notice');
+    if (snapNotice) {
+      if (dxfUnderlayState.snapEnabled && dxfUnderlayState.snapPausedLarge) {
+        snapNotice.textContent = '⏸ หยุด Snap ชั่วคราว (เส้นที่เปิดอยู่ > 5,000 ท่อน) — ปิดเลเยอร์ที่ไม่ใช้ด้านล่างเพื่อเปิด Snap อัตโนมัติ';
+        snapNotice.classList.remove('hidden');
+      } else {
+        snapNotice.textContent = '';
+        snapNotice.classList.add('hidden');
+      }
+    }
+
     // Layer list
     const listEl = document.getElementById('dxf-layer-list');
     if (listEl) {
@@ -925,6 +1214,7 @@
           if (minVal != null && v < minVal) return;
           if (maxVal != null && v > maxVal) return;
           dxfUnderlayState[key] = v;
+          _dxfInvalidateSnapCache();
           if (typeof draw === 'function') draw();
         }
       });
@@ -935,6 +1225,7 @@
         if (maxVal != null && v > maxVal) v = maxVal;
         dxfUnderlayState[key] = v;
         el.value = String(v);
+        _dxfInvalidateSnapCache();
         _dxfSyncPanelUI();
         if (typeof draw === 'function') draw();
       };
@@ -973,6 +1264,7 @@
       unitEl.addEventListener('change', () => {
         dxfUnderlayState.unitMode = unitEl.value || 'auto';
         _dxfEffectiveScaleM();
+        _dxfInvalidateSnapCache();
         _dxfSyncPanelUI();
         if (typeof draw === 'function') draw();
       });
@@ -1007,6 +1299,7 @@
         const dyM = ((e.clientY - drag.startY) * dprRatio) / scale;
         dxfUnderlayState.offsetX = Number((drag.origOffX + dxM).toFixed(3));
         dxfUnderlayState.offsetY = Number((drag.origOffY + dyM).toFixed(3));
+        _dxfInvalidateSnapCache();
         _dxfSyncPanelUI();
         if (typeof draw === 'function') draw();
       });
@@ -1031,6 +1324,11 @@
   window.dxfUnderlayState = dxfUnderlayState;
   window.parseDxfAscii = parseDxfAscii;
   window.drawDxfUnderlay2D = drawDxfUnderlay2D;
+  window.getVisibleSnapPoints = getVisibleSnapPoints;
+  window.findDxfSnap = findDxfSnap;
+  window.dxfUpdateHoverSnap = dxfUpdateHoverSnap;
+  window.drawDxfSnapMarker2D = drawDxfSnapMarker2D;
+  window.dxfSetSnapEnabled = dxfSetSnapEnabled;
   window.dxfLoadFromText = dxfLoadFromText;
   window.dxfTogglePanel = dxfTogglePanel;
   window.dxfToggleVisible = dxfToggleVisible;
