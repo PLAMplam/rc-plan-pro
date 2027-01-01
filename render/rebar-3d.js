@@ -2518,6 +2518,7 @@
     const stage = document.getElementById('r3d-stage');
     const layers = document.getElementById('r3d-layers');
     const camBar = document.getElementById('r3d-cam-bar');
+    const dcOverlay = document.getElementById('dc-3d-overlay');
     if (stage) stage.classList.toggle('hidden', !next);
     if (layers) layers.classList.toggle('hidden', !next);
     if (camBar) camBar.classList.toggle('hidden', !next);
@@ -2527,9 +2528,15 @@
       if (typeof viewMode !== 'undefined' && viewMode !== '3d' && typeof setViewMode === 'function') {
         setViewMode('3d');
       }
+      // v11.07 High UX Fix: Auto-collapse & hide #dc-3d-overlay so it never blocks #r3d-layers or #r3d-cam-bar
+      if (typeof toggle3DOverlayPanel === 'function') toggle3DOverlayPanel(true);
+      if (dcOverlay) dcOverlay.classList.add('hidden');
       setTimeout(_r3dMountMainStage, 20);
     } else {
       _r3dTeardownMainStage();
+      if (dcOverlay && typeof viewMode !== 'undefined' && viewMode === '3d') {
+        dcOverlay.classList.remove('hidden');
+      }
     }
   }
 

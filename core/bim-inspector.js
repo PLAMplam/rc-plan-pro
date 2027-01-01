@@ -210,12 +210,15 @@
       : `<span class="px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-700/50 text-emerald-300 font-semibold text-[10px] shrink-0 whitespace-nowrap">✓ ${label} 0</span>`;
 
     strip.innerHTML =
+      `<div class="flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto whitespace-nowrap pr-1">` +
       `<span class="text-[10px] font-bold text-slate-400 shrink-0 whitespace-nowrap">🩺 Sanity:</span>` +
       lvlHtml +
-      `<span class="text-slate-600 shrink-0">|</span>` +
+      `</div>` +
+      `<div class="flex items-center gap-1 shrink-0 pl-1.5 border-l border-slate-700/80 whitespace-nowrap">` +
       badge('หลุดลอย', r.floating.length, 'bg-rose-600 hover:bg-rose-500 text-white') +
       badge('ซ้ำ', r.duplicate.length, 'bg-amber-500 hover:bg-amber-400 text-slate-950') +
-      badge('สั้น', r.shortItems.length, 'bg-orange-500 hover:bg-orange-400 text-white');
+      badge('สั้น', r.shortItems.length, 'bg-orange-500 hover:bg-orange-400 text-white') +
+      `</div>`;
 
     const pop = document.getElementById('bim-sanity-popover');
     if (pop) {
@@ -472,22 +475,26 @@
   }
 
   function _renderSyncedChartsSVG(m, probeFrac) {
-    const W = 560, padL = 48, padR = 20, plotW = W - padL - padR;
+    const W = 580, padL = 58, padR = 24, plotW = W - padL - padR;
     const xOf = (f) => padL + f * plotW;
     const probeX = xOf(probeFrac);
     const pr = m.evalAt(probeFrac);
 
+    // Edge-safe anchor & X clamp for floating probe callout so text never clips at column faces (f=0 or f=1)
+    const probeAnchor = probeFrac < 0.16 ? 'start' : (probeFrac > 0.84 ? 'end' : 'middle');
+    const probeTxtX = probeFrac < 0.16 ? Math.max(padL + 3, probeX + 4) : (probeFrac > 0.84 ? Math.min(padL + plotW - 3, probeX - 4) : probeX);
+
     const chart = (title, unit, h, bodyFn) => {
       return `<div class="bg-slate-950/70 border border-slate-700/80 rounded-lg p-1.5">` +
-        `<div class="flex items-center justify-between text-[10px] px-1 mb-0.5"><span class="font-bold text-slate-200">${title}</span><span class="font-mono text-slate-400">${unit}</span></div>` +
-        `<svg viewBox="0 0 ${W} ${h}" class="bim-sync-svg w-full h-auto block cursor-crosshair select-none" data-padl="${padL}" data-plotw="${plotW}">` +
+        `<div class="flex items-center justify-between gap-2 text-[10px] px-1 mb-0.5 flex-wrap"><span class="font-bold text-slate-200">${title}</span><span class="font-mono text-slate-400">${unit}</span></div>` +
+        `<svg viewBox="0 0 ${W} ${h}" onclick="bimScrubChart(event, this)" class="bim-sync-svg w-full h-auto block cursor-crosshair select-none" data-padl="${padL}" data-plotw="${plotW}">` +
         bodyFn(h) +
-        `<line x1="${probeX.toFixed(1)}" y1="4" x2="${probeX.toFixed(1)}" y2="${h - 4}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3,2" />` +
+        `<line x1="${probeX.toFixed(1)}" y1="6" x2="${probeX.toFixed(1)}" y2="${h - 14}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3,2" />` +
         `</svg></div>`;
     };
 
     // 1) FBD
-    const fbdHtml = chart('1. Free-Body Diagram (FBD)', `wu = ${m.wu.toFixed(2)} t/m`, 76, (H) => {
+    const fbdHtml = chart('1. Free-Body Diagram (FBD)', `wu = ${m.wu.toFixed(2)} t/m · L = ${m.L.toFixed(2)} ม.`, 82, (H) => {
       const yBeam = 46;
       let arrows = '';
       for (let i = 0; i <= 10; i++) {
@@ -500,53 +507,68 @@
         `<rect x="${padL}" y="${yBeam - 4}" width="${plotW}" height="8" rx="2" fill="#475569" stroke="#cbd5e1" stroke-width="1"/>` +
         `<polygon points="${padL},${yBeam + 4} ${padL - 7},${yBeam + 16} ${padL + 7},${yBeam + 16}" fill="#22c55e"/>` +
         `<polygon points="${padL + plotW},${yBeam + 4} ${padL + plotW - 7},${yBeam + 16} ${padL + plotW + 7},${yBeam + 16}" fill="#22c55e"/>` +
-        `<text x="${padL + 2}" y="${H - 4}" fill="#86efac" font-size="9" font-family="monospace">RL=${m.rL.toFixed(2)}t</text>` +
-        `<text x="${padL + plotW - 2}" y="${H - 4}" fill="#86efac" font-size="9" font-family="monospace" text-anchor="end">RR=${m.rR.toFixed(2)}t</text>`;
+        `<text x="${padL - 6}" y="${yBeam + 3}" fill="#94a3b8" font-size="8.5" font-family="monospace" text-anchor="end">t/m</text>` +
+        `<text x="${padL + 10}" y="${H - 4}" fill="#86efac" font-size="9" font-family="monospace">RL=${m.rL.toFixed(2)}t</text>` +
+        `<text x="${padL + plotW - 10}" y="${H - 4}" fill="#86efac" font-size="9" font-family="monospace" text-anchor="end">RR=${m.rR.toFixed(2)}t</text>` +
+        `<text x="${probeTxtX.toFixed(1)}" y="10" fill="#fde68a" font-size="8.5" font-family="monospace" text-anchor="${probeAnchor}">x=${pr.x.toFixed(2)}m</text>`;
     });
 
-    // 2) Shear V2
-    const vHtml = chart('2. แรงเฉือน Shear (V2)', `Vmax = ±${m.maxAbsV.toFixed(2)} t`, 84, (H) => {
-      const y0 = H * 0.5;
-      const scY = (H * 0.36) / Math.max(0.01, m.maxAbsV);
+    // 2) Shear V2 (+ upward, - downward)
+    const vHtml = chart('2. แรงเฉือน Shear (V₂)', `Vmax = ±${m.maxAbsV.toFixed(2)} t · (+ขึ้น / -ลง)`, 92, (H) => {
+      const y0 = H * 0.48;
+      const scY = (H * 0.30) / Math.max(0.01, m.maxAbsV);
       const pts = m.samples.map(s => `${xOf(s.f).toFixed(1)},${(y0 - s.V * scY).toFixed(1)}`).join(' ');
       const poly = `${padL},${y0} ${pts} ${padL + plotW},${y0}`;
       const py = y0 - pr.V * scY;
-      return `<line x1="${padL}" y1="${y0}" x2="${padL + plotW}" y2="${y0}" stroke="#64748b" stroke-width="1"/>` +
+      const callY = py < y0 ? Math.min(H - 16, py + 14) : Math.max(14, py - 8);
+      return `<line x1="${padL}" y1="10" x2="${padL}" y2="${H - 14}" stroke="#475569" stroke-width="0.8"/>` +
+        `<line x1="${padL}" y1="${y0}" x2="${padL + plotW}" y2="${y0}" stroke="#64748b" stroke-width="1"/>` +
         `<polygon points="${poly}" fill="rgba(14,165,233,0.22)" />` +
         `<polyline points="${pts}" fill="none" stroke="#38bdf8" stroke-width="2"/>` +
         `<circle cx="${probeX.toFixed(1)}" cy="${py.toFixed(1)}" r="3.5" fill="#f59e0b" stroke="#fff" stroke-width="1"/>` +
-        `<text x="4" y="14" fill="#94a3b8" font-size="8.5" font-family="monospace">+${m.maxAbsV.toFixed(1)}</text>` +
-        `<text x="4" y="${H - 6}" fill="#94a3b8" font-size="8.5" font-family="monospace">-${m.maxAbsV.toFixed(1)}</text>`;
+        `<text x="${probeTxtX.toFixed(1)}" y="${callY.toFixed(1)}" fill="#bae6fd" font-size="8.5" font-family="monospace" font-weight="bold" text-anchor="${probeAnchor}">${pr.V >= 0 ? '+' : ''}${pr.V.toFixed(2)}t</text>` +
+        `<text x="${padL - 5}" y="16" fill="#94a3b8" font-size="8.5" font-family="monospace" text-anchor="end">+${m.maxAbsV.toFixed(1)}t</text>` +
+        `<text x="${padL - 5}" y="${(y0 + 3).toFixed(1)}" fill="#64748b" font-size="8" font-family="monospace" text-anchor="end">0</text>` +
+        `<text x="${padL - 5}" y="${H - 14}" fill="#94a3b8" font-size="8.5" font-family="monospace" text-anchor="end">-${m.maxAbsV.toFixed(1)}t</text>`;
     });
 
-    // 3) Moment M3 (positive moment drawn downward per structural convention)
-    const mHtml = chart('3. โมเมนต์ดัด Moment (M3)', `+M=${m.maxPosM.toFixed(2)} / -M=${Math.abs(m.minNegM).toFixed(2)} t-m`, 88, (H) => {
+    // 3) Moment M3 (Structural convention: -M tension top drawn upward, +M tension bottom drawn downward)
+    const mHtml = chart('3. โมเมนต์ดัด Moment (M₃)', `+M=${m.maxPosM.toFixed(2)} / -M=${Math.abs(m.minNegM).toFixed(2)} t-m · (-M บน / +M ล่าง)`, 96, (H) => {
       const maxM = Math.max(Math.abs(m.maxPosM), Math.abs(m.minNegM), 0.01);
       const y0 = H * 0.44;
-      const scY = (H * 0.40) / maxM;
+      const scY = (H * 0.32) / maxM;
       const pts = m.samples.map(s => `${xOf(s.f).toFixed(1)},${(y0 + s.M * scY).toFixed(1)}`).join(' ');
       const poly = `${padL},${y0} ${pts} ${padL + plotW},${y0}`;
       const py = y0 + pr.M * scY;
-      return `<line x1="${padL}" y1="${y0}" x2="${padL + plotW}" y2="${y0}" stroke="#64748b" stroke-width="1"/>` +
+      const callY = py > y0 ? Math.max(14, py - 8) : Math.min(H - 16, py + 14);
+      return `<line x1="${padL}" y1="10" x2="${padL}" y2="${H - 14}" stroke="#475569" stroke-width="0.8"/>` +
+        `<line x1="${padL}" y1="${y0}" x2="${padL + plotW}" y2="${y0}" stroke="#64748b" stroke-width="1"/>` +
         `<polygon points="${poly}" fill="rgba(244,63,94,0.22)" />` +
         `<polyline points="${pts}" fill="none" stroke="#fb7185" stroke-width="2"/>` +
         `<circle cx="${probeX.toFixed(1)}" cy="${py.toFixed(1)}" r="3.5" fill="#f59e0b" stroke="#fff" stroke-width="1"/>` +
-        `<text x="4" y="14" fill="#fda4af" font-size="8.5" font-family="monospace">-${Math.abs(m.minNegM).toFixed(1)}</text>` +
-        `<text x="4" y="${H - 6}" fill="#fda4af" font-size="8.5" font-family="monospace">+${m.maxPosM.toFixed(1)}</text>`;
+        `<text x="${probeTxtX.toFixed(1)}" y="${callY.toFixed(1)}" fill="#fecdd3" font-size="8.5" font-family="monospace" font-weight="bold" text-anchor="${probeAnchor}">${pr.M >= 0 ? '+' : ''}${pr.M.toFixed(2)}</text>` +
+        `<text x="${padL - 5}" y="16" fill="#fda4af" font-size="8.5" font-family="monospace" text-anchor="end">-${Math.abs(m.minNegM).toFixed(1)}</text>` +
+        `<text x="${padL - 5}" y="${(y0 + 3).toFixed(1)}" fill="#64748b" font-size="8" font-family="monospace" text-anchor="end">0</text>` +
+        `<text x="${padL - 5}" y="${H - 14}" fill="#fda4af" font-size="8.5" font-family="monospace" text-anchor="end">+${m.maxPosM.toFixed(1)}</text>`;
     });
 
-    // 4) Deflection δ
-    const dHtml = chart('4. การแอ่นตัว Deflection (δ)', `δmax = ${m.maxDeflMm.toFixed(2)} mm (L/${m.deflRatio})`, 80, (H) => {
+    // 4) Deflection δ (downward positive)
+    const dHtml = chart('4. การแอ่นตัว Deflection (δ)', `δmax = ${m.maxDeflMm.toFixed(2)} mm (L/${m.deflRatio}) · แอ่นลง (+)`, 88, (H) => {
       const y0 = 16;
-      const scY = (H - 30) / Math.max(0.01, m.maxDeflMm);
+      const scY = (H - 38) / Math.max(0.01, m.maxDeflMm);
       const pts = m.samples.map(s => `${xOf(s.f).toFixed(1)},${(y0 + s.deflMm * scY).toFixed(1)}`).join(' ');
       const poly = `${padL},${y0} ${pts} ${padL + plotW},${y0}`;
       const py = y0 + pr.deflMm * scY;
-      return `<line x1="${padL}" y1="${y0}" x2="${padL + plotW}" y2="${y0}" stroke="#64748b" stroke-width="1"/>` +
+      const callY = Math.max(12, py - 7);
+      return `<line x1="${padL}" y1="${y0}" x2="${padL}" y2="${H - 16}" stroke="#475569" stroke-width="0.8"/>` +
+        `<line x1="${padL}" y1="${y0}" x2="${padL + plotW}" y2="${y0}" stroke="#64748b" stroke-width="1"/>` +
         `<polygon points="${poly}" fill="rgba(16,185,129,0.20)" />` +
         `<polyline points="${pts}" fill="none" stroke="#34d399" stroke-width="2"/>` +
         `<circle cx="${probeX.toFixed(1)}" cy="${py.toFixed(1)}" r="3.5" fill="#f59e0b" stroke="#fff" stroke-width="1"/>` +
-        `<text x="${padL}" y="${H - 3}" fill="#94a3b8" font-size="8.5" font-family="monospace">0.00m</text>` +
+        `<text x="${probeTxtX.toFixed(1)}" y="${callY.toFixed(1)}" fill="#a7f3d0" font-size="8.5" font-family="monospace" font-weight="bold" text-anchor="${probeAnchor}">${pr.deflMm.toFixed(2)}mm</text>` +
+        `<text x="${padL - 5}" y="${y0 + 3}" fill="#64748b" font-size="8" font-family="monospace" text-anchor="end">0</text>` +
+        `<text x="${padL - 5}" y="${H - 18}" fill="#6ee7b7" font-size="8.5" font-family="monospace" text-anchor="end">${m.maxDeflMm.toFixed(2)}</text>` +
+        `<text x="${padL}" y="${H - 3}" fill="#94a3b8" font-size="8.5" font-family="monospace">x=0.00m</text>` +
         `<text x="${padL + plotW * 0.5}" y="${H - 3}" fill="#94a3b8" font-size="8.5" font-family="monospace" text-anchor="middle">${(m.L * 0.5).toFixed(2)}m</text>` +
         `<text x="${padL + plotW}" y="${H - 3}" fill="#94a3b8" font-size="8.5" font-family="monospace" text-anchor="end">${m.L.toFixed(2)}m</text>`;
     });
@@ -620,7 +642,7 @@
     }
 
     if (sliderEl && document.activeElement !== sliderEl) {
-      sliderEl.value = String(Math.round(bimInspectorState.probeFrac * 100));
+      sliderEl.value = bimInspectorState.probeFrac.toFixed(2);
     }
 
     const pr = m.evalAt(bimInspectorState.probeFrac);
@@ -703,6 +725,19 @@
     _renderBeamInspectorBody();
   }
 
+  function bimScrubChart(evt, svgEl) {
+    if (!evt || !svgEl) return;
+    const rect = svgEl.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const vb = (svgEl.getAttribute('viewBox') || '0 0 580 90').split(/\s+/).map(Number);
+    const vbW = vb[2] || 580;
+    const padL = Number(svgEl.getAttribute('data-padl')) || 58;
+    const plotW = Number(svgEl.getAttribute('data-plotw')) || (vbW - padL - 24);
+    const svgX = ((evt.clientX - rect.left) / rect.width) * vbW;
+    const frac = Math.max(0, Math.min(1, (svgX - padL) / Math.max(1, plotW)));
+    bimUpdateProbe(frac);
+  }
+
   function bimHandleCanvasBeamClick(mx, my) {
     if (typeof beams === 'undefined' || !Array.isArray(beams) || typeof getGridCoords !== 'function') return false;
     const { xs, ys } = getGridCoords();
@@ -739,5 +774,6 @@
   window.bimCloseBeamInspector = bimCloseBeamInspector;
   window.bimSelectBeamIndex = bimSelectBeamIndex;
   window.bimUpdateProbe = bimUpdateProbe;
+  window.bimScrubChart = bimScrubChart;
   window.bimHandleCanvasBeamClick = bimHandleCanvasBeamClick;
 })();

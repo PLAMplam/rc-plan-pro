@@ -557,3 +557,14 @@
     - 3D Analysis Layers: `36` sprites rendered across beams, all 5 camera presets (`iso/top/front/side/fit`) passed, `cleanedUp: true` on toggle OFF.
     - Beam Inspector: `4` synced SVG charts + `1` section SVG, probe `0.25` (`x = 1.00 ม.`) vs `0.75` (`x = 3.00 ม.`) updated live readout cleanly.
     - Mobile `390×844`: `0` horizontal overflow (`390 === 390`) on main view and `#bim-beam-inspector`.
+
+## 2027-01-01 — UX & Beam Inspector SVG Polish (`v11.07`, `schemaVersion: 199`)
+- **Status:** Completed on `v11.07` (`calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered (from `gemini-frontend-design` review of `v11.06`):**
+  1. **Auto-Hide `#dc-3d-overlay` in 3D Rebar Studio:** `toggleMain3DRebarStudio(true)` in `render/rebar-3d.js` auto-collapses & hides `#dc-3d-overlay` (restoring it on exit in 3D view) and adds a compact `✕ ออก 3D` button (`#r3d-btn-exit`) inside `#r3d-layers` so `#r3d-layers` and `#r3d-cam-bar` (`Iso / Top / Front / Side / Fit`) never overlap on Desktop or Mobile.
+  2. **Responsive `< 1024px` Drawer Sidebars:** `#left-sidebar` and `#right-sidebar` auto-collapse on `< 1024px` at initial load and open as floating overlay drawers with `#sb-mobile-backdrop` (`applySidebarState`, `closeMobileSidebars`), giving mobile `390×844` full canvas width immediately.
+  3. **Pinned Sanity Strip Warnings (`shrink-0`):** Split `#bim-sanity-strip` into a scrollable left level-count strip (`F0 / F1 / F2 / RF`) and a pinned right warning group (`หลุดลอย / ซ้ำ / สั้น`, `shrink-0`) so warnings never clip on narrow desktop or mobile.
+  4. **Synced Beam Inspector SVG Polish (`core/bim-inspector.js`):** Fixed probe slider sync (`probeFrac.toFixed(2)`), expanded left/right SVG margins (`padL=58, padR=24`) with explicit `0` ticks & sign conventions (`+ขึ้น / -ลง`, `-M บน / +M ล่าง`, `แอ่นลง (+)`), added edge-safe floating probe callouts (`text-anchor` auto-flip at `x=0` and `x=L`), added direct click-to-scrub (`bimScrubChart`), and tightened mobile modal header (`✕ ปิด` on row 1).
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js` + inline `<script>` (`24/24`, `0` ES modules, `660` unique DOM IDs), `cmp -s index.html RC_Plan_Pro_v11.07.html` → passed.
+  - Playwright Desktop `1280×800` + Mobile `390×844` (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg` / `65.499 m³` (`0.00` diff), `dcHidden: true`, `lsHidden/rsHidden: true` + `mainW: 390` on mobile init, `warnVisible: true` on desktop & mobile, probe slider & anchor flip verified at `x = 0.00 / 2.00 / 4.00 ม.`.
