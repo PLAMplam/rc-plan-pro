@@ -518,3 +518,13 @@
   - `node --check sw.js core/*.js render/*.js`, `23/23` balanced `<script>` tags, `0` ES modules, `cmp -s index.html RC_Plan_Pro_v11.03.html` pass.
   - `runInternalSelfAudit()` = `4/4`, `calculateBOQ()` = `6,684.578 kg` / `65.499 m³` (`0.00` diff).
   - Playwright (`1280×800` + `390×844`) verified default OFF, `end > mid` priority, layer-hide snap removal, **21,600-entity** heavy DXF auto-pause (`0.30 ms` for 200 hover queries — zero lag) & auto-resume after hiding heavy layer, zero `localStorage` snap persistence, `0` mobile overflow (`390 === 390`), and `0` console/page errors.
+
+## v11.04 (schemaVersion: 196) — 3D Special/Extra Rebar 90° Filleted Hooks & Non-Intersecting Beam-Column Joint Corridors
+- **3D Rebar Joint Clearance (`render/rebar-3d.js`):**
+  - **Special / Extra Top Bars (`ex`):** Replaced un-hooked straight cylinders with continuous filleted `pushBentBar` paths having explicit EIT/ACI bend radius (`(d <= 16 mm ? 3.5 : 4.5) * d`) + 90° downward straight hook extensions (`12d + R`, clamped above bottom hook tips with `15 mm` clearance) across all `144` terminating special top bars.
+  - **Plane / Cover Axis Separation:** Dropped `ex` cleanly below both red `beamX` and orange `beamY` main top layers (`yExDrop`), tucked `ex` laterally inside `halfCoreW` (`exHalfW = halfCoreW - dEx - 6 mm`), and stepped its hook leg `dTop + 8 mm` inside the main bar hook plane.
+  - **Red `beamX` vs Orange `beamY` vs Green Column Separation:** Increased orthogonal `layerDropY` (`>= d + 10 mm`) and separated `beamY` (orange) terminating hooks `32 mm` inward from `beamX` (red) hooks (`extX = colHalf - 0.054`, `extY = extX - 0.032`) so red and orange vertical hook legs never Z-fight or intersect green column corner bars.
+- **Verification:**
+  - `node --check sw.js core/*.js render/*.js`, `23/23` balanced `<script>` tags, `0` ES modules, `cmp -s index.html RC_Plan_Pro_v11.04.html` pass.
+  - `runInternalSelfAudit()` = `4/4`, `calculateBOQ()` = `6,684.578 kg` / `65.499 m³` (`0.00` diff).
+  - Programmatic 3D corner-joint clearance check confirmed `minRedOrangeDistMm = 17.2 mm` (`> 16.0 mm` DB16 diameter = zero contact/overlap) and `144` hooked special top bars; visual close-ups (`v1104_joint_red_orange_clear.png`, `v1104_joint_side_clear.png`) verified crisp bend extensions & zero red/orange/green overlap; mobile `390×844` `0` overflow, `0` console/page errors.

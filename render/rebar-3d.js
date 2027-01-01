@@ -978,11 +978,15 @@
         const colHalf1 = getColHalfAlongBeam(b.start.i, b.start.j);
         const colHalf2 = getColHalfAlongBeam(b.end.i, b.end.j);
 
-        // Layer orthogonal beamY cleanly 1 full bar layer (~24-28 mm) inside beamX to avoid X-Y bar clash
-        const layerDropY = isX ? 0 : Math.max(0.022, (top.mm / 1000) + 0.008);
-        const yTopBar = yTop - cov - stir.mm / 1000 - top.mm / 2000 - layerDropY;
-        const yBotBar = yBot + cov + stir.mm / 1000 + bot.mm / 2000 + layerDropY;
-        const halfCoreW = Math.max(0.03, bw / 2 - cov - stir.mm / 1000 - Math.max(top.mm, bot.mm) / 2000);
+        // Layer orthogonal beamY (orange) cleanly 1 full bar + 10mm clear gap inside beamX (red) to avoid X-Y bar clash
+        const dTopM = top.mm / 1000;
+        const dBotM = bot.mm / 1000;
+        const dStirM = stir.mm / 1000;
+        const layerDropY = isX ? 0 : Math.max(0.024, Math.max(dTopM, dBotM) + 0.010);
+        const yTopBar = yTop - cov - dStirM - dTopM * 0.5 - layerDropY;
+        const yBotBar = yBot + cov + dStirM + dBotM * 0.5 + layerDropY;
+        // Tuck beam bars cleanly inside stirrup cage AND clear of column corner vertical bars
+        const halfCoreW = Math.max(0.028, bw / 2 - cov - dStirM - Math.max(dTopM, dBotM) * 0.5);
 
         pbRecords.push({
           fl, x1, z1, x2, z2, dx, dz, len, ux, uz, nx, nz, isX,
@@ -990,10 +994,10 @@
           topMm: top.mm, botMm: bot.mm, stirMm: stir.mm, cov
         });
 
-        const spread = (n) => {
+        const spread = (n, halfW = halfCoreW) => {
           if (n <= 1) return [0];
           const arr = [];
-          for (let k = 0; k < n; k++) arr.push(-halfCoreW + (2 * halfCoreW * k) / (n - 1));
+          for (let k = 0; k < n; k++) arr.push(-halfW + (2 * halfW * k) / (n - 1));
           return arr;
         };
 
@@ -1001,9 +1005,6 @@
         const end2Dirs = nodeDirsMap.get(`${fl}_${b.end.i}_${b.end.j}`);
         const isTerm1 = end1Dirs ? (isX ? !(end1Dirs.has('+X') && end1Dirs.has('-X')) : !(end1Dirs.has('+Z') && end1Dirs.has('-Z'))) : true;
         const isTerm2 = end2Dirs ? (isX ? !(end2Dirs.has('+X') && end2Dirs.has('-X')) : !(end2Dirs.has('+Z') && end2Dirs.has('-Z'))) : true;
-        const dTopM = top.mm / 1000;
-        const dBotM = bot.mm / 1000;
-        const dStirM = stir.mm / 1000;
         const bendRTop = (dTopM <= 0.016 ? 3.5 : 4.5) * dTopM;
         const bendRBot = (dBotM <= 0.016 ? 3.5 : 4.5) * dBotM;
         const innerH = Math.max(0.14, yTopBar - yBotBar);
@@ -1012,16 +1013,18 @@
         const hkTop = Math.min(12 * dTopM + bendRTop, maxHkGap, Math.max(0.06, yTopBar - (yBot + cov + dStirM)));
         const hkBot = Math.min(12 * dBotM + bendRBot, maxHkGap, Math.max(0.06, (yTop - cov - dStirM) - yBotBar));
 
-        // Extend terminating beam ends toward far face of column core (stopping safely inside 45 mm col cover+tie)
-        const ext1 = isTerm1 ? Math.max(0, colHalf1 - 0.045) : 0;
-        const ext2 = isTerm2 ? Math.max(0, colHalf2 - 0.045) : 0;
+        // Extend terminating beam ends inside column core, strictly clearing far-side green column bars
+        // AND separating orthogonal beamY (orange) hooks 32 mm inward from beamX (red) hooks (ZERO red/orange collision!)
+        const extX1 = Math.max(0.025, colHalf1 - 0.054);
+        const extX2 = Math.max(0.025, colHalf2 - 0.054);
+        const ext1 = isTerm1 ? (isX ? extX1 : Math.max(0.005, extX1 - 0.032)) : 0;
+        const ext2 = isTerm2 ? (isX ? extX2 : Math.max(0.005, extX2 - 0.032)) : 0;
         const tx1 = x1 - ux * ext1, tz1 = z1 - uz * ext1;
         const tx2 = x2 + ux * ext2, tz2 = z2 + uz * ext2;
-        // Align bottom bar end cleanly with top bar end (tips never collide vertically thanks to 30 mm gap!)
         const bx1 = tx1, bz1 = tz1;
         const bx2 = tx2, bz2 = tz2;
 
-        // Top main bars (+ smoothly filleted 90-deg DOWN hooks inside far column core at exterior/corner ends)
+        // Top main bars (+ smoothly filleted 90-deg DOWN hooks with explicit bend radius & straight extension)
         spread(top.n).forEach(off => {
           const sx = tx1 + nx * off, sz = tz1 + nz * off;
           const exP = tx2 + nx * off, ezP = tz2 + nz * off;
@@ -1036,21 +1039,52 @@
           }
         });
 
-        // Extra top bars near supports (~L/4)
+        // Special / Extra top bars near supports (~L/4):
+        // - Offset cleanly below both X & Y main top layers (zero red/orange collision)
+        // - Tucked laterally inside main bar plane (zero stirrup/column collision)
+        // - Filleted 90-deg DOWN hook with explicit bendRadius + straight hook extension at terminating ends
         if (ex) {
+          const dExM = ex.mm / 1000;
+          const bendREx = (dExM <= 0.016 ? 3.5 : 4.5) * dExM;
           const exLen = Math.min(len * 0.30, Math.max(0.60, len * 0.25));
-          const yExTop = yTopBar - top.mm / 1000 - 0.018;
-          spread(ex.n).forEach(off => {
-            const p1x = tx1 + nx * off, p1z = tz1 + nz * off;
+          const yExDrop = isX ? (dTopM + dExM * 0.5 + 0.022) : (dTopM + dExM * 0.5 + 0.016);
+          const yExTop = yTopBar - yExDrop;
+          const exHalfW = Math.max(0.016, halfCoreW - dExM - 0.006);
+          const exExt1 = isTerm1 ? Math.max(0, ext1 - dTopM - 0.008) : 0;
+          const exExt2 = isTerm2 ? Math.max(0, ext2 - dTopM - 0.008) : 0;
+          const exTx1 = x1 - ux * exExt1, exTz1 = z1 - uz * exExt1;
+          const exTx2 = x2 + ux * exExt2, exTz2 = z2 + uz * exExt2;
+          // Explicit hook extension (12d + bendR), clamped to leave clear vertical gap above bottom hook tips
+          const maxExHk = Math.max(0.06, (yExTop - (yBotBar + hkBot)) - 0.015);
+          const hkEx = Math.min(12 * dExM + bendREx, maxExHk, Math.max(0.06, yExTop - (yBot + cov + dStirM)));
+
+          spread(ex.n, exHalfW).forEach(off => {
+            const p1x = exTx1 + nx * off, p1z = exTz1 + nz * off;
             const p2x = x1 + nx * off + ux * exLen, p2z = z1 + nz * off + uz * exLen;
-            pushSeg(p1x, yExTop, p1z, p2x, yExTop, p2z, ex.mm, group);
-            const q1x = tx2 + nx * off, q1z = tz2 + nz * off;
+            if (isTerm1) {
+              pushBentBar([
+                [p1x, yExTop - hkEx, p1z],
+                [p1x, yExTop, p1z],
+                [p2x, yExTop, p2z]
+              ], ex.mm, group, bendREx);
+            } else {
+              pushSeg(p1x, yExTop, p1z, p2x, yExTop, p2z, ex.mm, group);
+            }
+            const q1x = exTx2 + nx * off, q1z = exTz2 + nz * off;
             const q2x = x2 + nx * off - ux * exLen, q2z = z2 + nz * off - uz * exLen;
-            pushSeg(q1x, yExTop, q1z, q2x, yExTop, q2z, ex.mm, group);
+            if (isTerm2) {
+              pushBentBar([
+                [q1x, yExTop - hkEx, q1z],
+                [q1x, yExTop, q1z],
+                [q2x, yExTop, q2z]
+              ], ex.mm, group, bendREx);
+            } else {
+              pushSeg(q1x, yExTop, q1z, q2x, yExTop, q2z, ex.mm, group);
+            }
           });
         }
 
-        // Bottom main bars (+ smoothly filleted 90-deg UP hooks inside column core at exterior/corner ends)
+        // Bottom main bars (+ smoothly filleted 90-deg UP hooks with explicit bend radius & straight extension)
         spread(bot.n).forEach(off => {
           const sx = bx1 + nx * off, sz = bz1 + nz * off;
           const exP = bx2 + nx * off, ezP = bz2 + nz * off;
