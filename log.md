@@ -528,3 +528,14 @@
   - `node --check sw.js core/*.js render/*.js`, `23/23` balanced `<script>` tags, `0` ES modules, `cmp -s index.html RC_Plan_Pro_v11.04.html` pass.
   - `runInternalSelfAudit()` = `4/4`, `calculateBOQ()` = `6,684.578 kg` / `65.499 m³` (`0.00` diff).
   - Programmatic 3D corner-joint clearance check confirmed `minRedOrangeDistMm = 17.2 mm` (`> 16.0 mm` DB16 diameter = zero contact/overlap) and `144` hooked special top bars; visual close-ups (`v1104_joint_red_orange_clear.png`, `v1104_joint_side_clear.png`) verified crisp bend extensions & zero red/orange/green overlap; mobile `390×844` `0` overflow, `0` console/page errors.
+
+## v11.05 (schemaVersion: 197) — Full `12d` Staggered Beam-Column Joint Hooks & Column-Bar Inner-Face Clearance
+- **3D Rebar Joint Detailing (`render/rebar-3d.js`):**
+  - Extracted `computeSpecialRebar3DParams({ coverM, stirrupDiaM, specDiaM, mainDiaM, rInM, hookMult, gapM })` computing `rCL = rInM + specDiaM / 2`, `hookLen = max(12d, 120 mm)`, `innerOffset`, and `stackedOffset`.
+  - **Eliminated awkward mid-column broken-bar gap:** Replaced short mid-depth hooks with full `12d + rCL` (`248 mm` for DB16) anchorage hooks clamped strictly inside opposite concrete cover + stirrup + opposite bar, and staggered bottom UP-hooks inward by `maxBarD + 6 mm` (`~22 mm`) from top DOWN-hooks so opposing hooks pass cleanly side-by-side in parallel planes.
+  - **Exact Green Column-Bar Inner-Face Clearance:** Added `getColClearInfo(ci, cj)` computing the actual inner face of the column corner vertical bars (`colHalf - 57 mm`) and clamped beam `halfCoreW` and terminating hook extensions strictly inside the green column bar cage (`minBeamToColMm = 28.3 mm`).
+  - Kept orthogonal `beamY` (orange) and special/extra top bars (`ex`) cleanly separated in both elevation and longitudinal hook planes with zero red/orange/green overlap.
+- **Verification:**
+  - `node --check sw.js core/*.js render/*.js`, `cmp -s index.html RC_Plan_Pro_v11.05.html`, `sw.js` = `rc-plan-pro-v11.05` pass.
+  - `runInternalSelfAudit()` = `4/4`, `calculateBOQ()` = `6,684.578 kg` / `65.499 m³` (`0.00` diff).
+  - Programmatic 3D check confirmed `maxHookLenMm = 248 mm`, `minBeamToColMm = 28.3 mm`; visual close-ups (`v1105_joint_staggered_oblique.png`, `v1105_joint_staggered_side.png`) verified full staggered 12d hooks, zero mid-column gap, and zero red/orange/green collision; mobile `390×844` `0` overflow, `0` console/page errors.
