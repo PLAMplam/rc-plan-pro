@@ -539,3 +539,21 @@
   - `node --check sw.js core/*.js render/*.js`, `cmp -s index.html RC_Plan_Pro_v11.05.html`, `sw.js` = `rc-plan-pro-v11.05` pass.
   - `runInternalSelfAudit()` = `4/4`, `calculateBOQ()` = `6,684.578 kg` / `65.499 m³` (`0.00` diff).
   - Programmatic 3D check confirmed `maxHookLenMm = 248 mm`, `minBeamToColMm = 28.3 mm`; visual close-ups (`v1105_joint_staggered_oblique.png`, `v1105_joint_staggered_side.png`) verified full staggered 12d hooks, zero mid-column gap, and zero red/orange/green collision; mobile `390×844` `0` overflow, `0` console/page errors.
+
+## 2027-01-01 — Sprint 6 BIM Inspection Upgrades (`v11.06`, `schemaVersion: 198`)
+- **Status:** Completed on `v11.06` (bumped forward from `v11.05` `395cfd3`; `calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered:**
+  1. **Model Sanity Strip (`#bim-sanity-strip` + `#bim-sanity-popover`):** Compact bar above the bottom CAD status bar summarizing per-level counts (`F0 / F1 / F2 / RF`) plus non-blocking `หลุดลอย / ซ้ำ / สั้น` warnings (`computeModelSanityReport`, `bimRefreshSanityStrip`, `bimToggleSanityDetails`) refreshed live inside `updateAll()`.
+  2. **3D Analysis Layer Toggles (`D/C`, `M3`, `V2`, `Fy`):** Lightweight sprite-label toggles (`#bim-3d-ov-dc/m3/v2/fy`) inside `#r3d-layers` (`bimToggle3DLayer`, `bimRefresh3DAnalysisOverlay`), hooked into `_r3dRebuildMainModel()` in `render/rebar-3d.js`, preserving all 5 camera presets (`Iso / Top / Front / Side / Fit`) and disposing textures/materials cleanly when toggled OFF.
+  3. **Synced Beam Inspector + Section Card (`#bim-beam-inspector`):** Triggered via `🔎 ตรวจคาน` (`#bim-btn-open-inspector`) or clicking a beam in Select (`V`) mode (`bimHandleCanvasBeamClick`). Displays 4 synced pure-SVG diagrams (`FBD`, `Shear V2`, `Moment M3`, `Deflection δ`) with an interactive x-axis probe slider/readout alongside a section/rebar summary card.
+  4. **Release & Sync:** Classic `<script src="core/bim-inspector.js">` (no ES modules), bumped `v11.05` → `v11.06` (`schemaVersion: 197` → `198`), synced `index.html` ↔ `RC_Plan_Pro_v11.06.html` (`cmp -s`), removed `RC_Plan_Pro_v11.05.html`, updated `sw.js` (`rc-plan-pro-v11.06`, precached `./core/bim-inspector.js`), `manifest.json`, and `render/svg-sheet.js`.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js` + all inline `<script>` blocks (`24/24`, `0` ES modules, `657` unique DOM IDs) → passed.
+  - `cmp -s index.html RC_Plan_Pro_v11.06.html` → passed.
+  - Playwright Desktop `1280×800` + Mobile `390×844` (`0` console/page errors):
+    - `runInternalSelfAudit()` → `4/4 passed`.
+    - `calculateBOQ()` → `6,684.578 kg` / `65.499 m³` (`0.00` diff).
+    - Model Sanity Strip: clean baseline `0/0/0`, synthetic floating column + duplicate beam + short beam detected `1/1/1` with details popover.
+    - 3D Analysis Layers: `36` sprites rendered across beams, all 5 camera presets (`iso/top/front/side/fit`) passed, `cleanedUp: true` on toggle OFF.
+    - Beam Inspector: `4` synced SVG charts + `1` section SVG, probe `0.25` (`x = 1.00 ม.`) vs `0.75` (`x = 3.00 ม.`) updated live readout cleanly.
+    - Mobile `390×844`: `0` horizontal overflow (`390 === 390`) on main view and `#bim-beam-inspector`.

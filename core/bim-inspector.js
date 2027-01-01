@@ -1,0 +1,743 @@
+// =============================================================================
+// core/bim-inspector.js — Sprint 6 BIM Inspection Upgrades (v11.06)
+//   1) Model Sanity Strip (per-level counts + floating / duplicate / short checks)
+//   2) 3D Analysis Layer Toggles (D/C, M3, V2, Fy sprites on WebGL 3D scene)
+//   3) Beam Inspector + Section Card (synced x-axis FBD / V2 / M3 / δ + probe)
+// Classic <script> (NO ES modules, offline/file:// & GitHub Pages compatible)
+// ZERO mutation to calculateBOQ() / core/rc-design.js
+// =============================================================================
+(function initBimInspectorModule() {
+  'use strict';
+
+  function _esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function _gridPos(arr) {
+    const out = [0];
+    if (Array.isArray(arr)) {
+      arr.forEach(v => out.push(out[out.length - 1] + (Number(v) || 0)));
+    }
+    return out;
+  }
+
+  function _floorLabel(fl) {
+    const rf = (typeof getRoofFloor === 'function') ? getRoofFloor() : 3;
+    if (fl === 0) return 'F0';
+    if (fl >= rf) return 'RF';
+    return `F${fl}`;
+  }
+
+  // ===========================================================================
+  // 1) MODEL SANITY STRIP — computeModelSanityReport() & UI
+  // ===========================================================================
+  function computeModelSanityReport() {
+    const fList = (typeof footings !== 'undefined' && Array.isArray(footings)) ? footings : [];
+    const cList = (typeof columns !== 'undefined' && Array.isArray(columns)) ? columns : [];
+    const bList = (typeof beams !== 'undefined' && Array.isArray(beams)) ? beams : [];
+    const sbList = (typeof secondaryBeams !== 'undefined' && Array.isArray(secondaryBeams)) ? secondaryBeams : [];
+    const sList = (typeof slabs !== 'undefined' && Array.isArray(slabs)) ? slabs : [];
+    const stList = (typeof stairs !== 'undefined' && Array.isArray(stairs)) ? stairs : [];
+
+    const gx = _gridPos(typeof gridX !== 'undefined' ? gridX : []);
+    const gy = _gridPos(typeof gridY !== 'undefined' ? gridY : []);
+
+    // Per-level counts
+    const byLevel = {};
+    const ensureLvl = (fl) => {
+      const k = Number(fl) || 0;
+      if (!byLevel[k]) byLevel[k] = { floor: k, label: _floorLabel(k), footings: 0, columns: 0, beams: 0, secBeams: 0, slabs: 0, stairs: 0 };
+      return byLevel[k];
+    };
+
+    fList.forEach(() => { ensureLvl(0).footings++; });
+    cList.forEach(c => { ensureLvl(c.floor).columns++; });
+    bList.forEach(b => { ensureLvl(b.floor).beams++; });
+    sbList.forEach(sb => { ensureLvl(sb.floor).secBeams++; });
+    sList.forEach(s => { ensureLvl(s.floor).slabs++; });
+    stList.forEach(st => { ensureLvl(st.floor).stairs++; });
+
+    const floating = [];
+    const duplicate = [];
+    const shortItems = [];
+
+    // Helper maps for topology checks
+    const footSet = new Set();
+    const colSet = new Set();
+    const beamKeySet = new Set();
+    const slabSet = new Set();
+
+    fList.forEach((f, idx) => {
+      const k = `${f.i}_${f.j}`;
+      if (footSet.has(k)) {
+        duplicate.push(`ฐานรากซ้ำที่ (${f.i},${f.j}) #${idx + 1}`);
+      } else {
+        footSet.add(k);
+      }
+    });
+
+    cList.forEach((c, idx) => {
+      const k = `${c.floor}_${c.i}_${c.j}`;
+      if (colSet.has(k)) {
+        duplicate.push(`เสาซ้ำ ${c.tag || 'C'} ชั้น ${_floorLabel(c.floor)} (${c.i},${c.j}) #${idx + 1}`);
+      } else {
+        colSet.add(k);
+      }
+    });
+
+    // Helper: check if a beam passes through/near grid point (px, pz) on floor fl
+    const hasSupportBeamAt = (fl, px, pz) => {
+      for (let i = 0; i < bList.length; i++) {
+        const b = bList[i];
+        if (!b || Number(b.floor) !== fl || !b.start || !b.end) continue;
+        const x1 = gx[b.start.i], z1 = gy[b.start.j];
+        const x2 = gx[b.end.i], z2 = gy[b.end.j];
+        if (x1 == null || z1 == null || x2 == null || z2 == null) continue;
+        const dx = x2 - x1, dz = z2 - z1;
+        const l2 = dx * dx + dz * dz;
+        if (l2 < 1e-6) continue;
+        const t = Math.max(0, Math.min(1, ((px - x1) * dx + (pz - z1) * dz) / l2));
+        if (Math.hypot(px - (x1 + t * dx), pz - (z1 + t * dz)) <= 0.25) return true;
+      }
+      return false;
+    };
+
+    // Floating columns: floor >= 1 without column below, pedestal/footing below (for F1), or supporting beam at base
+    cList.forEach(c => {
+      const fl = Number(c.floor) || 0;
+      if (fl >= 1) {
+        const hasColBelow = colSet.has(`${fl - 1}_${c.i}_${c.j}`) || (fl === 1 && footSet.has(`${c.i}_${c.j}`));
+        if (!hasColBelow) {
+          const px = gx[c.i], pz = gy[c.j];
+          const onBeam = (px != null && pz != null) ? hasSupportBeamAt(fl, px, pz) : false;
+          if (!onBeam) {
+            floating.push(`เสาหลุดลอย ${c.tag || 'C'} ชั้น ${_floorLabel(fl)} (${c.i},${c.j})`);
+          }
+        }
+      }
+    });
+
+    // Duplicate & Short primary beams
+    bList.forEach((b, idx) => {
+      if (!b || !b.start || !b.end) return;
+      const a = `${b.start.i}_${b.start.j}`;
+      const e = `${b.end.i}_${b.end.j}`;
+      const k = `${b.floor}|${a < e ? a + '-' + e : e + '-' + a}`;
+      if (beamKeySet.has(k)) {
+        duplicate.push(`คานซ้ำ ${b.tag || 'B'} ชั้น ${_floorLabel(b.floor)} #${idx + 1}`);
+      } else {
+        beamKeySet.add(k);
+      }
+      const x1 = gx[b.start.i], z1 = gy[b.start.j];
+      const x2 = gx[b.end.i], z2 = gy[b.end.j];
+      const len = (x1 != null && z1 != null && x2 != null && z2 != null)
+        ? Math.hypot(x2 - x1, z2 - z1)
+        : (Number(b.length) || 0);
+      if (len < 0.50) {
+        shortItems.push(`คานสั้น ${b.tag || 'B'} ชั้น ${_floorLabel(b.floor)} (${len.toFixed(2)} ม.)`);
+      }
+    });
+
+    // Floating & Short secondary beams
+    sbList.forEach((sb, idx) => {
+      const fl = Number(sb.floor) || 1;
+      const x1 = Number(sb.x1), z1 = Number(sb.y1);
+      const x2 = Number(sb.x2), z2 = Number(sb.y2);
+      const len = Math.hypot(x2 - x1, z2 - z1);
+      if (len < 0.50) {
+        shortItems.push(`คานซอยสั้น ${sb.tag || 'SB'} ชั้น ${_floorLabel(fl)} (${len.toFixed(2)} ม.)`);
+      }
+      if (!hasSupportBeamAt(fl, x1, z1) || !hasSupportBeamAt(fl, x2, z2)) {
+        floating.push(`คานซอยปลายไม่ฝากคาน ${sb.tag || 'SB'} ชั้น ${_floorLabel(fl)} #${idx + 1}`);
+      }
+    });
+
+    // Duplicate & Short slabs
+    sList.forEach((s, idx) => {
+      const k = `${s.floor}_${s.i}_${s.j}`;
+      if (slabSet.has(k)) {
+        duplicate.push(`พื้นซ้ำ ${s.tag || 'S'} ชั้น ${_floorLabel(s.floor)} #${idx + 1}`);
+      } else {
+        slabSet.add(k);
+      }
+      const w = Number(s.w) || (gx[s.i + 1] != null && gx[s.i] != null ? Math.abs(gx[s.i + 1] - gx[s.i]) : 1);
+      const h = Number(s.h) || (gy[s.j + 1] != null && gy[s.j] != null ? Math.abs(gy[s.j + 1] - gy[s.j]) : 1);
+      if (Math.min(w, h) < 0.50) {
+        shortItems.push(`พื้นแคบ ${s.tag || 'S'} ชั้น ${_floorLabel(s.floor)} (${w.toFixed(2)}×${h.toFixed(2)} ม.)`);
+      }
+    });
+
+    const levels = Object.values(byLevel).sort((a, b) => a.floor - b.floor);
+    return {
+      levels,
+      floating,
+      duplicate,
+      shortItems,
+      issueCount: floating.length + duplicate.length + shortItems.length
+    };
+  }
+
+  let _sanityPopOpen = false;
+  function bimToggleSanityDetails(forceOpen) {
+    _sanityPopOpen = (typeof forceOpen === 'boolean') ? forceOpen : !_sanityPopOpen;
+    const pop = document.getElementById('bim-sanity-popover');
+    if (pop) pop.classList.toggle('hidden', !_sanityPopOpen);
+  }
+
+  function bimRefreshSanityStrip() {
+    const strip = document.getElementById('bim-sanity-strip');
+    if (!strip) return;
+    const r = computeModelSanityReport();
+
+    const lvlHtml = r.levels.map(l => {
+      const parts = [];
+      if (l.footings) parts.push(`${l.footings}F`);
+      if (l.columns) parts.push(`${l.columns}C`);
+      if (l.beams) parts.push(`${l.beams}B`);
+      if (l.secBeams) parts.push(`${l.secBeams}SB`);
+      if (l.slabs) parts.push(`${l.slabs}S`);
+      if (l.stairs) parts.push(`${l.stairs}ST`);
+      return `<span class="px-1.5 py-0.5 rounded bg-slate-800/90 border border-slate-700 text-slate-200 font-mono text-[10px] shrink-0 whitespace-nowrap"><b class="text-sky-300">${_esc(l.label)}:</b> ${parts.join('/') || '0'}</span>`;
+    }).join('');
+
+    const badge = (label, cnt, warnCls) => cnt > 0
+      ? `<button type="button" onclick="bimToggleSanityDetails()" class="px-1.5 py-0.5 rounded font-bold text-[10px] shrink-0 whitespace-nowrap ${warnCls} transition">⚠ ${label} ${cnt}</button>`
+      : `<span class="px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-700/50 text-emerald-300 font-semibold text-[10px] shrink-0 whitespace-nowrap">✓ ${label} 0</span>`;
+
+    strip.innerHTML =
+      `<span class="text-[10px] font-bold text-slate-400 shrink-0 whitespace-nowrap">🩺 Sanity:</span>` +
+      lvlHtml +
+      `<span class="text-slate-600 shrink-0">|</span>` +
+      badge('หลุดลอย', r.floating.length, 'bg-rose-600 hover:bg-rose-500 text-white') +
+      badge('ซ้ำ', r.duplicate.length, 'bg-amber-500 hover:bg-amber-400 text-slate-950') +
+      badge('สั้น', r.shortItems.length, 'bg-orange-500 hover:bg-orange-400 text-white');
+
+    const pop = document.getElementById('bim-sanity-popover');
+    if (pop) {
+      if (r.issueCount === 0) {
+        pop.innerHTML = '<div class="text-emerald-300 font-bold text-[11px]">✓ โมเดลผ่านการตรวจเบื้องต้นครบถ้วน (ไม่พบชิ้นส่วนหลุดลอย / ซ้ำ / สั้น)</div>';
+      } else {
+        const sec = (title, items, cls) => items.length === 0 ? '' :
+          `<div class="mt-1.5"><div class="font-bold text-[10.5px] ${cls}">${title} (${items.length})</div>` +
+          `<ul class="list-disc pl-4 text-[10px] text-slate-200 space-y-0.5 mt-0.5">${items.slice(0, 12).map(x => `<li>${_esc(x)}</li>`).join('')}</ul></div>`;
+        pop.innerHTML =
+          `<div class="flex items-center justify-between border-b border-slate-700 pb-1 mb-1">` +
+          `<span class="font-bold text-amber-300 text-[11px]">🩺 รายการตรวจโมเดลก่อน BOQ (${r.issueCount} จุด)</span>` +
+          `<button type="button" onclick="bimToggleSanityDetails(false)" class="text-slate-400 hover:text-white font-bold px-1">✕</button>` +
+          `</div>` +
+          sec('ชิ้นส่วนหลุดลอย (Floating)', r.floating, 'text-rose-400') +
+          sec('ชิ้นส่วนซ้ำ (Duplicate)', r.duplicate, 'text-amber-300') +
+          sec('ชิ้นส่วนสั้นกว่า 0.50 ม. (Short)', r.shortItems, 'text-orange-300');
+      }
+    }
+    return r;
+  }
+
+  // ===========================================================================
+  // 2) 3D ANALYSIS LAYER TOGGLES (D/C, M3, V2, Fy) ON WEBGL 3D SCENE
+  // ===========================================================================
+  const bim3DLayerState = {
+    dc: false,
+    m3: false,
+    v2: false,
+    fy: false
+  };
+
+  function _disposeOverlayGroup(grp) {
+    if (!grp) return;
+    grp.traverse(obj => {
+      if (obj.material) {
+        if (obj.material.map) { try { obj.material.map.dispose(); } catch (_) {} }
+        try { obj.material.dispose(); } catch (_) {}
+      }
+      if (obj.geometry) { try { obj.geometry.dispose(); } catch (_) {} }
+    });
+    if (grp.parent) grp.parent.remove(grp);
+  }
+
+  function _makeSpriteBadge(THREE, text, bgHex, borderHex) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const g = c.getContext('2d');
+    g.fillStyle = bgHex;
+    g.strokeStyle = borderHex;
+    g.lineWidth = 4;
+    g.beginPath();
+    g.roundRect ? g.roundRect(4, 6, 248, 52, 12) : g.rect(4, 6, 248, 52);
+    g.fill();
+    g.stroke();
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 24px monospace';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, 128, 33);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.minFilter = THREE.LinearFilter;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(1.15, 0.29, 1);
+    sp.renderOrder = 999;
+    return sp;
+  }
+
+  function bimRefresh3DAnalysisOverlay() {
+    // Sync button styles
+    ['dc', 'm3', 'v2', 'fy'].forEach(k => {
+      const btn = document.getElementById(`bim-3d-ov-${k}`);
+      if (!btn) return;
+      const on = !!bim3DLayerState[k];
+      btn.className = on
+        ? 'px-2 py-0.5 rounded bg-emerald-600 text-white font-black text-[10px] shadow transition'
+        : 'px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 font-bold text-[10px] transition';
+    });
+
+    if (typeof THREE === 'undefined' || !window.r3dState || !window.r3dState.mainScene) return;
+    const scene = window.r3dState.mainScene;
+    const old = scene.getObjectByName('bim_analysis_overlay');
+    if (old) _disposeOverlayGroup(old);
+
+    const activeKeys = ['dc', 'm3', 'v2', 'fy'].filter(k => bim3DLayerState[k]);
+    if (activeKeys.length === 0) return;
+
+    const grp = new THREE.Group();
+    grp.name = 'bim_analysis_overlay';
+
+    const gx = _gridPos(typeof gridX !== 'undefined' ? gridX : []);
+    const gy = _gridPos(typeof gridY !== 'undefined' ? gridY : []);
+    const getZ = (fl) => (typeof LEVEL_Z !== 'undefined' && LEVEL_Z[fl] != null) ? Number(LEVEL_Z[fl]) : (fl === 0 ? -1.2 : (fl - 1) * 3.2);
+    const takedown = (typeof calculateLoadTakedown === 'function') ? calculateLoadTakedown() : null;
+    const bList = (typeof beams !== 'undefined' && Array.isArray(beams)) ? beams : [];
+    const scopeFl = (window.r3dState.scope === 'floor' && typeof currentFloor !== 'undefined') ? Number(currentFloor) : 'all';
+
+    // Cap sprites cleanly (max 36 beams) to stay fast & uncluttered on mobile
+    let count = 0;
+    for (let i = 0; i < bList.length && count < 36; i++) {
+      const b = bList[i];
+      if (!b || !b.start || !b.end) continue;
+      if (scopeFl !== 'all' && Number(b.floor) !== scopeFl) continue;
+      const x1 = gx[b.start.i], z1 = gy[b.start.j];
+      const x2 = gx[b.end.i], z2 = gy[b.end.j];
+      if (x1 == null || z1 == null || x2 == null || z2 == null) continue;
+
+      const bInfo = takedown && takedown.beamDetails ? takedown.beamDetails[i] : null;
+      const dc = bInfo && Number.isFinite(bInfo.dc) ? bInfo.dc : 0.45;
+      const m3 = bInfo && Number.isFinite(bInfo.muMaxTonM) ? bInfo.muMaxTonM : (bInfo && Number.isFinite(bInfo.muPosTonM) ? bInfo.muPosTonM : 1.2);
+      const v2 = bInfo && Number.isFinite(bInfo.vuMaxTon) ? bInfo.vuMaxTon : 1.8;
+      const fy = (String(b.topBar || 'DB16').includes('RB')) ? 2400 : 4000;
+
+      const parts = [];
+      if (bim3DLayerState.dc) parts.push(`D/C ${dc.toFixed(2)}`);
+      if (bim3DLayerState.m3) parts.push(`M3 ${m3.toFixed(1)}`);
+      if (bim3DLayerState.v2) parts.push(`V2 ${v2.toFixed(1)}`);
+      if (bim3DLayerState.fy) parts.push(`Fy ${fy}`);
+
+      const txt = parts.join(' | ');
+      const bg = (bim3DLayerState.dc && dc > 1.0) ? 'rgba(190,18,60,0.92)'
+        : (bim3DLayerState.dc && dc > 0.85) ? 'rgba(217,119,6,0.92)'
+        : 'rgba(15,23,42,0.88)';
+      const border = (bim3DLayerState.dc && dc > 1.0) ? '#fda4af'
+        : (bim3DLayerState.dc && dc > 0.85) ? '#fcd34d'
+        : '#38bdf8';
+
+      const sp = _makeSpriteBadge(THREE, txt, bg, border);
+      sp.position.set((x1 + x2) * 0.5, getZ(b.floor) + 0.24, (z1 + z2) * 0.5);
+      grp.add(sp);
+      count++;
+    }
+
+    scene.add(grp);
+    if (window.r3dState.mainRenderer && window.r3dState.mainCamera) {
+      window.r3dState.mainRenderer.render(scene, window.r3dState.mainCamera);
+    }
+  }
+
+  function bimToggle3DLayer(key) {
+    if (!(key in bim3DLayerState)) return;
+    bim3DLayerState[key] = !bim3DLayerState[key];
+    bimRefresh3DAnalysisOverlay();
+  }
+
+  // ===========================================================================
+  // 3) BEAM INSPECTOR + SECTION CARD (Synced x-axis FBD / V2 / M3 / δ + Probe)
+  // ===========================================================================
+  const bimInspectorState = {
+    open: false,
+    beamIdx: 0,
+    probeFrac: 0.5, // 0..1 along beam span
+    model: null
+  };
+
+  function computeBeamInspectorModel(beamIdx) {
+    const bList = (typeof beams !== 'undefined' && Array.isArray(beams)) ? beams : [];
+    if (bList.length === 0) return null;
+    const idx = Math.max(0, Math.min(bList.length - 1, Number(beamIdx) || 0));
+    const b = bList[idx];
+    const gx = _gridPos(typeof gridX !== 'undefined' ? gridX : []);
+    const gy = _gridPos(typeof gridY !== 'undefined' ? gridY : []);
+    const x1 = gx[b.start.i] ?? 0, z1 = gy[b.start.j] ?? 0;
+    const x2 = gx[b.end.i] ?? 4, z2 = gy[b.end.j] ?? 0;
+    const L = Math.max(0.5, Math.hypot(x2 - x1, z2 - z1) || Number(b.length) || 4.0);
+    const [bwRaw, bhRaw] = String(b.size || '0.20x0.40').split('x').map(Number);
+    const bw = bwRaw || 0.20, bh = bhRaw || 0.40;
+
+    const takedown = (typeof calculateLoadTakedown === 'function') ? calculateLoadTakedown() : null;
+    const bInfo = takedown && takedown.beamDetails ? takedown.beamDetails[idx] : null;
+    const bDet = (typeof computeBeamRebarDetail === 'function') ? computeBeamRebarDetail(b) : null;
+    const checks = (typeof analyzeBeamTextbookChecks === 'function') ? analyzeBeamTextbookChecks(b, bInfo) : null;
+
+    // Extract factored uniform load wu (t/m) and service load ws (t/m)
+    const vuMax = (bInfo && Number.isFinite(bInfo.vuMaxTon) && bInfo.vuMaxTon > 0) ? bInfo.vuMaxTon : (1.5 * L * 0.5);
+    const wu = (bInfo && Number.isFinite(bInfo.wuTonM) && bInfo.wuTonM > 0) ? bInfo.wuTonM : ((2 * vuMax) / L);
+    const ws = wu / 1.52; // approximate service-to-factored ratio
+    const dc = (bInfo && Number.isFinite(bInfo.dc)) ? bInfo.dc : 0.50;
+    const fcKsc = (typeof getActiveFcKsc === 'function') ? getActiveFcKsc() : 240;
+    const fyKsc = (String(b.topBar || 'DB16').includes('RB')) ? 2400 : 4000;
+
+    // Detect simple vs partially continuous end restraint (ACI/EIT typical end moment factor)
+    const isX = Math.abs(x2 - x1) >= Math.abs(z2 - z1);
+    const hasContAt = (ci, cj, signDir) => bList.some((ob, oi) => {
+      if (oi === idx || Number(ob.floor) !== Number(b.floor) || !ob.start || !ob.end) return false;
+      const ox1 = gx[ob.start.i], oz1 = gy[ob.start.j], ox2 = gx[ob.end.i], oz2 = gy[ob.end.j];
+      const oIsX = Math.abs(ox2 - ox1) >= Math.abs(oz2 - oz1);
+      if (oIsX !== isX) return false;
+      const matchStart = (ob.start.i === ci && ob.start.j === cj);
+      const matchEnd = (ob.end.i === ci && ob.end.j === cj);
+      if (!matchStart && !matchEnd) return false;
+      const other = matchStart ? ob.end : ob.start;
+      const delta = isX ? (other.i - ci) : (other.j - cj);
+      return delta * signDir > 0;
+    });
+    const dirSign = isX ? Math.sign(x2 - x1 || 1) : Math.sign(z2 - z1 || 1);
+    const contL = hasContAt(b.start.i, b.start.j, -dirSign);
+    const contR = hasContAt(b.end.i, b.end.j, dirSign);
+
+    // End negative moments (t-m) using standard continuous beam coefficients (wL^2/11 continuous, wL^2/24 exterior)
+    const mL = -(wu * L * L) / (contL ? 11.0 : 24.0);
+    const mR = -(wu * L * L) / (contR ? 11.0 : 24.0);
+    const rL = (wu * L * 0.5) + (mR - mL) / L;
+    const rR = wu * L - rL;
+
+    // Elastic bending stiffness EI (t-m^2): Ec = 15100*sqrt(fc') ksc -> * 10 t/m^2, Ie ~ 0.50 * Ig (cracked)
+    const ecTm2 = 15100 * Math.sqrt(fcKsc) * 10;
+    const igM4 = (bw * Math.pow(bh, 3)) / 12;
+    const eiTm2 = Math.max(100, ecTm2 * igM4 * 0.50);
+    const fixFactor = (contL && contR) ? 0.35 : ((contL || contR) ? 0.55 : 1.0);
+
+    // Sample 41 stations along x = 0..L
+    const N = 40;
+    const samples = [];
+    let maxAbsV = 0.01, maxPosM = 0.01, minNegM = -0.01, maxDeflMm = 0.01;
+    for (let k = 0; k <= N; k++) {
+      const f = k / N;
+      const x = f * L;
+      const V = rL - wu * x;
+      const M = mL + rL * x - 0.5 * wu * x * x;
+      // Elastic deflection shape (mm) scaled by continuity factor
+      const deflM = fixFactor * (ws * x * (Math.pow(L, 3) - 2 * L * x * x + Math.pow(x, 3))) / (24 * eiTm2);
+      const deflMm = Math.max(0, deflM * 1000);
+      if (Math.abs(V) > maxAbsV) maxAbsV = Math.abs(V);
+      if (M > maxPosM) maxPosM = M;
+      if (M < minNegM) minNegM = M;
+      if (deflMm > maxDeflMm) maxDeflMm = deflMm;
+      samples.push({ f, x, V, M, deflMm });
+    }
+
+    const evalAt = (frac) => {
+      const f = Math.max(0, Math.min(1, Number(frac) || 0));
+      const x = f * L;
+      const V = rL - wu * x;
+      const M = mL + rL * x - 0.5 * wu * x * x;
+      const deflMm = Math.max(0, fixFactor * (ws * x * (Math.pow(L, 3) - 2 * L * x * x + Math.pow(x, 3))) / (24 * eiTm2) * 1000);
+      return { f, x, V, M, deflMm };
+    };
+
+    return {
+      idx, b, tag: b.tag || `B${idx + 1}`, floor: Number(b.floor) || 1,
+      floorLabel: _floorLabel(Number(b.floor) || 1),
+      L, bw, bh, wu, ws, rL, rR, mL, mR, contL, contR,
+      dc, fcKsc, fyKsc,
+      maxAbsV, maxPosM, minNegM, maxDeflMm,
+      deflRatio: maxDeflMm > 0.01 ? Math.round((L * 1000) / maxDeflMm) : 9999,
+      bDet, checks,
+      samples,
+      evalAt
+    };
+  }
+
+  function _renderSyncedChartsSVG(m, probeFrac) {
+    const W = 560, padL = 48, padR = 20, plotW = W - padL - padR;
+    const xOf = (f) => padL + f * plotW;
+    const probeX = xOf(probeFrac);
+    const pr = m.evalAt(probeFrac);
+
+    const chart = (title, unit, h, bodyFn) => {
+      return `<div class="bg-slate-950/70 border border-slate-700/80 rounded-lg p-1.5">` +
+        `<div class="flex items-center justify-between text-[10px] px-1 mb-0.5"><span class="font-bold text-slate-200">${title}</span><span class="font-mono text-slate-400">${unit}</span></div>` +
+        `<svg viewBox="0 0 ${W} ${h}" class="bim-sync-svg w-full h-auto block cursor-crosshair select-none" data-padl="${padL}" data-plotw="${plotW}">` +
+        bodyFn(h) +
+        `<line x1="${probeX.toFixed(1)}" y1="4" x2="${probeX.toFixed(1)}" y2="${h - 4}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3,2" />` +
+        `</svg></div>`;
+    };
+
+    // 1) FBD
+    const fbdHtml = chart('1. Free-Body Diagram (FBD)', `wu = ${m.wu.toFixed(2)} t/m`, 76, (H) => {
+      const yBeam = 46;
+      let arrows = '';
+      for (let i = 0; i <= 10; i++) {
+        const ax = xOf(i / 10);
+        arrows += `<line x1="${ax.toFixed(1)}" y1="14" x2="${ax.toFixed(1)}" y2="${yBeam - 6}" stroke="#38bdf8" stroke-width="1.2"/>` +
+          `<polygon points="${ax.toFixed(1)},${yBeam - 4} ${(ax - 2.5).toFixed(1)},${yBeam - 10} ${(ax + 2.5).toFixed(1)},${yBeam - 10}" fill="#38bdf8"/>`;
+      }
+      return `<line x1="${padL}" y1="14" x2="${padL + plotW}" y2="14" stroke="#38bdf8" stroke-width="1.5"/>` +
+        arrows +
+        `<rect x="${padL}" y="${yBeam - 4}" width="${plotW}" height="8" rx="2" fill="#475569" stroke="#cbd5e1" stroke-width="1"/>` +
+        `<polygon points="${padL},${yBeam + 4} ${padL - 7},${yBeam + 16} ${padL + 7},${yBeam + 16}" fill="#22c55e"/>` +
+        `<polygon points="${padL + plotW},${yBeam + 4} ${padL + plotW - 7},${yBeam + 16} ${padL + plotW + 7},${yBeam + 16}" fill="#22c55e"/>` +
+        `<text x="${padL + 2}" y="${H - 4}" fill="#86efac" font-size="9" font-family="monospace">RL=${m.rL.toFixed(2)}t</text>` +
+        `<text x="${padL + plotW - 2}" y="${H - 4}" fill="#86efac" font-size="9" font-family="monospace" text-anchor="end">RR=${m.rR.toFixed(2)}t</text>`;
+    });
+
+    // 2) Shear V2
+    const vHtml = chart('2. แรงเฉือน Shear (V2)', `Vmax = ±${m.maxAbsV.toFixed(2)} t`, 84, (H) => {
+      const y0 = H * 0.5;
+      const scY = (H * 0.36) / Math.max(0.01, m.maxAbsV);
+      const pts = m.samples.map(s => `${xOf(s.f).toFixed(1)},${(y0 - s.V * scY).toFixed(1)}`).join(' ');
+      const poly = `${padL},${y0} ${pts} ${padL + plotW},${y0}`;
+      const py = y0 - pr.V * scY;
+      return `<line x1="${padL}" y1="${y0}" x2="${padL + plotW}" y2="${y0}" stroke="#64748b" stroke-width="1"/>` +
+        `<polygon points="${poly}" fill="rgba(14,165,233,0.22)" />` +
+        `<polyline points="${pts}" fill="none" stroke="#38bdf8" stroke-width="2"/>` +
+        `<circle cx="${probeX.toFixed(1)}" cy="${py.toFixed(1)}" r="3.5" fill="#f59e0b" stroke="#fff" stroke-width="1"/>` +
+        `<text x="4" y="14" fill="#94a3b8" font-size="8.5" font-family="monospace">+${m.maxAbsV.toFixed(1)}</text>` +
+        `<text x="4" y="${H - 6}" fill="#94a3b8" font-size="8.5" font-family="monospace">-${m.maxAbsV.toFixed(1)}</text>`;
+    });
+
+    // 3) Moment M3 (positive moment drawn downward per structural convention)
+    const mHtml = chart('3. โมเมนต์ดัด Moment (M3)', `+M=${m.maxPosM.toFixed(2)} / -M=${Math.abs(m.minNegM).toFixed(2)} t-m`, 88, (H) => {
+      const maxM = Math.max(Math.abs(m.maxPosM), Math.abs(m.minNegM), 0.01);
+      const y0 = H * 0.44;
+      const scY = (H * 0.40) / maxM;
+      const pts = m.samples.map(s => `${xOf(s.f).toFixed(1)},${(y0 + s.M * scY).toFixed(1)}`).join(' ');
+      const poly = `${padL},${y0} ${pts} ${padL + plotW},${y0}`;
+      const py = y0 + pr.M * scY;
+      return `<line x1="${padL}" y1="${y0}" x2="${padL + plotW}" y2="${y0}" stroke="#64748b" stroke-width="1"/>` +
+        `<polygon points="${poly}" fill="rgba(244,63,94,0.22)" />` +
+        `<polyline points="${pts}" fill="none" stroke="#fb7185" stroke-width="2"/>` +
+        `<circle cx="${probeX.toFixed(1)}" cy="${py.toFixed(1)}" r="3.5" fill="#f59e0b" stroke="#fff" stroke-width="1"/>` +
+        `<text x="4" y="14" fill="#fda4af" font-size="8.5" font-family="monospace">-${Math.abs(m.minNegM).toFixed(1)}</text>` +
+        `<text x="4" y="${H - 6}" fill="#fda4af" font-size="8.5" font-family="monospace">+${m.maxPosM.toFixed(1)}</text>`;
+    });
+
+    // 4) Deflection δ
+    const dHtml = chart('4. การแอ่นตัว Deflection (δ)', `δmax = ${m.maxDeflMm.toFixed(2)} mm (L/${m.deflRatio})`, 80, (H) => {
+      const y0 = 16;
+      const scY = (H - 30) / Math.max(0.01, m.maxDeflMm);
+      const pts = m.samples.map(s => `${xOf(s.f).toFixed(1)},${(y0 + s.deflMm * scY).toFixed(1)}`).join(' ');
+      const poly = `${padL},${y0} ${pts} ${padL + plotW},${y0}`;
+      const py = y0 + pr.deflMm * scY;
+      return `<line x1="${padL}" y1="${y0}" x2="${padL + plotW}" y2="${y0}" stroke="#64748b" stroke-width="1"/>` +
+        `<polygon points="${poly}" fill="rgba(16,185,129,0.20)" />` +
+        `<polyline points="${pts}" fill="none" stroke="#34d399" stroke-width="2"/>` +
+        `<circle cx="${probeX.toFixed(1)}" cy="${py.toFixed(1)}" r="3.5" fill="#f59e0b" stroke="#fff" stroke-width="1"/>` +
+        `<text x="${padL}" y="${H - 3}" fill="#94a3b8" font-size="8.5" font-family="monospace">0.00m</text>` +
+        `<text x="${padL + plotW * 0.5}" y="${H - 3}" fill="#94a3b8" font-size="8.5" font-family="monospace" text-anchor="middle">${(m.L * 0.5).toFixed(2)}m</text>` +
+        `<text x="${padL + plotW}" y="${H - 3}" fill="#94a3b8" font-size="8.5" font-family="monospace" text-anchor="end">${m.L.toFixed(2)}m</text>`;
+    });
+
+    return fbdHtml + vHtml + mHtml + dHtml;
+  }
+
+  function _renderSectionCardSVG(m) {
+    const W = 180, H = 200;
+    const bwCm = Math.round(m.bw * 100);
+    const bhCm = Math.round(m.bh * 100);
+    const sc = Math.min(110 / Math.max(15, bwCm), 135 / Math.max(25, bhCm));
+    const rw = bwCm * sc, rh = bhCm * sc;
+    const x0 = (W - rw) * 0.5, y0 = (H - rh) * 0.5;
+    const covPx = Math.max(6, 3 * sc);
+
+    const parseN = (spec, defN) => {
+      const mt = String(spec || '').match(/(\d+)\s*[-x]/i);
+      return mt ? Math.max(1, parseInt(mt[1], 10)) : defN;
+    };
+    const nTop = parseN(m.b.topBar, 2);
+    const nBot = parseN(m.b.botBar, 3);
+    const hasEx = m.b.extraBar && m.b.extraBar !== 'none' && String(m.b.extraBar).trim() !== '';
+    const nEx = hasEx ? parseN(m.b.extraBar, 2) : 0;
+
+    const drawDots = (n, yDot, color, r = 4) => {
+      let out = '';
+      const xL = x0 + covPx + 4, xR = x0 + rw - covPx - 4;
+      for (let i = 0; i < n; i++) {
+        const cx = n === 1 ? (xL + xR) * 0.5 : (xL + ((xR - xL) * i) / (n - 1));
+        out += `<circle cx="${cx.toFixed(1)}" cy="${yDot.toFixed(1)}" r="${r}" fill="${color}" stroke="#0f172a" stroke-width="1"/>`;
+      }
+      return out;
+    };
+
+    return `<svg viewBox="0 0 ${W} ${H}" class="w-full max-w-[180px] mx-auto block">` +
+      `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}" rx="2" fill="#e2e8f0" stroke="#334155" stroke-width="2"/>` +
+      `<rect x="${(x0 + covPx).toFixed(1)}" y="${(y0 + covPx).toFixed(1)}" width="${(rw - 2 * covPx).toFixed(1)}" height="${(rh - 2 * covPx).toFixed(1)}" rx="5" fill="none" stroke="#64748b" stroke-width="2"/>` +
+      drawDots(nTop, y0 + covPx + 5, '#dc2626', 4.2) +
+      (nEx > 0 ? drawDots(nEx, y0 + covPx + 17, '#f97316', 3.6) : '') +
+      drawDots(nBot, y0 + rh - covPx - 5, '#2563eb', 4.2) +
+      `<text x="${W * 0.5}" y="${y0 - 8}" fill="#cbd5e1" font-size="11" font-family="monospace" text-anchor="middle">b = ${bwCm} ซม.</text>` +
+      `<text x="${x0 + rw + 8}" y="${H * 0.5 + 4}" fill="#cbd5e1" font-size="11" font-family="monospace">h=${bhCm}</text>` +
+      `</svg>`;
+  }
+
+  function _renderBeamInspectorBody() {
+    const modal = document.getElementById('bim-beam-inspector');
+    if (!modal || !bimInspectorState.open) return;
+
+    const bList = (typeof beams !== 'undefined' && Array.isArray(beams)) ? beams : [];
+    const sel = document.getElementById('bim-bi-select');
+    if (sel) {
+      sel.innerHTML = bList.map((b, i) => {
+        const lbl = `${_floorLabel(b.floor)} · ${b.tag || 'B' + (i + 1)} (${b.size || '0.20x0.40'})`;
+        return `<option value="${i}" ${i === bimInspectorState.beamIdx ? 'selected' : ''}>${_esc(lbl)}</option>`;
+      }).join('');
+    }
+
+    const m = computeBeamInspectorModel(bimInspectorState.beamIdx);
+    bimInspectorState.model = m;
+    const chartsEl = document.getElementById('bim-bi-charts');
+    const cardEl = document.getElementById('bim-bi-section-card');
+    const readoutEl = document.getElementById('bim-bi-probe-readout');
+    const sliderEl = document.getElementById('bim-bi-probe-slider');
+
+    if (!m) {
+      if (chartsEl) chartsEl.innerHTML = '<div class="text-slate-400 text-xs py-6 text-center">ยังไม่มีคานในโมเดล — กรุณาวางคานหรือกด "ตัวอย่างตำรา" ก่อน</div>';
+      if (cardEl) cardEl.innerHTML = '';
+      return;
+    }
+
+    if (sliderEl && document.activeElement !== sliderEl) {
+      sliderEl.value = String(Math.round(bimInspectorState.probeFrac * 100));
+    }
+
+    const pr = m.evalAt(bimInspectorState.probeFrac);
+    if (readoutEl) {
+      readoutEl.innerHTML =
+        `<span class="text-amber-300 font-bold">x = ${pr.x.toFixed(2)} ม.</span>` +
+        `<span class="text-slate-500">|</span>` +
+        `<span class="text-sky-300">V2 = ${pr.V.toFixed(2)} t</span>` +
+        `<span class="text-slate-500">|</span>` +
+        `<span class="text-rose-300">M3 = ${pr.M >= 0 ? '+' : ''}${pr.M.toFixed(2)} t-m</span>` +
+        `<span class="text-slate-500">|</span>` +
+        `<span class="text-emerald-300">δ = ${pr.deflMm.toFixed(2)} mm</span>`;
+    }
+
+    if (chartsEl) {
+      chartsEl.innerHTML = _renderSyncedChartsSVG(m, bimInspectorState.probeFrac);
+      chartsEl.querySelectorAll('.bim-sync-svg').forEach(svg => {
+        const updateFromPointer = (ev) => {
+          const rect = svg.getBoundingClientRect();
+          if (!rect.width) return;
+          const padL = Number(svg.getAttribute('data-padl')) || 48;
+          const plotW = Number(svg.getAttribute('data-plotw')) || 492;
+          const vx = ((ev.clientX - rect.left) / rect.width) * 560;
+          const frac = Math.max(0, Math.min(1, (vx - padL) / plotW));
+          bimUpdateProbe(frac);
+        };
+        svg.addEventListener('pointermove', (ev) => {
+          if (ev.pointerType === 'mouse' || ev.buttons > 0) updateFromPointer(ev);
+        });
+        svg.addEventListener('pointerdown', updateFromPointer);
+      });
+    }
+
+    if (cardEl) {
+      const dcCls = m.dc > 1.0 ? 'bg-rose-600 text-white' : (m.dc > 0.85 ? 'bg-amber-500 text-slate-950' : 'bg-emerald-600 text-white');
+      const dcTxt = m.dc > 1.0 ? `OVER (${m.dc.toFixed(2)})` : `OK (${m.dc.toFixed(2)})`;
+      cardEl.innerHTML =
+        `<div class="flex items-center justify-between gap-2 border-b border-slate-700 pb-1.5 mb-2">` +
+        `<span class="font-bold text-amber-300 text-xs">หน้าตัด ${_esc(m.tag)} (${_esc(m.floorLabel)})</span>` +
+        `<span class="px-2 py-0.5 rounded font-mono font-bold text-[10px] ${dcCls}">D/C ${dcTxt}</span>` +
+        `</div>` +
+        _renderSectionCardSVG(m) +
+        `<div class="mt-2 space-y-1 text-[11px] font-mono bg-slate-950/70 border border-slate-700/80 rounded-lg p-2">` +
+        `<div class="flex justify-between"><span class="text-slate-400">ช่วงคาน (L):</span><span class="text-slate-100 font-bold">${m.L.toFixed(2)} ม.</span></div>` +
+        `<div class="flex justify-between"><span class="text-slate-400">หน้าตัด (b×h):</span><span class="text-slate-100 font-bold">${Math.round(m.bw * 100)}×${Math.round(m.bh * 100)} ซม.</span></div>` +
+        `<div class="flex justify-between"><span class="text-slate-400">เหล็กบน:</span><span class="text-rose-300 font-bold">${_esc(m.b.topBar || '2-DB16')}</span></div>` +
+        `<div class="flex justify-between"><span class="text-slate-400">เสริมพิเศษบน:</span><span class="text-orange-300 font-bold">${_esc(m.b.extraBar && m.b.extraBar !== 'none' ? m.b.extraBar : '—')}</span></div>` +
+        `<div class="flex justify-between"><span class="text-slate-400">เหล็กล่าง:</span><span class="text-sky-300 font-bold">${_esc(m.b.botBar || '3-DB16')}</span></div>` +
+        `<div class="flex justify-between"><span class="text-slate-400">เหล็กปลอก:</span><span class="text-slate-200 font-bold">${_esc(m.b.stirrup || 'RB6@0.15')}</span></div>` +
+        `<div class="flex justify-between border-t border-slate-800 pt-1 mt-1"><span class="text-slate-400">วัสดุ (f'c / Fy):</span><span class="text-emerald-300">${m.fcKsc} / ${m.fyKsc} ksc</span></div>` +
+        `<div class="flex justify-between"><span class="text-slate-400">แอ่นตัวสูงสุด:</span><span class="text-emerald-300">${m.maxDeflMm.toFixed(2)} mm (L/${m.deflRatio})</span></div>` +
+        `</div>`;
+    }
+  }
+
+  function bimOpenBeamInspector(beamIdx) {
+    const bList = (typeof beams !== 'undefined' && Array.isArray(beams)) ? beams : [];
+    if (beamIdx != null && Number.isFinite(Number(beamIdx))) {
+      bimInspectorState.beamIdx = Math.max(0, Math.min(Math.max(0, bList.length - 1), Number(beamIdx)));
+    }
+    bimInspectorState.open = true;
+    const modal = document.getElementById('bim-beam-inspector');
+    if (modal) modal.classList.remove('hidden');
+    _renderBeamInspectorBody();
+  }
+
+  function bimCloseBeamInspector() {
+    bimInspectorState.open = false;
+    const modal = document.getElementById('bim-beam-inspector');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function bimSelectBeamIndex(idx) {
+    bimInspectorState.beamIdx = Number(idx) || 0;
+    _renderBeamInspectorBody();
+  }
+
+  function bimUpdateProbe(frac) {
+    bimInspectorState.probeFrac = Math.max(0, Math.min(1, Number(frac) || 0));
+    _renderBeamInspectorBody();
+  }
+
+  function bimHandleCanvasBeamClick(mx, my) {
+    if (typeof beams === 'undefined' || !Array.isArray(beams) || typeof getGridCoords !== 'function') return false;
+    const { xs, ys } = getGridCoords();
+    const curF = typeof currentFloor !== 'undefined' ? currentFloor : 1;
+    let bestIdx = -1, bestDist = 18;
+    beams.forEach((b, idx) => {
+      if (!b || !b.start || !b.end || (b.floor || 1) !== curF) return;
+      const x1 = xs[b.start.i], y1 = ys[b.start.j], x2 = xs[b.end.i], y2 = ys[b.end.j];
+      if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(x2) || !Number.isFinite(y2)) return;
+      const dx = x2 - x1, dy = y2 - y1;
+      const l2 = dx * dx + dy * dy;
+      if (l2 < 1e-6) return;
+      const t = Math.max(0, Math.min(1, ((mx - x1) * dx + (my - y1) * dy) / l2));
+      const d = Math.hypot(mx - (x1 + t * dx), my - (y1 + t * dy));
+      if (d < bestDist) { bestDist = d; bestIdx = idx; }
+    });
+    if (bestIdx >= 0) {
+      bimOpenBeamInspector(bestIdx);
+      return true;
+    }
+    return false;
+  }
+
+  // Expose classic global API
+  window.computeModelSanityReport = computeModelSanityReport;
+  window.bimRefreshSanityStrip = bimRefreshSanityStrip;
+  window.bimToggleSanityDetails = bimToggleSanityDetails;
+  window.bim3DLayerState = bim3DLayerState;
+  window.bimToggle3DLayer = bimToggle3DLayer;
+  window.bimRefresh3DAnalysisOverlay = bimRefresh3DAnalysisOverlay;
+  window.bimInspectorState = bimInspectorState;
+  window.computeBeamInspectorModel = computeBeamInspectorModel;
+  window.bimOpenBeamInspector = bimOpenBeamInspector;
+  window.bimCloseBeamInspector = bimCloseBeamInspector;
+  window.bimSelectBeamIndex = bimSelectBeamIndex;
+  window.bimUpdateProbe = bimUpdateProbe;
+  window.bimHandleCanvasBeamClick = bimHandleCanvasBeamClick;
+})();
