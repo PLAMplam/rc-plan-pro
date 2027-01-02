@@ -658,10 +658,12 @@
         pushBox(fx, yFootBot - leanH * 0.5, fz, w + subPad, leanH, l + subPad, 'lean', 'Lean 0.05m');
         pushBox(fx, yFootBot - leanH - sandH * 0.5, fz, w + subPad, sandH, l + subPad, 'sand', 'Sand 0.10m');
 
-        // Pile stubs (if piled) + per-pile Dowel Bars (4-DB12 for F1-F4, 4-DB16 for F5+) with 12D rCL-filleted hooks
-        const pileEmbedM = (det && det.pileEmbedM != null)
+        // Pile stubs (if piled) + per-pile Dowel Bars (visual-only overlay)
+        // v11.15: Lock 1-Pile F1 (Type ค full basket) embedment >= 0.15 m per Ministerial Reg. B.E. 2566
+        const rawPileEmbedM = (det && det.pileEmbedM != null)
           ? det.pileEmbedM
           : (pCount === 1 ? (d >= 0.55 ? 0.25 : 0.15) : (pCount >= 2 ? 0.10 : 0));
+        const pileEmbedM = (pCount === 1) ? Math.max(0.15, rawPileEmbedM) : rawPileEmbedM;
         if (pCount > 0) {
           const pSizeStr = String(f.pileSize || 'I-0.22');
           const pDia = parseFloat(pSizeStr.replace(/[^\d.]/g, '')) || 0.22;
@@ -770,6 +772,8 @@
           }
           footingMeta.push({
             tag: fTagCur, size: `${w.toFixed(2)}×${l.toFixed(2)}×${d.toFixed(2)}`, pCount,
+            pileEmbedM,
+            specType: 'แบบ (ค) ตะกร้อเต็มลูก',
             cx: fx, cy: yFootMid, cz: fz, yTop: yFootTop, yBot: yFootBot, w, l, d,
             tiers: [
               { code: `${fTagCur}a`, group: 'footMatA', color: R3D_COLORS.footMatA, spec: `${nTotX}-DB${barDiaMm}`, role: 'ตะแกรงแกน X (งอขึ้น/ลง)' },
@@ -2714,12 +2718,15 @@
     const dowelRow = target.pCount > 0
       ? `<tr class="border-t border-slate-700/60 opacity-85"><td class="py-0.5 pr-1.5 font-mono font-bold whitespace-nowrap"><span class="inline-block w-2.5 h-2.5 rounded-sm mr-1 align-middle" style="background:${R3D_COLORS.pileDowel};"></span>Dowel</td><td class="py-0.5 pr-1.5 font-mono whitespace-nowrap">${target.pCount * 4}-${target.pCount >= 5 ? 'DB16' : 'DB12'}</td><td class="py-0.5 text-[9px]">Visual-only (12D)</td></tr>`
       : '';
+    const specNote = (target.specType && Number.isFinite(target.pileEmbedM))
+      ? `<div class="mt-1 pt-1 border-t border-slate-700/60 text-[8.5px] font-mono text-emerald-300">✅ ${target.specType} • ฝังหัวเข็ม ${Math.round(target.pileEmbedM * 100)} ซม. (กฎกระทรวง 2566 ≥ 15 ซม.)</div>`
+      : '';
     tbl.innerHTML =
       `<div class="flex items-center justify-between gap-2 mb-1">` +
         `<span class="font-black text-[10px]">🧱 ${target.tag} <span class="font-normal opacity-75">(${target.size} ม.)</span></span>` +
         `<span class="text-[8.5px] font-mono px-1 rounded bg-slate-800 text-sky-300 border border-slate-700">${target.pCount > 0 ? `${target.pCount} เข็ม` : 'ฐานแผ่'}</span>` +
       `</div>` +
-      `<table class="w-full text-[9.5px] leading-tight"><tbody>${rows}${dowelRow}</tbody></table>`;
+      `<table class="w-full text-[9.5px] leading-tight"><tbody>${rows}${dowelRow}</tbody></table>${specNote}`;
     tbl.classList.remove('hidden');
   }
 

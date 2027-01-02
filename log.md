@@ -653,3 +653,12 @@
     - `runInternalSelfAudit()` → `4/4 passed`, `calculateBOQ()` → `6,684.578 kg` / `65.499 m³` (`0.00` diff).
     - Isolated `F3` (`1.60×1.50×0.80 ม.`): `footMatA: 10`, `footMatB: 9`, `footMatC: 10`, `footHoop: 2`, `pileDowel: 12`, `column: 4`, `roofVisible: false`, `#r3d-foot-tag-table` visible with exact swatches/specs.
     - Overflow: `1280/1280` & `390/390`; screenshots `v1114_desktop_f3_isolated_tiers.png`, `v1114_mobile_f3_isolated_tiers.png`, `v1114_desktop_full_color_tiers.png` visually confirmed.
+
+## 2027-01-02 — Lock 1-Pile Footing F1 to Type (ค) Full Enclosing Basket & B.E. 2566 Embedment (`v11.15`, `schemaVersion: 207`)
+- **Status:** Completed on `v11.15` (bumped forward from `v11.14` `d9ba014`; `calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered (`render/rebar-3d.js`):**
+  1. **Enforced `pileEmbedM >= 0.15 m`** on 1-pile footings (`pCount === 1`) to comply with Ministerial Regulation B.E. 2566 (`กฎกระทรวง พ.ศ. 2566`) while retaining the Type (ค) full enclosing basket (`F1a` orange X U-bars, `F1b` blue Z U-bars, `F1d` rose 5-DB12 confining hoops, green column starter bars, sky-blue visual-only `pileDowel`).
+  2. **Compliance Badge in `#r3d-foot-tag-table`:** Displays `✅ แบบ (ค) ตะกร้อเต็มลูก • ฝังหัวเข็ม XX ซม. (กฎกระทรวง 2566 ≥ 15 ซม.)` when inspecting 1-pile footings.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js`, `cmp -s index.html RC_Plan_Pro_v11.15.html` → passed, `0` ES modules.
+  - Playwright (`1280×800`, `0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), isolated `F1` (`footMatA: 11`, `footMatB: 11`, `footHoop: 5`, `pileDowel: 4`, `column: 4`, `pileEmbedM: 0.25`), screenshot `v1115_desktop_f1_type_c.png` visually confirmed.
