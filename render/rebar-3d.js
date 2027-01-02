@@ -2534,6 +2534,8 @@
       setTimeout(_r3dMountMainStage, 20);
     } else {
       _r3dTeardownMainStage();
+      const bimLeg = document.getElementById('bim-3d-legend');
+      if (bimLeg) bimLeg.classList.add('hidden');
       if (dcOverlay && typeof viewMode !== 'undefined' && viewMode === '3d') {
         dcOverlay.classList.remove('hidden');
       }

@@ -576,3 +576,19 @@
   2. **Mobile-safe dropdowns:** on `< 1024px` `.nav-dropdown` becomes `position: fixed`, anchored by `_positionNavMenuMobile()` (clamped to viewport, `max-height` to screen bottom), so the scrolling toolbar can't clip them. Menus close on toolbar scroll / width change.
   3. Sidebar drawers (`< 1024px`) from v11.07 re-verified (open 320px + backdrop, close hides).
 - **Verified By:** `node --check` (sw.js, core/*.js, render/*.js, inline scripts), `0` ES modules, `663` unique IDs, `cmp -s index.html RC_Plan_Pro_v11.08.html`; Playwright 1280×800 + 390×844: header height `125 → 87 px` (desktop) and `237 → 84 px` (mobile), `0` right-edge clipping (was `stage-badge`, `btn-toggle-right-sb`), `scrollWidth == clientWidth`, export dropdown fully in viewport, `runInternalSelfAudit()` `4/4`, `0` console/page errors.
+
+## 2027-01-01 — 3D Analysis Legend, Solid/Diagram Toggle & Pipeline Status Strip (`v11.09`, `schemaVersion: 201`)
+- **Status:** Completed on `v11.09` (`calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered:**
+  1. **3D Analysis Legend + Live Min/Max Badge (`#bim-3d-legend`):** Diverging blue–white–red scale for signed `M3` (`t-m`) / `V2` (`t`), pass/warn/fail ramp for `D/C` (`–`), and discrete steel-grade scale for `Fy` (`ksc`) displaying live `Min`/`Max` with governing element IDs read directly from `takedown.beamDCMap.get(b)` (fixed fallback bug). Auto-hides when all layers are off or when exiting 3D Rebar Studio. Full light-theme styling included.
+  2. **Display Mode Toggle (`Solid` vs `Diagram`):** Added segmented toggle `#bim-3d-mode-solid` / `#bim-3d-mode-diagram` inside `#r3d-layers` switching `bim_analysis_overlay` between solid color-mapped member envelopes (`BoxGeometry` parsed from `b.size`) and vertex-colored translucent parabolic/linear diagram ribbons (`BufferGeometry` + crisp outline `THREE.Line`), disposed cleanly on toggle.
+  3. **Compact Pipeline Status Strip (`#bim-pipeline-strip`):** Slim single-row `INPUT → ANALYSIS → DESIGN | Rev N` bar placed right below the 2-row mobile header (zero impact on header height). Automatically tracks geometry/material signature changes in `updateAll()` (`Rev` increments, flips `ANALYSIS` to `รอวิเคราะห์`), with clickable refresh (`bimRunPipelineRefresh()`).
+  4. **Overlay Collision Fix:** Kept `#r3d-cam-bar` single-row on mobile and positioned `#bim-3d-legend` at `bottom-[58px] left-2.5` so it never collides with `#r3d-cam-bar` or `#r3d-layers` on either Desktop (`1280×800`) or Mobile (`390×844`).
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js` + inline scripts (`0` ES modules, `671` unique DOM IDs), `cmp -s index.html RC_Plan_Pro_v11.09.html` → passed.
+  - Playwright Desktop `1280×800` + Mobile `390×844` (`0` console/page errors):
+    - `runInternalSelfAudit()` → `4/4 passed`, `calculateBOQ()` → `6,684.578 kg` / `65.499 m³` (`0.00` diff).
+    - Header preserved: Desktop `87 px`, Mobile `84 px`, `0` right-edge clipping, `scrollWidth == clientWidth`.
+    - Live solver data: `M3` (`Min: -3.48 B7 | Max: +2.49 B7 t-m`), `D/C` (`Min: 0.11 B47 | Max: 0.48 B31 –`).
+    - Mode toggle: `Solid` (`72 meshes, 0 lines, 36 sprites`) vs `Diagram` (`72 meshes, 72 lines, 36 sprites`).
+    - Zero overlay collision (`overlapLegCam/LegLayers/CamLayers: false` on both viewports), all 5 camera presets passed, clean hide & disposal on toggle OFF.
