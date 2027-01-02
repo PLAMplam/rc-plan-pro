@@ -1,7 +1,7 @@
 {
   "name": "RC Plan Pro",
   "short_name": "RC Plan Pro",
-  "description": "RC Plan Pro v11.25 — F1 2D Section A-A Callout Panel paired with 3D View, F1 Option (ค) Clean 6x6 Blue Full Cage, Orange Outside Ties, Green Starters, Purple Dowel "description": "RC Plan Pro v11.25 —  Clear Pile Embedment, 1-Pile F1 Type (ค) Full Basket "description": "RC Plan Pro v11.25 —  B.E. 2566 Embedment (>=15cm), F3 3-Tier Color-Coded Mat (a/b/c + d Hoop) "description": "RC Plan Pro v11.25 —  Per-Footing Isolation Table, Toggleable Visual-Only Pile Dowel Overlay, Footing Rebar Geometry (rCL-Filleted Mat, Hoops, Tri-Cap Clip, Visual-Only Dowels), 3D Pile Dowels (12D), Lean/Sand Layers, 5-Pile Support, A-A Footing Spec Card, 3D Hook/Bend rCL "description": "RC Plan Pro v11.25 —  Special Bar Clearance + rCL Inspection Toggle, 3D Analysis Legend (Min/Max + Solid/Diagram), Pipeline Status Strip (Rev), Compact Mobile Header (2-Row, Scrollable Toolbar), Reinforced Concrete Structural CAD, BIM Model Sanity Strip, 3D Analysis Layers (D/C, M3, V2, Fy), Synced Beam Inspector, Steel Roof Framing (3D + QTO), 3D Rebar Studio, Rebar Shop Drawing (T-1/T-2/T-3/T-4), DeepSeek AI, Parametric Joint Details, SVG Sheet Layout Studio & ปร.4/ปร.5",
+  "description": "RC Plan Pro v11.26 — 3D Rebar Studio Rebar-Layer Selector (F1 + Standalone F3 3-Pile Chamfered-Hex 3-Way Fan 6-DB25 Layers 1/2/3, 1-DB16 Tie, 4-DB16 Dowels) synced with Legend & Section A-A, Reinforced Concrete Structural CAD, BIM Model Sanity Strip, 3D Analysis Layers, Synced Beam Inspector, Steel Roof Framing, Rebar Shop Drawing & ปร.4/ปร.5",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

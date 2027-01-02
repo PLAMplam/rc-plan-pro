@@ -773,3 +773,19 @@
   - `node --check sw.js render/footing-rebar.js render/rebar-3d.js render/svg-sheet.js`, `cmp -s index.html RC_Plan_Pro_v11.25.html` → passed, `0` ES modules.
   - Playwright Desktop `1280×800` (`Iso`, `Front`) + Mobile `390×844` (`Iso`, `Front`) (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), overflow `1280/1280` & `390/390`, `tubeCount: 0`, `cacheAfterExit: 0`.
   - Screenshots `v1125_desktop_f1_iso.png`, `v1125_desktop_f1_front.png`, `v1125_mobile_f1_iso.png`, and `v1125_mobile_f1_front.png` visually confirmed.
+
+## 2027-01-02 — v11.26 (`schemaVersion: 218`): 3D Rebar-Layer Selector + Standalone F3 (3-Pile Chamfered-Hex 3-Way Fan) Preset
+- **Status:** Completed on `v11.26` (`calculateBOQ()` untouched at `6,684.578 kg / 65.499 m³`, `0.00` diff; F1 `v11.25` geometry & `rCL + >=12d` bends untouched; zero ES modules).
+- **Changes:**
+  - `render/footing-rebar.js`:
+    - Tagged F1 concrete/pile group (`userData.f1Role = 'concrete'`) and F1 rebar segments (`'cage' | 'ties' | 'starter' | 'dowel'`) without altering any `v11.25` coordinates or bend radii.
+    - Added standalone `buildF3Footing3D(opts)` preset matching E.K. DESIGN **F3** (chamfered-equilateral-triangle hex `2.586 × 2.239 × 0.90 m`, lean concrete `0.05 m`, compacted sand `0.10 m`, 3 I-piles `0.40 × 0.40 m` at `1.20 m` spacing, 3-way fan `6-DB25` across Layer 1 Red `0°` / Layer 2 Green `+120°` / Layer 3 Blue `-120°`, `1-DB16` orange perimeter tie, and `4-DB16`/pile purple visual-only dowels) built exclusively with `createBarSegment` + shared `CylinderGeometry`/`SphereGeometry`/`MeshStandardMaterial` cache (`dispose()` clears all).
+  - `render/rebar-3d.js` & `index.html`:
+    - Added collapsible `#r3d-f1-filter-bar` inside `#r3d-layers-body` (auto-folds on mobile `390×844`) supporting both F1 (`ทั้งหมด`, `F1a+b`, `F1d`, `ตอม่อ`, `Dowel`, `คอนกรีต/เข็ม`) and F3 (`ทั้งหมด`, `ชั้น 1`, `ชั้น 2`, `ชั้น 3`, `รัดรอบ`, `Dowel`, `คอนกรีต/เข็ม`) via direct `.visible` toggling, synced with `#r3d-foot-tag-table` Legend rows and `Section A-A` SVG groups.
+    - Exposed `เฉพาะ F3 (3 เข็ม)` in `#r3d-foot-isolate` dropdown and exported `window.r3dToggleF1RebarFilter`.
+  - Release sync: `index.html` ↔ `RC_Plan_Pro_v11.26.html` (`cmp -s`), removed `RC_Plan_Pro_v11.25.html`, bumped `sw.js` (`rc-plan-pro-v11.26`), `manifest.json` (fixed valid JSON), and `render/svg-sheet.js`.
+- **Verified By:**
+  - `node --check sw.js render/footing-rebar.js render/rebar-3d.js render/svg-sheet.js` → passed
+  - `cmp -s index.html RC_Plan_Pro_v11.26.html` → identical; zero `type="module"`
+  - `runInternalSelfAudit()` → `4/4 passed`; `calculateBOQ()` → `6,684.578 kg / 65.499 m³` (`0.00` diff)
+  - Playwright (`1280×800` + `390×844`) → `0` console/page errors, `0` horizontal overflow, `tubeCount: 0`, F3 `layer1/layer2/layer3/ties/dowel/concrete` toggle & Legend sync verified, F1 chips & geometry preserved, `cacheAfterExit: { cylGeos: 0, elbowGeos: 0, mats: 0 }`.

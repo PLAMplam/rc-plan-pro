@@ -236,6 +236,7 @@
 
     const group = new THREE.Group();
     group.name = 'r3d_f1_concrete';
+    group.userData.f1Role = 'concrete';
     const bounds = new THREE.Box3();
 
     const addCleanBox = (cx, cy, cz, sx, sy, sz, colorHex, opacity, edgeHex, edgeOpacity) => {
@@ -339,9 +340,16 @@
     const bounds = new THREE.Box3();
     let barCount = 0;
 
+    const _roleForColor = (hex) => {
+      if (hex === COLORS.botMesh) return 'cage';
+      if (hex === COLORS.topMesh) return 'ties';
+      if (hex === COLORS.dowel) return 'dowel';
+      return 'starter';
+    };
     const addBar = (p1, p2, diaMm, colorHex) => {
       const m = createBarSegment(p1, p2, diaMm, colorHex, radialSegs);
       if (!m) return;
+      m.userData.f1Role = _roleForColor(colorHex);
       group.add(m);
       bounds.expandByPoint(new THREE.Vector3(p1[0], p1[1], p1[2]));
       bounds.expandByPoint(new THREE.Vector3(p2[0], p2[1], p2[2]));
@@ -350,6 +358,7 @@
     const addBent = (pts, diaMm, colorHex) => {
       const g = createBentSegments(pts, diaMm, colorHex, radialSegs);
       if (!g.children.length) return;
+      g.userData.f1Role = _roleForColor(colorHex);
       group.add(g);
       pts.forEach(p => bounds.expandByPoint(new THREE.Vector3(p[0], p[1], p[2])));
       barCount++;
@@ -640,6 +649,363 @@
   }
 
   /**
+   * Build standalone 3-pile chamfered-hex footing F3 (E.K. DESIGN style):
+   * - Chamfered equilateral-triangle plan (2.586 x 2.239 m), depth 0.90 m
+   * - Lean concrete 0.05 m + Compacted sand 0.10 m + 3 I-Piles 0.40x0.40 m (S = 1.20 m)
+   * - 3-way fan reinforcement: 6-DB25 per direction across 3 stacked layers:
+   *     Layer 1 (Red #DC2626, 0 deg), Layer 2 (Green #16A34A, +120 deg), Layer 3 (Blue #2563EB, -120 deg)
+   * - Perimeter tie 1-DB16 (#EA580C) around hex top rim
+   * - Pile dowels 4-DB16 per pile (#9333EA, visual-only, zero BOQ impact)
+   * Uses createBarSegment + shared CylinderGeometry/SphereGeometry/Material cache (zero TubeGeometry).
+   */
+  function buildF3Footing3D(opts) {
+    const o = opts || {};
+    const fx = Number.isFinite(o.cx) ? o.cx : 0;
+    const fz = Number.isFinite(o.cz) ? o.cz : 0;
+    const yFootBot = Number.isFinite(o.yFootBot) ? o.yFootBot : -0.90;
+    const h = Number.isFinite(o.d) ? o.d : 0.90;
+    const yFootTop = yFootBot + h;
+    const cover = Number.isFinite(o.cover) ? o.cover : 0.075;
+    const leanH = 0.05;
+    const sandH = 0.10;
+    const pileEmbed = 0.10;
+    const pileStubBelow = 0.85;
+    const light = !!o.light;
+
+    const F3_COLORS = {
+      layer1: '#DC2626',   // Layer 1: Red (0 deg fan)
+      layer2: '#16A34A',   // Layer 2: Green (+120 deg fan)
+      layer3: '#2563EB',   // Layer 3: Blue (-120 deg fan)
+      ties: '#EA580C',     // Perimeter tie 1-DB16: Orange
+      dowel: '#9333EA',    // Dowel 4-DB16 per pile: Purple (visual-only)
+      concrete: '#64748b'
+    };
+
+    const group = new THREE.Group();
+    group.name = 'rc_f3_footing_root';
+    const bounds = new THREE.Box3();
+    let barCount = 0;
+
+    // Exact chamfered-equilateral-triangle hex vertices (centroid at 0,0; width 2.586m, height 2.239m)
+    const hexPts = [
+      [-0.3465, -1.2930], // V0: top-left
+      [ 0.3465, -1.2930], // V1: top-right
+      [ 1.2930,  0.3465], // V2: right-mid
+      [ 0.9465,  0.9465], // V3: bot-right
+      [-0.9465,  0.9465], // V4: bot-left
+      [-1.2930,  0.3465]  // V5: left-mid
+    ];
+    // 3 Pile centers (equilateral triangle, spacing S = 1.200 m)
+    const pileCenters = [
+      [ 0.000, -0.693],
+      [-0.600,  0.346],
+      [ 0.600,  0.346]
+    ];
+
+    const makeHexShape = (scaleOrInset) => {
+      const sh = new THREE.Shape();
+      // Compute inset by moving each vertex toward centroid by inset distance
+      const pts = hexPts.map(([x, z]) => {
+        if (!scaleOrInset) return [x, -z];
+        const r = Math.hypot(x, z) || 1;
+        const factor = Math.max(0.1, (r - scaleOrInset) / r);
+        return [x * factor, -z * factor];
+      });
+      sh.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
+      sh.closePath();
+      return sh;
+    };
+
+    const addExtrudedHex = (parent, yMin, height, colorHex, opacity, edgeHex, edgeOp) => {
+      const shape = makeHexShape(0);
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
+      geo.rotateX(-Math.PI / 2); // Extrude +Z -> +Y (Shape Y -> -Z, matching -z above)
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        transparent: opacity < 0.99,
+        opacity,
+        roughness: 0.85,
+        metalness: 0.05,
+        depthWrite: opacity >= 0.99
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(fx, yMin, fz);
+      parent.add(mesh);
+      bounds.expandByObject(mesh);
+      if (edgeHex != null) {
+        const eGeo = new THREE.EdgesGeometry(geo);
+        const eMat = new THREE.LineBasicMaterial({
+          color: edgeHex,
+          transparent: true,
+          opacity: edgeOp
+        });
+        const wire = new THREE.LineSegments(eGeo, eMat);
+        wire.position.set(fx, yMin, fz);
+        parent.add(wire);
+      }
+    };
+
+    // 1) Concrete / Lean / Sand / 3 I-Piles group (tagged f1Role = 'concrete')
+    const concGroup = new THREE.Group();
+    concGroup.name = 'rc_f3_concrete';
+    concGroup.userData.f1Role = 'concrete';
+
+    // Translucent 0.90m cap concrete
+    addExtrudedHex(
+      concGroup, yFootBot, h,
+      light ? 0xcbd5e1 : 0x94a3b8,
+      light ? 0.16 : 0.14,
+      light ? 0x475569 : 0x94a3b8,
+      light ? 0.35 : 0.30
+    );
+    // Lean concrete 0.05m
+    addExtrudedHex(concGroup, yFootBot - leanH, leanH, 0x94a3b8, 0.55, 0x475569, 0.45);
+    // Compacted sand 0.10m
+    addExtrudedHex(concGroup, yFootBot - leanH - sandH, sandH, 0xd6b888, 0.65, 0x92400e, 0.40);
+
+    // 3 I-Piles (0.40 x 0.40 m) with I-section profile
+    const makeIPileShape = () => {
+      const s = 0.20; // half of 0.40m
+      const flT = 0.095;
+      const webH = 0.065;
+      const sh = new THREE.Shape();
+      sh.moveTo(-s, -s);
+      sh.lineTo( s, -s);
+      sh.lineTo( s, -s + flT);
+      sh.lineTo( webH, -s + flT);
+      sh.lineTo( webH,  s - flT);
+      sh.lineTo( s,  s - flT);
+      sh.lineTo( s,  s);
+      sh.lineTo(-s,  s);
+      sh.lineTo(-s,  s - flT);
+      sh.lineTo(-webH,  s - flT);
+      sh.lineTo(-webH, -s + flT);
+      sh.lineTo(-s, -s + flT);
+      sh.closePath();
+      return sh;
+    };
+    const pileShape = makeIPileShape();
+    const pileTotalH = pileStubBelow + sandH + leanH + pileEmbed;
+    const pileGeo = new THREE.ExtrudeGeometry(pileShape, { depth: pileTotalH, bevelEnabled: false });
+    pileGeo.rotateX(-Math.PI / 2);
+    const pileMat = new THREE.MeshStandardMaterial({
+      color: light ? 0x94a3b8 : 0x64748b,
+      transparent: true,
+      opacity: 0.72,
+      roughness: 0.85,
+      metalness: 0.05
+    });
+    const pileEdgeGeo = new THREE.EdgesGeometry(pileGeo);
+    const pileEdgeMat = new THREE.LineBasicMaterial({
+      color: light ? 0x334155 : 0xcbd5e1,
+      transparent: true,
+      opacity: 0.50
+    });
+    const yPileBot = yFootBot - leanH - sandH - pileStubBelow;
+    pileCenters.forEach(([px, pz]) => {
+      const pm = new THREE.Mesh(pileGeo, pileMat);
+      pm.position.set(fx + px, yPileBot, fz + pz);
+      concGroup.add(pm);
+      bounds.expandByObject(pm);
+      const pw = new THREE.LineSegments(pileEdgeGeo, pileEdgeMat);
+      pw.position.set(fx + px, yPileBot, fz + pz);
+      concGroup.add(pw);
+    });
+
+    // Translucent column stub (0.40 x 0.60 m) at centroid
+    const colStubH = 0.42;
+    const colGeo = new THREE.BoxGeometry(0.40, colStubH, 0.60);
+    const colMat = new THREE.MeshStandardMaterial({
+      color: light ? 0xcbd5e1 : 0x94a3b8,
+      transparent: true,
+      opacity: 0.16,
+      roughness: 0.85,
+      depthWrite: false
+    });
+    const colMesh = new THREE.Mesh(colGeo, colMat);
+    colMesh.position.set(fx, yFootTop + colStubH * 0.5, fz);
+    concGroup.add(colMesh);
+    const colWire = new THREE.LineSegments(
+      new THREE.EdgesGeometry(colGeo),
+      new THREE.LineBasicMaterial({ color: light ? 0x475569 : 0x94a3b8, transparent: true, opacity: 0.35 })
+    );
+    colWire.position.copy(colMesh.position);
+    concGroup.add(colWire);
+    bounds.expandByObject(colMesh);
+
+    group.add(concGroup);
+
+    // Helper: add bent bar tagged with role using shared CylinderGeometry/SphereGeometry cache
+    const rebarGroup = new THREE.Group();
+    rebarGroup.name = 'rc_f3_rebar';
+
+    const _filletF3Pts = (pts, rCL, segs) => {
+      if (!Array.isArray(pts) || pts.length < 3 || rCL <= 0.002) return pts;
+      const nSeg = Math.max(2, segs || 3);
+      const out = [pts[0]];
+      for (let i = 1; i < pts.length - 1; i++) {
+        const prev = pts[i - 1], curr = pts[i], next = pts[i + 1];
+        const v1 = [prev[0] - curr[0], prev[1] - curr[1], prev[2] - curr[2]];
+        const v2 = [next[0] - curr[0], next[1] - curr[1], next[2] - curr[2]];
+        const l1 = Math.hypot(v1[0], v1[1], v1[2]);
+        const l2 = Math.hypot(v2[0], v2[1], v2[2]);
+        if (l1 < 0.005 || l2 < 0.005) { out.push(curr); continue; }
+        const u1 = [v1[0] / l1, v1[1] / l1, v1[2] / l1];
+        const u2 = [v2[0] / l2, v2[1] / l2, v2[2] / l2];
+        const dot = Math.max(-0.999, Math.min(0.999, u1[0] * u2[0] + u1[1] * u2[1] + u1[2] * u2[2]));
+        const halfAng = Math.acos(dot) * 0.5;
+        const tanHalf = Math.tan(halfAng);
+        if (!Number.isFinite(tanHalf) || tanHalf < 0.05) { out.push(curr); continue; }
+        const tMax = Math.min(l1 * 0.42, l2 * 0.42);
+        const tDist = Math.min(rCL / tanHalf, tMax);
+        const pStart = [curr[0] + u1[0] * tDist, curr[1] + u1[1] * tDist, curr[2] + u1[2] * tDist];
+        const pEnd = [curr[0] + u2[0] * tDist, curr[1] + u2[1] * tDist, curr[2] + u2[2] * tDist];
+        for (let k = 0; k <= nSeg; k++) {
+          const s = k / nSeg;
+          const om = 1 - s;
+          out.push([
+            om * om * pStart[0] + 2 * om * s * curr[0] + s * s * pEnd[0],
+            om * om * pStart[1] + 2 * om * s * curr[1] + s * s * pEnd[1],
+            om * om * pStart[2] + 2 * om * s * curr[2] + s * s * pEnd[2]
+          ]);
+        }
+      }
+      out.push(pts[pts.length - 1]);
+      return out;
+    };
+
+    const addRoleBent = (pts, diaMm, colorHex, role) => {
+      const dM = Math.max(0.010, (Number(diaMm) || 16) / 1000);
+      const rIn = dM * 3.0; // ACI/EIT standard bend radius for DB16-DB25
+      const rCL = rIn + dM * 0.5;
+      const filleted = _filletF3Pts(pts, rCL, 3);
+      const b = createBentSegments(filleted, dM * 0.5, colorHex, 10);
+      if (b) {
+        b.userData.f1Role = role;
+        rebarGroup.add(b);
+        barCount++;
+        for (let i = 0; i < filleted.length; i++) {
+          bounds.expandByPoint(new THREE.Vector3(filleted[i][0], filleted[i][1], filleted[i][2]));
+        }
+      }
+    };
+
+    const rotXZ = (x, z, angRad) => {
+      const c = Math.cos(angRad), s = Math.sin(angRad);
+      return [x * c - z * s, x * s + z * c];
+    };
+
+    // 2) 3-Way Fan Reinforcement: 6-DB25 per direction across 3 stacked layers
+    // Base orientation (0 deg, Layer 1 Red): fans from Top chamfer edge (z = -1.293 + cov)
+    // outward to Bottom edge (z = +0.9465 - cov) + bottom chamfer corners, bent up 90° to yTop - cov with inward top hook.
+    const dMainM = 0.025;
+    const yBase = yFootBot + pileEmbed + 0.025; // sits cleanly above 10cm pile head cut-off
+    const yTopHook = yFootTop - cover - dMainM * 0.5;
+    const topZ = -1.2930 + cover + dMainM * 0.5;
+    const botZ =  0.9465 - cover - dMainM * 0.5;
+    const topSpan = 0.3465 - cover * 0.85; // ~0.283m half-width along top chamfer
+    const botSpan = 0.88;                   // fan half-width along bottom side
+    const hookIn = 0.16;                    // inward 90° top hook extension
+
+    const fanLayers = [
+      { role: 'layer1', angDeg: 0,    color: F3_COLORS.layer1, yOff: 0 },
+      { role: 'layer2', angDeg: 120,  color: F3_COLORS.layer2, yOff: dMainM + 0.005 },
+      { role: 'layer3', angDeg: -120, color: F3_COLORS.layer3, yOff: (dMainM + 0.005) * 2 }
+    ];
+
+    fanLayers.forEach(lay => {
+      const ang = (lay.angDeg * Math.PI) / 180;
+      const yBar = yBase + lay.yOff;
+      for (let i = 0; i < 6; i++) {
+        const t = i / 5; // 0..1
+        const s = (t - 0.5) * 2; // -1..+1
+        const x1 = s * topSpan;
+        const z1 = topZ;
+        // Outermost bars stop slightly inward in Z so they stay strictly inside the 60° chamfer corners
+        const edgePull = (i === 0 || i === 5) ? 0.10 : 0.0;
+        const x2 = s * botSpan;
+        const z2 = botZ - edgePull;
+
+        // Unit direction along bar from start -> end for inward top hooks
+        const dx = x2 - x1, dz = z2 - z1;
+        const len = Math.hypot(dx, dz) || 1;
+        const ux = dx / len, uz = dz / len;
+
+        // Local 3D path: top-hook1 -> top-bend1 -> bot-run1 -> bot-run2 -> top-bend2 -> top-hook2
+        const localPts = [
+          [x1 + ux * hookIn, yTopHook, z1 + uz * hookIn],
+          [x1,               yTopHook, z1],
+          [x1,               yBar,     z1],
+          [x2,               yBar,     z2],
+          [x2,               yTopHook, z2],
+          [x2 - ux * hookIn, yTopHook, z2 - uz * hookIn]
+        ];
+        const worldPts = localPts.map(([lx, ly, lz]) => {
+          const [rx, rz] = rotXZ(lx, lz, ang);
+          return [fx + rx, ly, fz + rz];
+        });
+        addRoleBent(worldPts, 25, lay.color, lay.role);
+      }
+    });
+
+    // 3) Perimeter Confining Tie: 1-DB16 (#EA580C) closed hex ring around top of vertical legs
+    const tieInset = cover + 0.012;
+    const yTie = yTopHook - 0.018;
+    const tiePts = hexPts.map(([x, z]) => {
+      const r = Math.hypot(x, z) || 1;
+      const factor = Math.max(0.2, (r - tieInset) / r);
+      return [fx + x * factor, yTie, fz + z * factor];
+    });
+    tiePts.push(tiePts[0]);
+    addRoleBent(tiePts, 16, F3_COLORS.ties, 'ties');
+
+    // 4) Pile Dowels: 4-DB16 per pile (#9333EA, visual-only overlay, zero BOQ impact)
+    const dowelSpread = 0.11;
+    const dowelYBot = yFootBot - 0.14;
+    const dowelYTop = yFootBot + 0.48;
+    const dowelHook = 0.18;
+    const dCorners = [
+      [-1, -1], [1, -1], [1, 1], [-1, 1]
+    ];
+    pileCenters.forEach(([px, pz]) => {
+      dCorners.forEach(([sx, sz]) => {
+        const bx = fx + px + sx * dowelSpread;
+        const bz = fz + pz + sz * dowelSpread;
+        const inv = 1 / Math.SQRT2;
+        addRoleBent([
+          [bx, dowelYBot, bz],
+          [bx, dowelYTop, bz],
+          [bx + sx * inv * dowelHook, dowelYTop, bz + sz * inv * dowelHook]
+        ], 16, F3_COLORS.dowel, 'dowel');
+      });
+    });
+
+    group.add(rebarGroup);
+
+    const meta = {
+      tag: 'F3',
+      isF3Preset: true,
+      size: '2.59×2.24×0.90',
+      pCount: 3,
+      pileEmbedM: pileEmbed,
+      pileSize: '3-I 0.40×0.40',
+      specType: 'F3 ฐานเข็มกลุ่ม 3 ต้น (แผ่รูปพัด 3 ทาง — E.K. DESIGN)',
+      cx: fx, cy: yFootBot + h * 0.5, cz: fz,
+      yTop: yFootTop, yBot: yFootBot,
+      w: 2.586, l: 2.239, d: h,
+      tiers: [
+        { code: 'ชั้น 1', spec: '6-DB25', role: 'แผ่รูปพัด (0°)', color: F3_COLORS.layer1, group: 'f3Layer1' },
+        { code: 'ชั้น 2', spec: '6-DB25', role: 'แผ่รูปพัด (+120°)', color: F3_COLORS.layer2, group: 'f3Layer2' },
+        { code: 'ชั้น 3', spec: '6-DB25', role: 'แผ่รูปพัด (-120°)', color: F3_COLORS.layer3, group: 'f3Layer3' },
+        { code: 'รัดรอบ', spec: '1-DB16', role: 'เหล็กรัดรอบขอบฐาน', color: F3_COLORS.ties, group: 'footTieF1' }
+      ]
+    };
+
+    return { group, bounds, barCount, meta };
+  }
+
+  /**
    * Dispose all cached shared CylinderGeometry, SphereGeometry, and materials on 3D exit.
    */
   function dispose() {
@@ -658,6 +1024,7 @@
     createBentSegments,
     buildFootingConcrete,
     buildFootingRebar3D,
+    buildF3Footing3D,
     fitCameraToFooting,
     dispose,
     _getCacheStats: function () {

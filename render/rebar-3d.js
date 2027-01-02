@@ -70,6 +70,7 @@
     isolateFootingTag: '', // '' = show all, or 'F1'..'F5' to isolate one footing
     showFootingTags: false,
     showFootingSection: null, // null = auto (open on desktop >=768px when F1 isolated), true/false = user override
+    f1RoleFilter: { cage: true, ties: true, starter: true, dowel: true, concrete: true }, // v11.26: per-group F1 rebar filter (non-destructive)
     slabDefaultApplied: false,
     camPreset: 'iso',
     // Three.js handles (Main 3D Studio)
@@ -2691,9 +2692,49 @@
     // v11.23: Dedicated RCPlanFootingRebar path for isolated F1 (pCount <= 1)
     // Uses createBarSegment + shared CylinderGeometry cache (zero CatmullRomCurve3/TubeGeometry),
     // resolveF1RebarSpec(calc), buildFootingConcrete, and fitCameraToFooting()
+    // Dedicated F3 3-pile chamfered-hex fan footing preset (E.K. DESIGN style, zero BOQ impact, keeps F1 v11.25 untouched)
     const isoFootingObj = (isoTag && typeof footings !== 'undefined' && Array.isArray(footings))
       ? footings.find(f => String(f.tag || 'F1') === isoTag)
       : null;
+    if ((isoTag === 'F3' || (isoFootingObj && Number(isoFootingObj.pileCount) === 3)) && window.RCPlanFootingRebar && typeof window.RCPlanFootingRebar.buildF3Footing3D === 'function') {
+      const f3Built = window.RCPlanFootingRebar.buildF3Footing3D({ light });
+      r3dState.mainScene.add(f3Built.group);
+      r3dState.mainContentGroup = f3Built.group;
+      const builtRoof = r3dRefreshRoofSteel(true);
+      if (builtRoof && builtRoof.group) builtRoof.group.visible = false;
+
+      r3dState.mainLastStats = {
+        segmentsRaw: f3Built.barCount,
+        instances: f3Built.barCount,
+        instancedMeshes: 0,
+        concreteBoxes: 6,
+        pedestalBoxes: 1,
+        roofMembers: 0,
+        hookInspectCount: 0,
+        coreBoxCount: 0,
+        isolatedTag: isoTag,
+        usedRCPlanFootingRebar: true,
+        isF3Preset: true,
+        bounds: f3Built.bounds
+      };
+      r3dState.mainLastHookInspect = null;
+      r3dState.mainLastFootingMeta = [f3Built.meta];
+
+      const statsEl = document.getElementById('r3d-stats-badge');
+      if (statsEl) statsEl.textContent = `ฐาน F3 (3 เข็ม) • ${f3Built.barCount} ชุดเหล็ก`;
+      window.RCPlanFootingRebar.fitCameraToFooting(
+        r3dState.mainCamera,
+        r3dState.mainControls,
+        f3Built.bounds,
+        r3dState.camPreset === 'fit' ? 'iso' : r3dState.camPreset
+      );
+      _r3dRefreshHookInspectOverlay();
+      _r3dRefreshFootingTagUI();
+      if (typeof bimRefresh3DAnalysisOverlay === 'function') bimRefresh3DAnalysisOverlay();
+      if (r3dState.mainRenderer) r3dState.mainRenderer.render(r3dState.mainScene, r3dState.mainCamera);
+      return;
+    }
+
     if (isoFootingObj && (Number(isoFootingObj.pileCount) || 0) <= 1 && window.RCPlanFootingRebar) {
       const f = isoFootingObj;
       const gx = (typeof gridX !== 'undefined' && Array.isArray(gridX)) ? gridX : [0];
@@ -2827,13 +2868,16 @@
   }
 
   function _r3dRefreshFootingTagUI() {
-    // 1) Sync #r3d-foot-isolate dropdown options
+    // 1) Sync #r3d-foot-isolate dropdown options (always include standalone F3 3-pile fan preset)
     const sel = document.getElementById('r3d-foot-isolate');
-    if (sel && typeof footings !== 'undefined' && Array.isArray(footings)) {
-      const tags = [...new Set(footings.map(f => String(f.tag || 'F1')))].sort();
+    if (sel) {
+      const modelTags = (typeof footings !== 'undefined' && Array.isArray(footings))
+        ? [...new Set(footings.map(f => String(f.tag || 'F1')))]
+        : [];
+      const tags = [...new Set(modelTags.concat(['F3']))].sort();
       const prev = r3dState.isolateFootingTag || '';
       const optHtml = ['<option value="">ทั้งอาคาร</option>']
-        .concat(tags.map(t => `<option value="${t}"${t === prev ? ' selected' : ''}>เฉพาะ ${t}</option>`))
+        .concat(tags.map(t => `<option value="${t}"${t === prev ? ' selected' : ''}>${t === 'F3' ? 'เฉพาะ F3 (3 เข็ม)' : `เฉพาะ ${t}`}</option>`))
         .join('');
       if (sel.innerHTML !== optHtml) sel.innerHTML = optHtml;
       sel.value = tags.includes(prev) ? prev : '';
@@ -2855,20 +2899,31 @@
     if (!show) {
       tbl.classList.add('hidden');
       tbl.innerHTML = '';
+      const fBar = document.getElementById('r3d-f1-filter-bar');
+      if (fBar) fBar.classList.add('hidden');
       return;
     }
     const target = r3dState.isolateFootingTag
       ? (metas.find(m => m.tag === r3dState.isolateFootingTag) || metas[0])
       : metas[0];
-    const rows = (target.tiers || []).map(tr =>
-      `<tr class="border-t border-slate-700/60">` +
+    const _tierRole = (grp) => {
+      if (grp === 'footCage') return 'cage';
+      if (grp === 'footTieF1') return 'ties';
+      if (grp === 'f3Layer1') return 'layer1';
+      if (grp === 'f3Layer2') return 'layer2';
+      if (grp === 'f3Layer3') return 'layer3';
+      return '';
+    };
+    const rows = (target.tiers || []).map(tr => {
+      const role = _tierRole(tr.group);
+      return `<tr${role ? ` data-f1-role="${role}"` : ''} class="border-t border-slate-700/60 transition-opacity">` +
         `<td class="py-0.5 pr-1.5 font-mono font-bold whitespace-nowrap"><span class="inline-block w-2.5 h-2.5 rounded-sm mr-1 align-middle" style="background:${tr.color};"></span>${tr.code}</td>` +
         `<td class="py-0.5 pr-1.5 font-mono whitespace-nowrap">${tr.spec}</td>` +
         `<td class="py-0.5 text-[9px] opacity-85">${tr.role}</td>` +
-      `</tr>`
-    ).join('');
+      `</tr>`;
+    }).join('');
     const dowelRow = target.pCount > 0
-      ? `<tr class="border-t border-slate-700/60 opacity-85"><td class="py-0.5 pr-1.5 font-mono font-bold whitespace-nowrap"><span class="inline-block w-2.5 h-2.5 rounded-sm mr-1 align-middle" style="background:${R3D_COLORS.pileDowel};"></span>Dowel</td><td class="py-0.5 pr-1.5 font-mono whitespace-nowrap">${target.pCount * 4}-${target.pCount >= 5 ? 'DB16' : 'DB12'}</td><td class="py-0.5 text-[9px]">Visual-only (12D)</td></tr>`
+      ? `<tr data-f1-role="dowel" class="border-t border-slate-700/60 opacity-85 transition-opacity"><td class="py-0.5 pr-1.5 font-mono font-bold whitespace-nowrap"><span class="inline-block w-2.5 h-2.5 rounded-sm mr-1 align-middle" style="background:${R3D_COLORS.pileDowel};"></span>Dowel</td><td class="py-0.5 pr-1.5 font-mono whitespace-nowrap">${target.pCount * 4}-${(target.isF3Preset || target.pCount >= 5) ? 'DB16' : 'DB12'}</td><td class="py-0.5 text-[9px]">Visual-only (12D)</td></tr>`
       : '';
     const specNote = (target.specType)
       ? `<div class="mt-1 pt-1 border-t border-slate-700/60 text-[8.5px] font-mono text-emerald-300">✅ ${target.specType}</div>`
@@ -2886,6 +2941,8 @@
 
     // 4) Render paired 2D Section A-A SVG Callout Panel (#r3d-foot-section-panel) for F1 footing (v11.21)
     _r3dRefreshFootingSectionPanel(target);
+    // 5) Sync compact F1 rebar-layer selector bar (#r3d-f1-filter-bar) & group visibility (v11.26)
+    _r3dApplyF1RebarFilter();
   }
 
   function _r3dBuildF1SectionSvg(target, light) {
@@ -2970,22 +3027,31 @@
           `<line x1="${fx1}" y1="21" x2="${fx1}" y2="27" stroke="${dimCol}" stroke-width="0.8"/>` +
           `<text x="${fx0 + fw * 0.25}" y="21" text-anchor="middle" fill="${muted}" font-size="7.3" font-family="monospace">${halfWStr}</text>` +
           `<text x="${fx0 + fw * 0.75}" y="21" text-anchor="middle" fill="${muted}" font-size="7.3" font-family="monospace">${halfWStr}</text>` +
-          `<rect x="${fcx - pedW * 0.5}" y="${fy0 - pedH}" width="${pedW}" height="${pedH}" fill="${pedFill}" stroke="${fg}" stroke-width="1.2"/>` +
-          `<rect x="${fx0}" y="${fy0}" width="${fw}" height="${fh}" fill="${concFill}" stroke="${fg}" stroke-width="1.5"/>` +
-          `<rect x="${fx0 - 8}" y="${fBotY}" width="${fw + 16}" height="${leanH}" fill="${leanFill}" stroke="${fg}" stroke-width="0.9"/>` +
-          `<rect x="${fx0 - 8}" y="${fBotY + leanH}" width="${fw + 16}" height="${sandH}" fill="${sandFill}" stroke="${fg}" stroke-width="0.9"/>` +
-          `<rect x="${pileL}" y="${pileTopY}" width="${pileW}" height="${pileBotY - pileTopY}" fill="${pileFill}" fill-opacity="0.82" stroke="${fg}" stroke-width="1.2"/>` +
-          `<line x1="${fcx - 5}" y1="${pileTopY}" x2="${fcx - 5}" y2="${pileBotY}" stroke="${muted}" stroke-width="0.7"/>` +
-          `<line x1="${fcx + 5}" y1="${pileTopY}" x2="${fcx + 5}" y2="${pileBotY}" stroke="${muted}" stroke-width="0.7"/>` +
-          `<line x1="${pileL}" y1="${pileTopY}" x2="${pileR}" y2="${pileTopY}" stroke="${fg}" stroke-width="1.4"/>` +
-          `<path d="M ${cx0 + 16} ${cy0} L ${cx0} ${cy0} L ${cx0} ${cy1} L ${pileL - 4} ${cy1}" fill="none" stroke="#1D4ED8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>` +
-          `<path d="M ${cx1 - 16} ${cy0} L ${cx1} ${cy0} L ${cx1} ${cy1} L ${pileR + 4} ${cy1}" fill="none" stroke="#1D4ED8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>` +
-          `<line x1="${cx0}" y1="${matY}" x2="${cx1}" y2="${matY}" stroke="#1D4ED8" stroke-width="2.4" stroke-linecap="round"/>` +
-          botDots + tieLines +
-          `<path d="M ${fcx - 25} ${startHookY} L ${fcx - 11} ${startHookY} L ${fcx - 11} ${fy0 - pedH + 2}" fill="none" stroke="#16A34A" stroke-width="2.0" stroke-linejoin="round"/>` +
-          `<path d="M ${fcx + 25} ${startHookY} L ${fcx + 11} ${startHookY} L ${fcx + 11} ${fy0 - pedH + 2}" fill="none" stroke="#16A34A" stroke-width="2.0" stroke-linejoin="round"/>` +
-          `<path d="M ${fcx - 5} ${pileTopY + 18} L ${fcx - 5} ${dowelTopY} L ${fcx - 22} ${dowelTopY}" fill="none" stroke="#9333EA" stroke-width="1.7" stroke-dasharray="3 1.5" stroke-linejoin="round"/>` +
-          `<path d="M ${fcx + 5} ${pileTopY + 18} L ${fcx + 5} ${dowelTopY} L ${fcx + 22} ${dowelTopY}" fill="none" stroke="#9333EA" stroke-width="1.7" stroke-dasharray="3 1.5" stroke-linejoin="round"/>` +
+          `<g data-f1-role="concrete">` +
+            `<rect x="${fcx - pedW * 0.5}" y="${fy0 - pedH}" width="${pedW}" height="${pedH}" fill="${pedFill}" stroke="${fg}" stroke-width="1.2"/>` +
+            `<rect x="${fx0}" y="${fy0}" width="${fw}" height="${fh}" fill="${concFill}" stroke="${fg}" stroke-width="1.5"/>` +
+            `<rect x="${fx0 - 8}" y="${fBotY}" width="${fw + 16}" height="${leanH}" fill="${leanFill}" stroke="${fg}" stroke-width="0.9"/>` +
+            `<rect x="${fx0 - 8}" y="${fBotY + leanH}" width="${fw + 16}" height="${sandH}" fill="${sandFill}" stroke="${fg}" stroke-width="0.9"/>` +
+            `<rect x="${pileL}" y="${pileTopY}" width="${pileW}" height="${pileBotY - pileTopY}" fill="${pileFill}" fill-opacity="0.82" stroke="${fg}" stroke-width="1.2"/>` +
+            `<line x1="${fcx - 5}" y1="${pileTopY}" x2="${fcx - 5}" y2="${pileBotY}" stroke="${muted}" stroke-width="0.7"/>` +
+            `<line x1="${fcx + 5}" y1="${pileTopY}" x2="${fcx + 5}" y2="${pileBotY}" stroke="${muted}" stroke-width="0.7"/>` +
+            `<line x1="${pileL}" y1="${pileTopY}" x2="${pileR}" y2="${pileTopY}" stroke="${fg}" stroke-width="1.4"/>` +
+          `</g>` +
+          `<g data-f1-role="cage">` +
+            `<path d="M ${cx0 + 16} ${cy0} L ${cx0} ${cy0} L ${cx0} ${cy1} L ${pileL - 4} ${cy1}" fill="none" stroke="#1D4ED8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>` +
+            `<path d="M ${cx1 - 16} ${cy0} L ${cx1} ${cy0} L ${cx1} ${cy1} L ${pileR + 4} ${cy1}" fill="none" stroke="#1D4ED8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>` +
+            `<line x1="${cx0}" y1="${matY}" x2="${cx1}" y2="${matY}" stroke="#1D4ED8" stroke-width="2.4" stroke-linecap="round"/>` +
+            botDots +
+          `</g>` +
+          `<g data-f1-role="ties">${tieLines}</g>` +
+          `<g data-f1-role="starter">` +
+            `<path d="M ${fcx - 25} ${startHookY} L ${fcx - 11} ${startHookY} L ${fcx - 11} ${fy0 - pedH + 2}" fill="none" stroke="#16A34A" stroke-width="2.0" stroke-linejoin="round"/>` +
+            `<path d="M ${fcx + 25} ${startHookY} L ${fcx + 11} ${startHookY} L ${fcx + 11} ${fy0 - pedH + 2}" fill="none" stroke="#16A34A" stroke-width="2.0" stroke-linejoin="round"/>` +
+          `</g>` +
+          `<g data-f1-role="dowel">` +
+            `<path d="M ${fcx - 5} ${pileTopY + 18} L ${fcx - 5} ${dowelTopY} L ${fcx - 22} ${dowelTopY}" fill="none" stroke="#9333EA" stroke-width="1.7" stroke-dasharray="3 1.5" stroke-linejoin="round"/>` +
+            `<path d="M ${fcx + 5} ${pileTopY + 18} L ${fcx + 5} ${dowelTopY} L ${fcx + 22} ${dowelTopY}" fill="none" stroke="#9333EA" stroke-width="1.7" stroke-dasharray="3 1.5" stroke-linejoin="round"/>` +
+          `</g>` +
           `<line x1="30" y1="${fy0}" x2="30" y2="${fBotY}" stroke="${dimCol}" stroke-width="0.9"/>` +
           `<line x1="27" y1="${fy0}" x2="33" y2="${fy0}" stroke="${dimCol}" stroke-width="0.9"/>` +
           `<line x1="27" y1="${fBotY}" x2="33" y2="${fBotY}" stroke="${dimCol}" stroke-width="0.9"/>` +
@@ -3002,10 +3068,10 @@
           `<line x1="73" y1="${pileTopY}" x2="${pileL - 2}" y2="${pileTopY}" stroke="#10b981" stroke-width="0.85" stroke-dasharray="3 2"/>` +
           `<text x="66" y="${Math.round((pileTopY + fBotY) * 0.5 + 3)}" text-anchor="end" fill="#059669" font-size="7.1" font-weight="700" font-family="monospace">≥${embedCm}cm</text>` +
           `<text x="${fcx}" y="${pileBotY + 11}" text-anchor="middle" fill="${muted}" font-size="7.4" font-family="monospace">${String((sp && sp.pileSize) || target.pileSize || 'I-0.22')} • ฝัง ${embedCm} ซม.</text>` +
-          mkLeader(fcx + 11, fy0 - 11, 34, '#16A34A', 'เหล็กตอม่อ', 'Starter Bars') +
-          mkLeader(cx1, cy0 + 2, 63, '#1D4ED8', 'ตะกร้อเต็มลูก', cageSpec) +
-          mkLeader(fcx + 22, dowelTopY, 91, '#9333EA', 'Dowel เข็ม', 'Visual-only 12D') +
-          mkLeader(cx1 + 4, tieLeaderY, 120, '#EA580C', 'ปลอกรัด F1d', tieSpec) +
+          `<g data-f1-role="starter">${mkLeader(fcx + 11, fy0 - 11, 34, '#16A34A', 'เหล็กตอม่อ', 'Starter Bars')}</g>` +
+          `<g data-f1-role="cage">${mkLeader(cx1, cy0 + 2, 63, '#1D4ED8', 'ตะกร้อเต็มลูก', cageSpec)}</g>` +
+          `<g data-f1-role="dowel">${mkLeader(fcx + 22, dowelTopY, 91, '#9333EA', 'Dowel เข็ม', 'Visual-only 12D')}</g>` +
+          `<g data-f1-role="ties">${mkLeader(cx1 + 4, tieLeaderY, 120, '#EA580C', 'ปลอกรัด F1d', tieSpec)}</g>` +
           `<line x1="${fx1 + 8}" y1="${fBotY + 5}" x2="${callX}" y2="${fBotY + 10}" stroke="${muted}" stroke-width="0.8"/>` +
           `<text x="${callX + 4}" y="${fBotY + 12}" fill="${muted}" font-size="7.3" font-family="sans-serif">คอนกรีตหยาบ 0.05 ม.</text>` +
           `<line x1="${fx1 + 8}" y1="${fBotY + leanH + 7}" x2="${callX}" y2="${fBotY + leanH + 15}" stroke="${muted}" stroke-width="0.8"/>` +
@@ -3079,24 +3145,28 @@
         `<text x="${fx0 + fw * 0.25}" y="20" text-anchor="middle" fill="${muted}" font-size="7.2" font-family="monospace">${halfWStr}</text>` +
         `<text x="${fx0 + fw * 0.75}" y="20" text-anchor="middle" fill="${muted}" font-size="7.2" font-family="monospace">${halfWStr}</text>` +
 
-        // Column shaft above footing (0.20x0.20 m)
-        `<rect x="${fcx - pedW * 0.5}" y="${fy0 - pedH}" width="${pedW}" height="${pedH}" fill="${pedFill}" stroke="${fg}" stroke-width="1.2"/>` +
-        // Footing concrete box
-        `<rect x="${fx0}" y="${fy0}" width="${fw}" height="${fh}" fill="${concFill}" stroke="${fg}" stroke-width="1.5"/>` +
-        // Lean concrete (0.05 m) & Compacted Sand Bed (0.10 m)
-        `<rect x="${fx0 - 8}" y="${fBotY}" width="${fw + 16}" height="${leanH}" fill="${leanFill}" stroke="${fg}" stroke-width="0.9"/>` +
-        `<rect x="${fx0 - 8}" y="${fBotY + leanH}" width="${fw + 16}" height="${sandH}" fill="${sandFill}" stroke="${fg}" stroke-width="0.9"/>` +
+        // Column shaft & Footing concrete box + lean + sand
+        `<g data-f1-role="concrete">` +
+          `<rect x="${fcx - pedW * 0.5}" y="${fy0 - pedH}" width="${pedW}" height="${pedH}" fill="${pedFill}" stroke="${fg}" stroke-width="1.2"/>` +
+          `<rect x="${fx0}" y="${fy0}" width="${fw}" height="${fh}" fill="${concFill}" stroke="${fg}" stroke-width="1.5"/>` +
+          `<rect x="${fx0 - 8}" y="${fBotY}" width="${fw + 16}" height="${leanH}" fill="${leanFill}" stroke="${fg}" stroke-width="0.9"/>` +
+          `<rect x="${fx0 - 8}" y="${fBotY + leanH}" width="${fw + 16}" height="${sandH}" fill="${sandFill}" stroke="${fg}" stroke-width="0.9"/>` +
+        `</g>` +
 
         // Column ties (ONLY inside column shaft above footing)
-        colTies +
+        `<g data-f1-role="starter">${colTies}</g>` +
         // 1) Bottom Mesh (Blue #1D4ED8 — straight 2D X/Z bars at bottom cover)
-        `<line x1="${mx0}" y1="${botMeshY}" x2="${mx1}" y2="${botMeshY}" stroke="#1D4ED8" stroke-width="2.4" stroke-linecap="round"/>` +
-        botDots +
+        `<g data-f1-role="cage">` +
+          `<line x1="${mx0}" y1="${botMeshY}" x2="${mx1}" y2="${botMeshY}" stroke="#1D4ED8" stroke-width="2.4" stroke-linecap="round"/>` +
+          botDots +
+        `</g>` +
         // 2) Top Mesh (Orange #EA580C — straight 2D X/Z bars at top cover, no hoops)
-        (topTier ? `<line x1="${mx0}" y1="${topMeshY}" x2="${mx1}" y2="${topMeshY}" stroke="#EA580C" stroke-width="2.2" stroke-linecap="round"/>${topDots}` : '') +
+        (topTier ? `<g data-f1-role="ties"><line x1="${mx0}" y1="${topMeshY}" x2="${mx1}" y2="${topMeshY}" stroke="#EA580C" stroke-width="2.2" stroke-linecap="round"/>${topDots}</g>` : '') +
         // 3) Green column starter bars (#16A34A) extending down to Bottom Mesh with >=15cm 90° L-hook
-        `<path d="M ${fcx - 32} ${startHookY} L ${fcx - 11} ${startHookY} L ${fcx - 11} ${fy0 - pedH + 2}" fill="none" stroke="#16A34A" stroke-width="2.1" stroke-linejoin="round"/>` +
-        `<path d="M ${fcx + 32} ${startHookY} L ${fcx + 11} ${startHookY} L ${fcx + 11} ${fy0 - pedH + 2}" fill="none" stroke="#16A34A" stroke-width="2.1" stroke-linejoin="round"/>` +
+        `<g data-f1-role="starter">` +
+          `<path d="M ${fcx - 32} ${startHookY} L ${fcx - 11} ${startHookY} L ${fcx - 11} ${fy0 - pedH + 2}" fill="none" stroke="#16A34A" stroke-width="2.1" stroke-linejoin="round"/>` +
+          `<path d="M ${fcx + 32} ${startHookY} L ${fcx + 11} ${startHookY} L ${fcx + 11} ${fy0 - pedH + 2}" fill="none" stroke="#16A34A" stroke-width="2.1" stroke-linejoin="round"/>` +
+        `</g>` +
 
         // Left vertical dimensions: T, d, B, lean 0.05, sand 0.10
         `<line x1="42" y1="${fy0}" x2="42" y2="${fBotY}" stroke="${dimCol}" stroke-width="0.9"/>` +
@@ -3111,10 +3181,10 @@
         `<text x="36" y="${fBotY + leanH + sandH - 2}" text-anchor="end" fill="${muted}" font-size="6.9" font-family="monospace">0.10</text>` +
 
         // Right-side clean leader callouts
-        mkLeader(fcx + 13, fy0 - pedH + 18, 38, '#64748b', 'ปลอกเสา', 'เฉพาะในโซนเสา') +
-        mkLeader(fcx + 11, fy0 - 8, 66, '#16A34A', 'เหล็กเสา (L-hook)', 'งอ 90° ≥ 15 ซม.') +
-        (topTier ? mkLeader(mx1, topMeshY, 96, '#EA580C', 'ตะแกรงบน 2 มิติ', topSpec) : '') +
-        mkLeader(mx1, botMeshY, 126, '#1D4ED8', 'ตะแกรงล่าง 2 มิติ', botSpec) +
+        `<g data-f1-role="starter">${mkLeader(fcx + 13, fy0 - pedH + 18, 38, '#64748b', 'ปลอกเสา', 'เฉพาะในโซนเสา')}</g>` +
+        `<g data-f1-role="starter">${mkLeader(fcx + 11, fy0 - 8, 66, '#16A34A', 'เหล็กเสา (L-hook)', 'งอ 90° ≥ 15 ซม.')}</g>` +
+        (topTier ? `<g data-f1-role="ties">${mkLeader(mx1, topMeshY, 96, '#EA580C', 'ตะแกรงบน 2 มิติ', topSpec)}</g>` : '') +
+        `<g data-f1-role="cage">${mkLeader(mx1, botMeshY, 126, '#1D4ED8', 'ตะแกรงล่าง 2 มิติ', botSpec)}</g>` +
         `<line x1="${fx1 + 8}" y1="${fBotY + 5}" x2="${callX}" y2="${fBotY + 12}" stroke="${muted}" stroke-width="0.8"/>` +
         `<text x="${callX + 4}" y="${fBotY + 14}" fill="${muted}" font-size="7.3" font-family="sans-serif">คอนกรีตหยาบ 0.05 ม.</text>` +
         `<line x1="${fx1 + 8}" y1="${fBotY + leanH + 7}" x2="${callX}" y2="${fBotY + leanH + 17}" stroke="${muted}" stroke-width="0.8"/>` +
@@ -3190,6 +3260,116 @@
       const panel = document.getElementById('r3d-foot-section-panel');
       if (panel) panel.classList.add('hidden');
     }
+  }
+
+  function _r3dGetActiveFilterSpec() {
+    const isF3 = !!(r3dState.mainLastStats && r3dState.mainLastStats.isF3Preset);
+    if (isF3) {
+      return {
+        isF3: true,
+        items: [
+          { role: 'layer1',   label: 'ชั้น 1',       dot: '#DC2626', border: 'border-red-500',     title: 'ชั้น 1 (แดง) 6-DB25 แผ่ 0°' },
+          { role: 'layer2',   label: 'ชั้น 2',       dot: '#16A34A', border: 'border-emerald-500', title: 'ชั้น 2 (เขียว) 6-DB25 แผ่ +120°' },
+          { role: 'layer3',   label: 'ชั้น 3',       dot: '#2563EB', border: 'border-blue-500',    title: 'ชั้น 3 (น้ำเงิน) 6-DB25 แผ่ -120°' },
+          { role: 'ties',     label: 'รัดรอบ',       dot: '#EA580C', border: 'border-orange-500',  title: '1-DB16 รัดรอบขอบฐาน' },
+          { role: 'dowel',    label: 'Dowel',        dot: '#9333EA', border: 'border-purple-500',  title: 'DOWEL 4-DB16/เข็ม (Visual-only ไม่รวมใน BOQ)' },
+          { role: 'concrete', label: 'คอนกรีต/เข็ม', dot: '#64748b', border: 'border-slate-500',   title: 'คอนกรีตฐาน + ลีน + ทราย + เสาเข็ม 3 ต้น' }
+        ]
+      };
+    }
+    return {
+      isF3: false,
+      items: [
+        { role: 'cage',     label: 'F1a+b',        dot: '#1D4ED8', border: 'border-blue-500',    title: 'โครงตะกร้อเต็มลูก F1a+b' },
+        { role: 'ties',     label: 'F1d',          dot: '#EA580C', border: 'border-orange-500',  title: 'เหล็กรัดรอบ F1d' },
+        { role: 'starter',  label: 'ตอม่อ',        dot: '#16A34A', border: 'border-emerald-500', title: 'เหล็กตอม่อ Starter Bars' },
+        { role: 'dowel',    label: 'Dowel',        dot: '#9333EA', border: 'border-purple-500',  title: 'Visual-only (ไม่รวมใน BOQ)' },
+        { role: 'concrete', label: 'คอนกรีต/เข็ม', dot: '#64748b', border: 'border-slate-500',   title: 'คอนกรีตฐานและหัวเสาเข็ม' }
+      ]
+    };
+  }
+
+  function _r3dEnsureRoleFilter() {
+    if (!r3dState.f1RoleFilter) r3dState.f1RoleFilter = {};
+    ['cage', 'ties', 'starter', 'dowel', 'concrete', 'layer1', 'layer2', 'layer3'].forEach(k => {
+      if (typeof r3dState.f1RoleFilter[k] === 'undefined') r3dState.f1RoleFilter[k] = true;
+    });
+    return r3dState.f1RoleFilter;
+  }
+
+  function _r3dApplyF1RebarFilter() {
+    const f = _r3dEnsureRoleFilter();
+    const spec = _r3dGetActiveFilterSpec();
+    const bar = document.getElementById('r3d-f1-filter-bar');
+    const showBar = !!(r3dState.mainActive && r3dState.isolateFootingTag);
+    if (bar) {
+      bar.classList.toggle('hidden', !showBar);
+      if (showBar) {
+        const allOn = spec.items.every(it => !!f[it.role]);
+        const allCls = allOn
+          ? 'px-1.5 py-0.5 rounded text-[9.5px] font-black border transition bg-blue-600 text-white border-blue-400'
+          : 'px-1.5 py-0.5 rounded text-[9.5px] font-bold border transition bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-600';
+        const chipsHtml = spec.items.map(it => {
+          const on = !!f[it.role];
+          const cls = on
+            ? `px-1.5 py-0.5 rounded text-[9.5px] font-bold border transition inline-flex items-center gap-1 bg-slate-800 text-white ${it.border}`
+            : 'px-1.5 py-0.5 rounded text-[9.5px] font-bold border transition inline-flex items-center gap-1 bg-slate-900/60 text-slate-500 border-slate-700 opacity-50 line-through';
+          return `<button id="r3d-f1f-${it.role}" type="button" onclick="r3dToggleF1RebarFilter('${it.role}')" class="${cls}" title="${it.title}"><span class="inline-block w-2 h-2 rounded-full shrink-0" style="background:${it.dot}"></span>${it.label}</button>`;
+        }).join('');
+        bar.innerHTML =
+          `<span class="text-[9.5px] font-bold text-slate-400 mr-0.5">🎯 กรองเหล็ก:</span>` +
+          `<button id="r3d-f1f-all" type="button" onclick="r3dToggleF1RebarFilter('all')" class="${allCls}">ทั้งหมด</button>` +
+          chipsHtml;
+      }
+    }
+
+    // Toggle 3D mesh/group visibility directly (zero geometry rebuild, zero BOQ/cache impact)
+    if (r3dState.mainContentGroup && typeof r3dState.mainContentGroup.traverse === 'function') {
+      r3dState.mainContentGroup.traverse(obj => {
+        const role = obj && obj.userData && obj.userData.f1Role;
+        if (role && Object.prototype.hasOwnProperty.call(f, role)) {
+          obj.visible = !!f[role];
+        }
+      });
+    }
+
+    // Sync Legend rows (#r3d-foot-tag-table)
+    const tbl = document.getElementById('r3d-foot-tag-table');
+    if (tbl) {
+      tbl.querySelectorAll('tr[data-f1-role]').forEach(tr => {
+        const role = tr.getAttribute('data-f1-role');
+        if (!role || !Object.prototype.hasOwnProperty.call(f, role)) return;
+        const on = !!f[role];
+        tr.style.opacity = on ? '1' : '0.32';
+        tr.style.textDecoration = on ? '' : 'line-through';
+      });
+    }
+
+    // Sync Section A-A SVG groups (#r3d-foot-section-panel)
+    const sec = document.getElementById('r3d-foot-section-panel');
+    if (sec) {
+      sec.querySelectorAll('[data-f1-role]').forEach(el => {
+        const role = el.getAttribute('data-f1-role');
+        if (!role || !Object.prototype.hasOwnProperty.call(f, role)) return;
+        el.style.opacity = f[role] ? '1' : '0.14';
+      });
+    }
+
+    if (r3dState.mainActive && r3dState.mainRenderer && r3dState.mainScene && r3dState.mainCamera) {
+      r3dState.mainRenderer.render(r3dState.mainScene, r3dState.mainCamera);
+    }
+  }
+
+  function r3dToggleF1RebarFilter(role, forceState = null) {
+    const f = _r3dEnsureRoleFilter();
+    const spec = _r3dGetActiveFilterSpec();
+    if (role === 'all') {
+      spec.items.forEach(it => { f[it.role] = true; });
+    } else if (Object.prototype.hasOwnProperty.call(f, role)) {
+      f[role] = (forceState !== null) ? !!forceState : !f[role];
+    }
+    _r3dApplyF1RebarFilter();
+    return Object.assign({}, f);
   }
 
   function _r3dRefreshHookInspectOverlay() {
@@ -3398,6 +3578,8 @@
       if (ftTbl) ftTbl.classList.add('hidden');
       const ftSec = document.getElementById('r3d-foot-section-panel');
       if (ftSec) ftSec.classList.add('hidden');
+      const f1Bar = document.getElementById('r3d-f1-filter-bar');
+      if (f1Bar) f1Bar.classList.add('hidden');
       if (dcOverlay && typeof viewMode !== 'undefined' && viewMode === '3d') {
         dcOverlay.classList.remove('hidden');
       }
@@ -4090,6 +4272,7 @@
   window.r3dSetIsolateFooting = r3dSetIsolateFooting;
   window.r3dToggleFootingTags = r3dToggleFootingTags;
   window.r3dToggleFootingSection = r3dToggleFootingSection;
+  window.r3dToggleF1RebarFilter = r3dToggleF1RebarFilter;
   window.r3dToggleLayersPanel = r3dToggleLayersPanel;
   window.r3dSetScope = r3dSetScope;
   window.r3dRefreshRoofSteel = r3dRefreshRoofSteel;
