@@ -2004,8 +2004,9 @@
     const geos = new Set();
     const mats = new Set();
     group.traverse(obj => {
-      if (obj.geometry) geos.add(obj.geometry);
-      if (obj.material) {
+      const ud = obj.userData || {};
+      if (obj.geometry && !ud.sharedGeo) geos.add(obj.geometry);
+      if (obj.material && !ud.sharedMat) {
         if (Array.isArray(obj.material)) obj.material.forEach(m => mats.add(m));
         else mats.add(obj.material);
       }
@@ -2684,14 +2685,95 @@
 
     const curFl = (typeof currentFloor !== 'undefined') ? Number(currentFloor) : 0;
     const isoTag = r3dState.isolateFootingTag || '';
+    const light = _r3dIsLightTheme();
+    r3dState.mainScene.background = new THREE.Color(light ? 0xf8fafc : 0x0f172a);
+
+    // v11.23: Dedicated RCPlanFootingRebar path for isolated F1 (pCount <= 1)
+    // Uses createBarSegment + shared CylinderGeometry cache (zero CatmullRomCurve3/TubeGeometry),
+    // resolveF1RebarSpec(calc), buildFootingConcrete, and fitCameraToFooting()
+    const isoFootingObj = (isoTag && typeof footings !== 'undefined' && Array.isArray(footings))
+      ? footings.find(f => String(f.tag || 'F1') === isoTag)
+      : null;
+    if (isoFootingObj && (Number(isoFootingObj.pileCount) || 0) <= 1 && window.RCPlanFootingRebar) {
+      const f = isoFootingObj;
+      const gx = (typeof gridX !== 'undefined' && Array.isArray(gridX)) ? gridX : [0];
+      const gy = (typeof gridY !== 'undefined' && Array.isArray(gridY)) ? gridY : [0];
+      const fx = gx[f.i] || 0;
+      const fz = gy[f.j] || 0;
+      const yFootTop = _r3dGetLevelZ(0);
+      const det = (typeof getFootingDesignDetail === 'function') ? getFootingDesignDetail(f) : null;
+      const ped = (typeof columns !== 'undefined' && Array.isArray(columns))
+        ? columns.find(c => Number(c.floor) === 0 && c.i === f.i && c.j === f.j)
+        : null;
+      const pDims = (ped && typeof getColDims === 'function') ? getColDims(ped) : { w: 0.20, l: 0.20 };
+      const pMain = ped ? _r3dParseBar(ped.mainBar || '4-DB16', 4, 'DB16') : { n: 4, mm: 16 };
+      const pTie = ped ? _r3dParseTie(ped.tieBar || 'RB6@0.15', 'RB6', 0.15) : { mm: 6, spaceM: 0.15 };
+      const calcInput = Object.assign({}, f, {
+        colW: pDims.w, colL: pDims.l,
+        colH: 0.60,
+        colMainN: pMain.n, colMainDiaMm: pMain.mm,
+        colTieDiaMm: pTie.mm, colTieSpace: pTie.spaceM
+      });
+      const spec = window.RCPlanFootingRebar.resolveF1RebarSpec(calcInput, det);
+      const root = new THREE.Group();
+      root.name = 'r3d_main_root_f1';
+      const concBuilt = window.RCPlanFootingRebar.buildFootingConcrete(spec, {
+        light, showConcrete: r3dState.showConcrete, fx, fz, yFootTop
+      });
+      const rebarBuilt = window.RCPlanFootingRebar.buildFootingRebar3D(spec, {
+        showMainBars: r3dState.showMainBars,
+        showStirrups: r3dState.showStirrups,
+        showPileDowels: r3dState.showPileDowels,
+        fx, fz, yFootTop
+      });
+      root.add(concBuilt.group);
+      root.add(rebarBuilt.group);
+      const bounds = new THREE.Box3();
+      if (!concBuilt.bounds.isEmpty()) bounds.union(concBuilt.bounds);
+      if (!rebarBuilt.bounds.isEmpty()) bounds.union(rebarBuilt.bounds);
+
+      r3dState.mainScene.add(root);
+      r3dState.mainContentGroup = root;
+      const builtRoof = r3dRefreshRoofSteel(true);
+      if (builtRoof && builtRoof.group) builtRoof.group.visible = false;
+
+      r3dState.mainLastStats = {
+        segmentsRaw: rebarBuilt.barCount,
+        instances: rebarBuilt.barCount,
+        instancedMeshes: 0,
+        concreteBoxes: concBuilt.group.children.length,
+        pedestalBoxes: 1,
+        roofMembers: 0,
+        hookInspectCount: 0,
+        coreBoxCount: 0,
+        isolatedTag: isoTag,
+        usedRCPlanFootingRebar: true,
+        bounds
+      };
+      r3dState.mainLastHookInspect = null;
+      r3dState.mainLastFootingMeta = [rebarBuilt.meta];
+
+      const statsEl = document.getElementById('r3d-stats-badge');
+      if (statsEl) statsEl.textContent = `ฐาน ${isoTag} • ${rebarBuilt.barCount} ท่อนเหล็ก`;
+      window.RCPlanFootingRebar.fitCameraToFooting(
+        r3dState.mainCamera,
+        r3dState.mainControls,
+        bounds,
+        r3dState.camPreset === 'fit' ? 'iso' : r3dState.camPreset
+      );
+      _r3dRefreshHookInspectOverlay();
+      _r3dRefreshFootingTagUI();
+      if (typeof bimRefresh3DAnalysisOverlay === 'function') bimRefresh3DAnalysisOverlay();
+      if (r3dState.mainRenderer) r3dState.mainRenderer.render(r3dState.mainScene, r3dState.mainCamera);
+      return;
+    }
+
     const data = collectModelRebarData3D({
       floorFilter: isoTag ? 0 : (r3dState.scope === 'floor' ? curFl : 'all'),
       includeSlabMesh: isoTag ? false : r3dState.showSlabMesh,
       includeStirrups: r3dState.showStirrups,
       isolateFootingTag: isoTag
     });
-    const light = _r3dIsLightTheme();
-    r3dState.mainScene.background = new THREE.Color(light ? 0xf8fafc : 0x0f172a);
     const built = _r3dBuildThreeGroup(data, {
       showConcrete: r3dState.showConcrete,
       showMainBars: r3dState.showMainBars,
@@ -2734,7 +2816,11 @@
         ? `ฐาน ${isoTag} • ${built.totalInstances} ท่อนเหล็ก`
         : `${built.totalInstances} ท่อนเหล็ก • ${built.instancedRebarMeshes} InstancedMesh`;
     }
-    _r3dFitCameraToBounds(r3dState.mainCamera, r3dState.mainControls, built.bounds, r3dState.camPreset === 'fit' ? 'iso' : r3dState.camPreset);
+    if (isoTag && window.RCPlanFootingRebar && typeof window.RCPlanFootingRebar.fitCameraToFooting === 'function') {
+      window.RCPlanFootingRebar.fitCameraToFooting(r3dState.mainCamera, r3dState.mainControls, built.bounds, r3dState.camPreset === 'fit' ? 'iso' : r3dState.camPreset);
+    } else {
+      _r3dFitCameraToBounds(r3dState.mainCamera, r3dState.mainControls, built.bounds, r3dState.camPreset === 'fit' ? 'iso' : r3dState.camPreset);
+    }
     _r3dRefreshHookInspectOverlay();
     _r3dRefreshFootingTagUI();
     if (typeof bimRefresh3DAnalysisOverlay === 'function') bimRefresh3DAnalysisOverlay();
@@ -2804,7 +2890,10 @@
   }
 
   function _r3dBuildF1SectionSvg(target, light) {
-    const w = Number(target.w) || 0.80;
+    const sp = (window.RCPlanFootingRebar && typeof window.RCPlanFootingRebar.resolveF1RebarSpec === 'function')
+      ? window.RCPlanFootingRebar.resolveF1RebarSpec(target.spec || target)
+      : null;
+    const w = (sp && sp.w) || Number(target.w) || 0.80;
     const halfWStr = (w * 0.5).toFixed(2);
     const wStr = w.toFixed(2);
     const bg = light ? '#ffffff' : '#0f172a';
@@ -2819,14 +2908,15 @@
 
     // Branch A: 1-Pile Footing (pCount === 1) — Approved Option (ค) + B.E. 2566 (>= 15 cm embedment)
     if (target.pCount === 1) {
-      const d = Number(target.d) || 0.60;
+      const d = (sp && sp.d) || Number(target.d) || 0.60;
       const dStr = d.toFixed(2);
-      const embedM = Math.max(0.15, Number(target.pileEmbedM) || 0.15);
+      const embedM = Math.max(0.15, (sp && sp.pileEmbedM) || Number(target.pileEmbedM) || 0.15);
       const embedCm = Math.round(embedM * 100);
       const cageTier = (target.tiers || []).find(t => t.group === 'footCage');
       const tieTier = (target.tiers || []).find(t => t.group === 'footTieF1');
-      const cageSpec = cageTier ? cageTier.spec : '6+6-DB12';
-      const tieSpec = tieTier ? tieTier.spec : '5-DB12';
+      const cageSpec = (sp && sp.botLabel) || (cageTier ? cageTier.spec : '8+8-DB16');
+      const tieSpec = (sp && sp.f1dLabel) || (tieTier ? tieTier.spec : '5-DB12');
+      const nDots = Math.max(2, Math.min(12, (sp && sp.botNX) || 6));
 
       const fx0 = 78, fy0 = 52, fw = 104, fh = 86;
       const fx1 = fx0 + fw, fcx = fx0 + fw * 0.5, fBotY = fy0 + fh;
@@ -2842,7 +2932,7 @@
       const startHookY = matY - 5;
       const dowelTopY = Math.max(cy0 + 11, Math.min(startHookY - 12, cy0 + 13));
 
-      const rCnt = 5;
+      const rCnt = (sp && sp.rCnt) || 5;
       let tieLines = '';
       let tieLeaderY = Math.round((cy0 + matY) * 0.5);
       for (let i = 0; i < rCnt; i++) {
@@ -2853,9 +2943,9 @@
         tieLines += `<circle cx="${cx1 + 4}" cy="${ty.toFixed(1)}" r="2.0" fill="#EA580C"/>`;
       }
       let botDots = '';
-      for (let i = 0; i < 6; i++) {
-        const dx = cx0 + 6 + ((cx1 - cx0 - 12) * i) / 5;
-        botDots += `<circle cx="${dx.toFixed(1)}" cy="${(matY - 2).toFixed(1)}" r="1.8" fill="#1D4ED8"/>`;
+      for (let i = 0; i < nDots; i++) {
+        const dx = cx0 + 5 + ((cx1 - cx0 - 10) * i) / Math.max(1, nDots - 1);
+        botDots += `<circle cx="${dx.toFixed(1)}" cy="${(matY - 2).toFixed(1)}" r="1.7" fill="#1D4ED8"/>`;
       }
       const callX = 210;
       const mkLeader = (x1, y1, y2, col, line1, line2) =>
@@ -2905,7 +2995,7 @@
           `<line x1="67" y1="${fBotY}" x2="73" y2="${fBotY}" stroke="#059669" stroke-width="1.0"/>` +
           `<line x1="73" y1="${pileTopY}" x2="${pileL - 2}" y2="${pileTopY}" stroke="#10b981" stroke-width="0.85" stroke-dasharray="3 2"/>` +
           `<text x="66" y="${Math.round((pileTopY + fBotY) * 0.5 + 3)}" text-anchor="end" fill="#059669" font-size="7.1" font-weight="700" font-family="monospace">≥${embedCm}cm</text>` +
-          `<text x="${fcx}" y="${pileBotY + 11}" text-anchor="middle" fill="${muted}" font-size="7.4" font-family="monospace">${String(target.pileSize || 'I-0.22')} • ฝัง ${embedCm} ซม.</text>` +
+          `<text x="${fcx}" y="${pileBotY + 11}" text-anchor="middle" fill="${muted}" font-size="7.4" font-family="monospace">${String((sp && sp.pileSize) || target.pileSize || 'I-0.22')} • ฝัง ${embedCm} ซม.</text>` +
           mkLeader(fcx + 11, fy0 - 11, 34, '#16A34A', 'เหล็กตอม่อ', 'Starter Bars') +
           mkLeader(cx1, cy0 + 2, 63, '#1D4ED8', 'ตะกร้อเต็มลูก', cageSpec) +
           mkLeader(fcx + 22, dowelTopY, 91, '#9333EA', 'Dowel เข็ม', 'Visual-only 12D') +
@@ -2920,12 +3010,14 @@
     }
 
     // Branch B: Spread Footing (pCount === 0) — Clean 2D X/Z Bottom+Top Mesh & Column-Only Ties
-    const d = Number(target.d) || 0.40;
+    const d = (sp && sp.d) || Number(target.d) || 0.40;
     const dStr = d.toFixed(2);
     const botTier = (target.tiers || []).find(t => t.group === 'footCage');
     const topTier = (target.tiers || []).find(t => t.group === 'footTieF1');
-    const botSpec = botTier ? botTier.spec : '6+6-DB12';
-    const topSpec = topTier ? topTier.spec : '6+6-DB12';
+    const botSpec = (sp && sp.botLabel) || (botTier ? botTier.spec : '8+8-DB16');
+    const topSpec = (sp && sp.topLabel) || (topTier ? topTier.spec : botSpec);
+    const nBotDots = Math.max(2, Math.min(12, (sp && sp.botNX) || 6));
+    const nTopDots = Math.max(2, Math.min(12, (sp && sp.topNX) || nBotDots));
 
     // Geometry in SVG units (viewBox 0 0 346 206)
     const fx0 = 62, fy0 = 68, fw = 114, fh = 68;
@@ -2942,11 +3034,14 @@
     const startHookY = botMeshY - 5;
 
     let botDots = '', topDots = '';
-    for (let i = 0; i < 6; i++) {
-      const dx = mx0 + 6 + ((mx1 - mx0 - 12) * i) / 5;
-      botDots += `<circle cx="${dx.toFixed(1)}" cy="${(botMeshY - 2.2).toFixed(1)}" r="1.9" fill="#1D4ED8"/>`;
-      if (topTier) {
-        topDots += `<circle cx="${dx.toFixed(1)}" cy="${(topMeshY + 2.2).toFixed(1)}" r="1.8" fill="#EA580C"/>`;
+    for (let i = 0; i < nBotDots; i++) {
+      const dx = mx0 + 5 + ((mx1 - mx0 - 10) * i) / Math.max(1, nBotDots - 1);
+      botDots += `<circle cx="${dx.toFixed(1)}" cy="${(botMeshY - 2.2).toFixed(1)}" r="1.8" fill="#1D4ED8"/>`;
+    }
+    if (topTier) {
+      for (let i = 0; i < nTopDots; i++) {
+        const dx = mx0 + 5 + ((mx1 - mx0 - 10) * i) / Math.max(1, nTopDots - 1);
+        topDots += `<circle cx="${dx.toFixed(1)}" cy="${(topMeshY + 2.2).toFixed(1)}" r="1.7" fill="#EA580C"/>`;
       }
     }
 
@@ -3253,6 +3348,9 @@
       r3dState.mainControls.dispose();
       r3dState.mainControls = null;
     }
+    if (window.RCPlanFootingRebar && typeof window.RCPlanFootingRebar.dispose === 'function') {
+      try { window.RCPlanFootingRebar.dispose(); } catch (_) {}
+    }
     if (r3dState.mainRenderer) {
       try { r3dState.mainRenderer.dispose(); } catch (_) {}
       r3dState.mainRenderer = null;
@@ -3277,6 +3375,11 @@
       if (typeof viewMode !== 'undefined' && viewMode !== '3d' && typeof setViewMode === 'function') {
         setViewMode('3d');
       }
+      // If a footing is currently selected when opening 3D, auto-focus it so fitCameraToFooting() frames it immediately
+      if (!r3dState.isolateFootingTag && typeof selectedElement !== 'undefined' && selectedElement && selectedElement.type === 'footing' && selectedElement.tag) {
+        r3dState.isolateFootingTag = String(selectedElement.tag);
+        r3dState.showFootingTags = true;
+      }
       // v11.07 High UX Fix: Auto-collapse & hide #dc-3d-overlay so it never blocks #r3d-layers or #r3d-cam-bar
       if (typeof toggle3DOverlayPanel === 'function') toggle3DOverlayPanel(true);
       if (dcOverlay) dcOverlay.classList.add('hidden');
@@ -3299,12 +3402,22 @@
     r3dState.camPreset = preset || 'iso';
     _r3dUpdateMainButtons();
     if (!r3dState.mainActive || !r3dState.mainCamera || !r3dState.mainLastStats) return;
-    _r3dFitCameraToBounds(
-      r3dState.mainCamera,
-      r3dState.mainControls,
-      r3dState.mainLastStats.bounds,
-      preset === 'fit' ? 'iso' : preset
-    );
+    const mode = preset === 'fit' ? 'iso' : preset;
+    if (r3dState.isolateFootingTag && window.RCPlanFootingRebar && typeof window.RCPlanFootingRebar.fitCameraToFooting === 'function') {
+      window.RCPlanFootingRebar.fitCameraToFooting(
+        r3dState.mainCamera,
+        r3dState.mainControls,
+        r3dState.mainLastStats.bounds,
+        mode
+      );
+    } else {
+      _r3dFitCameraToBounds(
+        r3dState.mainCamera,
+        r3dState.mainControls,
+        r3dState.mainLastStats.bounds,
+        mode
+      );
+    }
     if (r3dState.mainRenderer) r3dState.mainRenderer.render(r3dState.mainScene, r3dState.mainCamera);
   }
 

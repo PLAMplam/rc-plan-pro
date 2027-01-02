@@ -740,3 +740,15 @@
   - `node --check sw.js render/rebar-3d.js render/svg-sheet.js`, `cmp -s index.html RC_Plan_Pro_v11.22.html` → passed, `0` ES modules.
   - Playwright Desktop `1280×800` (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), both `onePile` (`cageCnt: 12`, `f1dTiesCnt: 5`, `allColTiesAboveFooting: true`) and `spread` (`footHoops: 0`, `botMeshCnt: 12`, `topMeshCnt: 12`, `allColTiesAboveFooting: true`) verified.
   - Screenshots `v1122_f1_1pile_option_c.png` & `v1122_f1_spread_2dmesh.png` visually confirmed.
+
+## 2027-01-02 — Wire `window.RCPlanFootingRebar` Engine into 3D & F1 Section A-A (`v11.23`, `schemaVersion: 215`)
+- **Status:** Completed on `v11.23` (bumped forward from `v11.22` `4d68c6d`; `schemaVersion: 215`; `calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered (`render/footing-rebar.js`, `render/rebar-3d.js`, `index.html`, `RC_Plan_Pro_v11.23.html`, `sw.js`, `manifest.json`, `render/svg-sheet.js`):**
+  1. **Shared `CylinderGeometry` Cache & `createBarSegment` (`render/footing-rebar.js`):** Replaced `CatmullRomCurve3` + `TubeGeometry` on isolated F1 rebar with `createBarSegment` + `createBentSegments` backed by a shared `CylinderGeometry` / `SphereGeometry` cache (`tubeCount: 0`, `cylGeos: 1` for 72 segments), cleanly disposed via `RCPlanFootingRebar.dispose()` on 3D exit (`cacheAfterExit: { cylGeos: 0, elbowGeos: 0, mats: 0 }`).
+  2. **Single-Source `resolveF1RebarSpec(calc)`:** Fed both 3D F1 rebar and 2D `Section A-A` SVG (dots + labels) + Legend from `resolveF1RebarSpec(calc)` so e.g. `16-DB16` dynamically renders `8+8-DB16` (`8` dots) instead of hardcoded `6+6-DB12`.
+  3. **Clean Concrete & Auto-Framing:** Added `buildFootingConcrete` (translucent concrete + crisp subtle `EdgesGeometry` replacing heavy wireframes) and invoked `fitCameraToFooting()` automatically on 3D open, footing selection change, and camera presets.
+  4. **Classic Script & PWA Sync:** Loaded `render/footing-rebar.js` via classic `<script>` tag (`0` ES modules), added `'./render/footing-rebar.js'` to `sw.js` `PRECACHE_ASSETS`, and bumped `CACHE_NAME` to `rc-plan-pro-v11.23`.
+- **Verified By:**
+  - `node --check sw.js render/footing-rebar.js render/rebar-3d.js render/svg-sheet.js`, `cmp -s index.html RC_Plan_Pro_v11.23.html` → passed, `0` ES modules.
+  - Playwright Desktop `1280×800` + Mobile `390×844` (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), overflow `1280/1280` & `390/390`, `usedEngine: true`, `tubeCount: 0`, `resolvedBot: 8+8-DB16`, `svgHas8plus8: true`, `cacheAfterExit: 0`.
+  - Screenshots `v1123_desktop_f1_16db16.png` & `v1123_mobile_f1_16db16.png` visually confirmed.

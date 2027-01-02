@@ -1,0 +1,606 @@
+// ============================================================================
+// RC PLAN PRO — Dedicated Footing Rebar 3D & 2D Spec Engine (window.RCPlanFootingRebar)
+// Zero ES modules (classic global script, compatible with sw.js precache & file://)
+// ============================================================================
+(function () {
+  'use strict';
+
+  const _cylGeoCache = new Map();
+  const _elbowGeoCache = new Map();
+  const _matCache = new Map();
+
+  const COLORS = {
+    botMesh: '#1d4ed8',  // Blue — Bottom Mesh / Full Cage (F1a+b)
+    topMesh: '#ea580c',  // Orange — Top Mesh / Perimeter Ties (F1d)
+    starter: '#16a34a',  // Green — Column Starter Bars (L-hook)
+    colTie: '#64748b',   // Slate — Column Ties (column shaft only)
+    dowel: '#9333ea'     // Purple — Visual-only Pile Dowels (12D)
+  };
+
+  function _getSharedCylGeo(radialSegs) {
+    const segs = Math.max(5, Math.min(12, Math.round(Number(radialSegs) || 8)));
+    if (!_cylGeoCache.has(segs)) {
+      _cylGeoCache.set(segs, new THREE.CylinderGeometry(1, 1, 1, segs, 1, false));
+    }
+    return _cylGeoCache.get(segs);
+  }
+
+  function _getSharedElbowGeo(radialSegs) {
+    const segs = Math.max(5, Math.min(12, Math.round(Number(radialSegs) || 8)));
+    if (!_elbowGeoCache.has(segs)) {
+      _elbowGeoCache.set(segs, new THREE.SphereGeometry(1, segs, 6));
+    }
+    return _elbowGeoCache.get(segs);
+  }
+
+  function _getSharedRebarMat(colorHex) {
+    const key = String(colorHex || '#64748b').toLowerCase();
+    if (!_matCache.has(key)) {
+      _matCache.set(key, new THREE.MeshStandardMaterial({
+        color: key,
+        roughness: 0.40,
+        metalness: 0.36
+      }));
+    }
+    return _matCache.get(key);
+  }
+
+  /**
+   * Parse rebar spec string like "16-DB16", "8+8-DB16", "DB16@0.15", or "DB12".
+   */
+  function _parseBarSpecStr(str, fallbackDiaMm) {
+    const s = String(str || '').trim();
+    const diaMatch = s.match(/(?:DB|RB)\s*(\d+)/i);
+    const diaMm = diaMatch ? Math.max(6, parseInt(diaMatch[1], 10)) : (Number(fallbackDiaMm) || 12);
+    const isRB = /RB\s*\d+/i.test(s);
+    const prefix = isRB ? 'RB' : 'DB';
+
+    // Explicit split: "8+8-DB16" or "6+6 DB12"
+    const splitMatch = s.match(/(\d+)\s*\+\s*(\d+)/);
+    if (splitMatch) {
+      const nX = Math.max(2, parseInt(splitMatch[1], 10));
+      const nZ = Math.max(2, parseInt(splitMatch[2], 10));
+      return { nX, nZ, total: nX + nZ, diaMm, prefix, explicit: true };
+    }
+    // Total count: "16-DB16" -> 8+8
+    const totalMatch = s.match(/^(\d+)\s*[-x×\s]/i);
+    if (totalMatch) {
+      const total = Math.max(4, parseInt(totalMatch[1], 10));
+      const nX = Math.ceil(total / 2);
+      const nZ = Math.floor(total / 2);
+      return { nX, nZ, total: nX + nZ, diaMm, prefix, explicit: true };
+    }
+    // Spacing embedded: "DB16@0.15"
+    const spMatch = s.match(/@\s*(\d+(?:\.\d+)?)/);
+    const spaceM = spMatch ? Math.max(0.08, parseFloat(spMatch[1])) : null;
+    return { nX: null, nZ: null, total: null, diaMm, prefix, spaceM, explicit: false };
+  }
+
+  /**
+   * Single source of truth for BOTH 3D and 2D Section A-A F1 rebar specification.
+   * Ensures e.g. "16-DB16" resolves to 8+8 DB16 (never hardcoded 6+6-DB12).
+   */
+  function resolveF1RebarSpec(calc, det) {
+    const src = calc || {};
+    const dObj = det || src.det || null;
+    const tag = String(src.tag || 'F1');
+    const pCount = Number(src.pileCount != null ? src.pileCount : (src.pCount != null ? src.pCount : 0)) || 0;
+    const w = Number(src.w) || 0.80;
+    const l = Number(src.l) || w;
+    const d = Number(src.d) || (pCount === 1 ? 0.60 : 0.40);
+    const covSide = Number(src.covSide) || 0.075;
+    const leanH = Number(src.leanH) || 0.05;
+    const sandH = Number(src.sandH) || 0.10;
+    const rawEmbed = (src.pileEmbedM != null)
+      ? Number(src.pileEmbedM)
+      : ((dObj && dObj.pileEmbedM != null) ? Number(dObj.pileEmbedM) : (pCount === 1 ? (d >= 0.55 ? 0.25 : 0.15) : 0));
+    const pileEmbedM = (pCount === 1) ? Math.max(0.15, rawEmbed || 0.15) : rawEmbed;
+    const pileSize = String(src.pileSize || 'I-0.22');
+    const pDia = parseFloat(pileSize.replace(/[^\d.]/g, '')) || 0.22;
+
+    // Resolve bottom mesh spec from calc (supports "16-DB16", "8+8-DB16", or botBar + botSpace)
+    const rawBot = src.botSpec || src.botBar || (dObj && dObj.f1Basket && dObj.f1Basket.barDia) || 'DB12';
+    const botParsed = _parseBarSpecStr(rawBot, 12);
+    const bSp = Math.max(0.08, Number(src.botSpace) || botParsed.spaceM || 0.15);
+    const spanX = Math.max(0.20, w - 2 * covSide);
+    const spanL = Math.max(0.20, l - 2 * covSide);
+
+    let botNX, botNZ;
+    if (src.botNX && src.botNZ) {
+      botNX = Math.max(2, Math.round(Number(src.botNX)));
+      botNZ = Math.max(2, Math.round(Number(src.botNZ)));
+    } else if (src.totalBars || src.botTotal) {
+      const tot = Math.max(4, Math.round(Number(src.totalBars || src.botTotal)));
+      botNX = Math.ceil(tot / 2);
+      botNZ = Math.floor(tot / 2);
+    } else if (botParsed.explicit) {
+      botNX = botParsed.nX;
+      botNZ = botParsed.nZ;
+    } else {
+      // RULES.md: Math.ceil(span / spacing) + 1
+      botNX = Math.max(4, Math.ceil(spanL / bSp) + 1);
+      botNZ = Math.max(4, Math.ceil(spanX / bSp) + 1);
+    }
+    const botDiaMm = Number(src.botDiaMm) || botParsed.diaMm || 12;
+    const botPrefix = botParsed.prefix || 'DB';
+    const botLabel = `${botNX}+${botNZ}-${botPrefix}${botDiaMm}`;
+    const botTotalLabel = `${botNX + botNZ}-${botPrefix}${botDiaMm}`;
+
+    // Resolve top mesh spec (mirrors bottom mesh if not specified on spread footing with sufficient depth)
+    const dBarM = botDiaMm / 1000;
+    const hasTopMesh = (src.hasTopMesh !== undefined)
+      ? !!src.hasTopMesh
+      : (pCount === 0 && (d - 2 * covSide - 4 * dBarM >= 0.06));
+    const rawTop = src.topSpec || src.topBar || '';
+    const topParsed = rawTop ? _parseBarSpecStr(rawTop, botDiaMm) : null;
+    let topNX = botNX, topNZ = botNZ, topDiaMm = botDiaMm, topPrefix = botPrefix;
+    if (topParsed) {
+      topDiaMm = topParsed.diaMm || botDiaMm;
+      topPrefix = topParsed.prefix || botPrefix;
+      if (topParsed.explicit) {
+        topNX = topParsed.nX;
+        topNZ = topParsed.nZ;
+      } else if (topParsed.spaceM) {
+        topNX = Math.max(4, Math.ceil(spanL / topParsed.spaceM) + 1);
+        topNZ = Math.max(4, Math.ceil(spanX / topParsed.spaceM) + 1);
+      }
+    }
+    const topLabel = `${topNX}+${topNZ}-${topPrefix}${topDiaMm}`;
+    const topTotalLabel = `${topNX + topNZ}-${topPrefix}${topDiaMm}`;
+
+    // Resolve 1-pile Option (ค) perimeter tie spec (F1d)
+    const tieDiaMm = Number(src.tieDiaMm) || 12;
+    const rCnt = Math.max(3, Math.min(6, Number(src.ringCount) || 5));
+    const f1dLabel = `${rCnt}-DB${tieDiaMm}`;
+
+    // Resolve column / pedestal geometry & starter spec
+    const colW = Number(src.colW) || 0.20;
+    const colL = Number(src.colL) || 0.20;
+    const colH = Number(src.colH) || 0.60;
+    const colMainN = Math.max(4, Number(src.colMainN) || 4);
+    const colMainDiaMm = Math.max(12, Number(src.colMainDiaMm) || 16);
+    const colTieDiaMm = Math.max(6, Number(src.colTieDiaMm) || 6);
+    const colTieSpace = Math.max(0.08, Number(src.colTieSpace) || 0.15);
+
+    return {
+      tag, pCount, w, l, d, covSide, leanH, sandH,
+      pileEmbedM, pileSize, pDia,
+      botNX, botNZ, botDiaMm, botPrefix, botLabel, botTotalLabel, bSp,
+      hasTopMesh, topNX, topNZ, topDiaMm, topPrefix, topLabel, topTotalLabel,
+      tieDiaMm, rCnt, f1dLabel,
+      colW, colL, colH, colMainN, colMainDiaMm, colTieDiaMm, colTieSpace
+    };
+  }
+
+  /**
+   * Create a single straight rebar segment between Vector3 p1 and p2 using shared CylinderGeometry cache.
+   * Zero CatmullRomCurve3, zero TubeGeometry!
+   */
+  const _upVec = new THREE.Vector3(0, 1, 0);
+  function createBarSegment(p1, p2, diaMm, material, radialSegs) {
+    const v1 = (p1 instanceof THREE.Vector3) ? p1 : new THREE.Vector3(p1[0], p1[1], p1[2]);
+    const v2 = (p2 instanceof THREE.Vector3) ? p2 : new THREE.Vector3(p2[0], p2[1], p2[2]);
+    const dir = new THREE.Vector3().subVectors(v2, v1);
+    const len = dir.length();
+    if (!Number.isFinite(len) || len < 0.002) return null;
+    const rM = Math.max(0.003, (Number(diaMm) || 12) / 2000);
+    const geo = _getSharedCylGeo(radialSegs || 8);
+    const mat = (typeof material === 'string') ? _getSharedRebarMat(material) : material;
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.addVectors(v1, v2).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(_upVec, dir.multiplyScalar(1 / len));
+    mesh.scale.set(rM, len, rM);
+    mesh.userData = { sharedGeo: true, sharedMat: typeof material === 'string' };
+    return mesh;
+  }
+
+  /**
+   * Build a multi-segment bent bar (e.g., 90-deg L-hook or U-cage) strictly from createBarSegment
+   * + shared elbow spheres (zero CatmullRomCurve3 / TubeGeometry).
+   */
+  function createBentSegments(pts, diaMm, material, radialSegs) {
+    const group = new THREE.Group();
+    if (!Array.isArray(pts) || pts.length < 2) return group;
+    const segs = radialSegs || 8;
+    const rM = Math.max(0.003, (Number(diaMm) || 12) / 2000);
+    const mat = (typeof material === 'string') ? _getSharedRebarMat(material) : material;
+    const elbowGeo = _getSharedElbowGeo(segs);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const seg = createBarSegment(pts[i], pts[i + 1], diaMm, mat, segs);
+      if (seg) group.add(seg);
+      if (i > 0) {
+        const p = pts[i];
+        const elbow = new THREE.Mesh(elbowGeo, mat);
+        elbow.position.set(p[0], p[1], p[2]);
+        elbow.scale.set(rM, rM, rM);
+        elbow.userData = { sharedGeo: true, sharedMat: typeof material === 'string' };
+        group.add(elbow);
+      }
+    }
+    return group;
+  }
+
+  /**
+   * Build clean translucent footing concrete, sub-base (lean + sand), pedestal, and optional pile stub
+   * with subtle crisp EdgesGeometry outlines (replacing heavy wireframes).
+   */
+  function buildFootingConcrete(spec, opts) {
+    const o = opts || {};
+    const light = o.light !== false;
+    const fx = Number(o.fx) || 0;
+    const fz = Number(o.fz) || 0;
+    const yFootTop = (o.yFootTop != null) ? Number(o.yFootTop) : -1.20;
+    const yFootBot = yFootTop - spec.d;
+    const showConcrete = o.showConcrete !== false;
+
+    const group = new THREE.Group();
+    group.name = 'r3d_f1_concrete';
+    const bounds = new THREE.Box3();
+
+    const addCleanBox = (cx, cy, cz, sx, sy, sz, colorHex, opacity, edgeHex, edgeOpacity) => {
+      const geo = new THREE.BoxGeometry(sx, sy, sz);
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity,
+        roughness: 0.72,
+        metalness: 0.04,
+        depthWrite: false
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(cx, cy, cz);
+      mesh.renderOrder = 1;
+      group.add(mesh);
+
+      const edges = new THREE.EdgesGeometry(geo);
+      const lineMat = new THREE.LineBasicMaterial({
+        color: edgeHex,
+        transparent: true,
+        opacity: edgeOpacity
+      });
+      const outline = new THREE.LineSegments(edges, lineMat);
+      outline.position.set(cx, cy, cz);
+      group.add(outline);
+
+      bounds.expandByPoint(new THREE.Vector3(cx - sx * 0.5, cy - sy * 0.5, cz - sz * 0.5));
+      bounds.expandByPoint(new THREE.Vector3(cx + sx * 0.5, cy + sy * 0.5, cz + sz * 0.5));
+    };
+
+    if (showConcrete) {
+      // 1) Footing body (clean translucent concrete + crisp thin edge)
+      addCleanBox(
+        fx, yFootBot + spec.d * 0.5, fz, spec.w, spec.d, spec.l,
+        light ? 0xe2e8f0 : 0x334155,
+        light ? 0.16 : 0.14,
+        light ? 0x64748b : 0x94a3b8,
+        light ? 0.36 : 0.32
+      );
+      // 2) Pedestal / Column shaft above footing
+      addCleanBox(
+        fx, yFootTop + spec.colH * 0.5, fz, spec.colW, spec.colH, spec.colL,
+        light ? 0xe2e8f0 : 0x334155,
+        light ? 0.15 : 0.13,
+        light ? 0x64748b : 0x94a3b8,
+        light ? 0.34 : 0.30
+      );
+      // 3) Lean concrete 0.05 m + Compacted sand bed 0.10 m
+      const subPad = 0.10;
+      addCleanBox(
+        fx, yFootBot - spec.leanH * 0.5, fz, spec.w + subPad, spec.leanH, spec.l + subPad,
+        light ? 0x94a3b8 : 0x475569,
+        0.38,
+        light ? 0x475569 : 0x94a3b8,
+        0.35
+      );
+      addCleanBox(
+        fx, yFootBot - spec.leanH - spec.sandH * 0.5, fz, spec.w + subPad, spec.sandH, spec.l + subPad,
+        light ? 0xd6c39b : 0x6b5b3e,
+        0.42,
+        light ? 0x927d52 : 0xa38e63,
+        0.35
+      );
+    }
+
+    // 4) Embedded Pile Head (for 1-pile footing) — always rendered clearly so embedment >= 15cm is verifiable
+    if (spec.pCount === 1) {
+      const stubBelow = 0.55;
+      const pTopY = yFootBot + spec.pileEmbedM;
+      const pBotY = yFootBot - stubBelow;
+      addCleanBox(
+        fx, (pTopY + pBotY) * 0.5, fz, spec.pDia, pTopY - pBotY, spec.pDia,
+        light ? 0x64748b : 0x94a3b8,
+        0.50,
+        light ? 0x334155 : 0xcbd5e1,
+        0.55
+      );
+    }
+
+    return { group, bounds };
+  }
+
+  /**
+   * Build complete F1 3D rebar assembly strictly via createBarSegment + shared CylinderGeometry cache.
+   * Supports both pCount === 0 (2D X/Z Bottom+Top Mesh) and pCount === 1 (Option ค Full Cage).
+   */
+  function buildFootingRebar3D(spec, opts) {
+    const o = opts || {};
+    const fx = Number(o.fx) || 0;
+    const fz = Number(o.fz) || 0;
+    const yFootTop = (o.yFootTop != null) ? Number(o.yFootTop) : -1.20;
+    const yFootBot = yFootTop - spec.d;
+    const showMainBars = o.showMainBars !== false;
+    const showStirrups = o.showStirrups !== false;
+    const showPileDowels = o.showPileDowels !== false;
+    const radialSegs = o.radialSegs || (window.innerWidth < 768 ? 6 : 8);
+
+    const group = new THREE.Group();
+    group.name = 'r3d_f1_rebar';
+    const bounds = new THREE.Box3();
+    let barCount = 0;
+
+    const addBar = (p1, p2, diaMm, colorHex) => {
+      const m = createBarSegment(p1, p2, diaMm, colorHex, radialSegs);
+      if (!m) return;
+      group.add(m);
+      bounds.expandByPoint(new THREE.Vector3(p1[0], p1[1], p1[2]));
+      bounds.expandByPoint(new THREE.Vector3(p2[0], p2[1], p2[2]));
+      barCount++;
+    };
+    const addBent = (pts, diaMm, colorHex) => {
+      const g = createBentSegments(pts, diaMm, colorHex, radialSegs);
+      if (!g.children.length) return;
+      group.add(g);
+      pts.forEach(p => bounds.expandByPoint(new THREE.Vector3(p[0], p[1], p[2])));
+      barCount++;
+    };
+
+    const dBarM = spec.botDiaMm / 1000;
+    const dTopM = spec.topDiaMm / 1000;
+    const dRingM = spec.tieDiaMm / 1000;
+    const halfClearW = Math.max(0.10, (spec.w - 2 * spec.covSide) / 2);
+    const halfClearL = Math.max(0.10, (spec.l - 2 * spec.covSide) / 2);
+
+    let yStarterSeat;
+    const tiers = [];
+    let specType = '';
+
+    if (spec.pCount === 0) {
+      // Spread Footing: Clean 2D X/Z Bottom + Top Mesh (ZERO footing-sized hoops!)
+      const yBotX = yFootBot + spec.covSide + dBarM * 0.5;
+      const yBotZ = yBotX + dBarM;
+      const yTopX = Math.max(yBotZ + 2 * dBarM + 0.04, yFootTop - spec.covSide - dTopM * 0.5);
+      const yTopZ = yTopX - dTopM;
+
+      if (showMainBars) {
+        for (let k = 0; k < spec.botNX; k++) {
+          const zOff = spec.botNX > 1 ? (-halfClearL + (2 * halfClearL * k) / (spec.botNX - 1)) : 0;
+          addBar([fx - halfClearW, yBotX, fz + zOff], [fx + halfClearW, yBotX, fz + zOff], spec.botDiaMm, COLORS.botMesh);
+        }
+        for (let k = 0; k < spec.botNZ; k++) {
+          const xOff = spec.botNZ > 1 ? (-halfClearW + (2 * halfClearW * k) / (spec.botNZ - 1)) : 0;
+          addBar([fx + xOff, yBotZ, fz - halfClearL], [fx + xOff, yBotZ, fz + halfClearL], spec.botDiaMm, COLORS.botMesh);
+        }
+        if (spec.hasTopMesh) {
+          for (let k = 0; k < spec.topNX; k++) {
+            const zOff = spec.topNX > 1 ? (-halfClearL + (2 * halfClearL * k) / (spec.topNX - 1)) : 0;
+            addBar([fx - halfClearW, yTopX, fz + zOff], [fx + halfClearW, yTopX, fz + zOff], spec.topDiaMm, COLORS.topMesh);
+          }
+          for (let k = 0; k < spec.topNZ; k++) {
+            const xOff = spec.topNZ > 1 ? (-halfClearW + (2 * halfClearW * k) / (spec.topNZ - 1)) : 0;
+            addBar([fx + xOff, yTopZ, fz - halfClearL], [fx + xOff, yTopZ, fz + halfClearL], spec.topDiaMm, COLORS.topMesh);
+          }
+        }
+      }
+      yStarterSeat = yBotZ + dBarM * 0.5 + (spec.colMainDiaMm / 2000) + 0.002;
+      specType = 'ตะแกรง 2 มิติ (บน–ล่าง, ไม่มีปลอกรอบฐาน)';
+      tiers.push({ code: `${spec.tag} Bot`, group: 'footCage', color: COLORS.botMesh, spec: spec.botLabel, role: 'ตะแกรงล่าง 2 มิติ (X/Z)' });
+      if (spec.hasTopMesh) {
+        tiers.push({ code: `${spec.tag} Top`, group: 'footTieF1', color: COLORS.topMesh, spec: spec.topLabel, role: 'ตะแกรงบน 2 มิติ (X/Z)' });
+      }
+    } else {
+      // 1-Pile Footing (Option ค): Raised Blue Full Cage above 25 cm pile head + 5 snug Orange F1d ties
+      const hoopGap = dBarM * 0.5 + dRingM * 0.5 + 0.001;
+      const cw = Math.max(0.10, halfClearW - dBarM * 0.5 - hoopGap);
+      const cl = Math.max(0.10, halfClearL - dBarM * 0.5 - hoopGap);
+      const yTopClamp = yFootTop - spec.covSide - dBarM * 0.5;
+      const yBotClamp = Math.min(
+        yTopClamp - 0.14,
+        Math.max(yFootBot + spec.covSide + dBarM * 0.5, yFootBot + spec.pileEmbedM + 0.015 + dBarM * 0.5)
+      );
+      const yBotZ = yBotClamp + dBarM;
+      const yTopZ = yTopClamp - dBarM;
+      const tipX = Math.min(Math.max(0.10, 10 * dBarM), cw * 0.45);
+      const tipZ = Math.min(Math.max(0.10, 10 * dBarM), cl * 0.45);
+
+      if (showMainBars) {
+        for (let k = 0; k < spec.botNX; k++) {
+          const zOff = spec.botNX > 1 ? (-cl + (2 * cl * k) / (spec.botNX - 1)) : 0;
+          addBent([
+            [fx - cw + tipX, yTopClamp, fz + zOff],
+            [fx - cw, yTopClamp, fz + zOff],
+            [fx - cw, yBotClamp, fz + zOff],
+            [fx + cw, yBotClamp, fz + zOff],
+            [fx + cw, yTopClamp, fz + zOff],
+            [fx + cw - tipX, yTopClamp, fz + zOff]
+          ], spec.botDiaMm, COLORS.botMesh);
+        }
+        for (let k = 0; k < spec.botNZ; k++) {
+          const xOff = spec.botNZ > 1 ? (-cw + (2 * cw * k) / (spec.botNZ - 1)) : 0;
+          addBent([
+            [fx + xOff, yTopZ, fz - cl + tipZ],
+            [fx + xOff, yTopZ, fz - cl],
+            [fx + xOff, yBotZ, fz - cl],
+            [fx + xOff, yBotZ, fz + cl],
+            [fx + xOff, yTopZ, fz + cl],
+            [fx + xOff, yTopZ, fz + cl - tipZ]
+          ], spec.botDiaMm, COLORS.botMesh);
+        }
+      }
+
+      if (showStirrups) {
+        const hw = cw + hoopGap, hl = cl + hoopGap;
+        const yTieMin = yBotZ + 0.018;
+        const yTieMax = yTopZ - 0.018;
+        for (let r = 0; r < spec.rCnt; r++) {
+          const yr = yTieMin + ((yTieMax - yTieMin) * r) / Math.max(1, spec.rCnt - 1);
+          addBent([
+            [fx - hw, yr, fz - hl],
+            [fx + hw, yr, fz - hl],
+            [fx + hw, yr, fz + hl],
+            [fx - hw, yr, fz + hl],
+            [fx - hw, yr, fz - hl]
+          ], spec.tieDiaMm, COLORS.topMesh);
+        }
+      }
+
+      // Visual-only Pile Dowels (12D) emerging from pile core into upper-mid cage
+      if (showPileDowels) {
+        const dowelMm = 12;
+        const dowelOff = Math.max(0.024, spec.pDia * 0.165);
+        const pTopY = yFootBot + spec.pileEmbedM;
+        const dowelBotY = pTopY - 0.30;
+        const dowelTopY = Math.max(pTopY + 0.12, Math.min(yTopClamp - 0.068, yBotZ + (yTopZ - yBotZ) * 0.66));
+        const hookOut = Math.min(Math.max(0.12, 12 * dowelMm / 1000), Math.min(cw, cl) * 0.55);
+        [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => {
+          const bx = fx + sx * dowelOff, bz = fz + sz * dowelOff;
+          const rx = sx * Math.SQRT1_2, rz = sz * Math.SQRT1_2;
+          addBent([
+            [bx, dowelBotY, bz],
+            [bx, dowelTopY, bz],
+            [bx + rx * hookOut, dowelTopY, bz + rz * hookOut]
+          ], dowelMm, COLORS.dowel);
+        });
+      }
+
+      yStarterSeat = yBotZ + dBarM * 0.5 + (spec.colMainDiaMm / 2000) + 0.004;
+      specType = 'แบบ (ค) ตะกร้อเต็มลูก';
+      tiers.push({ code: `${spec.tag}a+b`, group: 'footCage', color: COLORS.botMesh, spec: spec.botLabel, role: 'ตะกร้อเต็มลูก (เหนือหัวเข็ม)' });
+      tiers.push({ code: `${spec.tag}d`, group: 'footTieF1', color: COLORS.topMesh, spec: spec.f1dLabel, role: 'ปลอกรัดรอบนอกช่วงตะกร้อ' });
+    }
+
+    // Green Column Starter Bars (down to bottom mesh + >= 15 cm 90-deg L-hook)
+    const pCov = 0.035;
+    const pHX = Math.max(0.04, spec.colW * 0.5 - pCov - spec.colTieDiaMm / 1000 - spec.colMainDiaMm / 2000);
+    const pHZ = Math.max(0.04, spec.colL * 0.5 - pCov - spec.colTieDiaMm / 1000 - spec.colMainDiaMm / 2000);
+    const colTopY = yFootTop + spec.colH + 0.25;
+    if (showMainBars) {
+      const availOut = Math.max(0.10, Math.min(halfClearW - pHX, halfClearL - pHZ) - 0.01);
+      const hookLen = Math.min(Math.max(0.15, 12 * spec.colMainDiaMm / 1000), availOut);
+      const radLen = hookLen * Math.SQRT1_2;
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => {
+        const ox = sx * pHX, oz = sz * pHZ;
+        addBent([
+          [fx + ox + sx * radLen, yStarterSeat, fz + oz + sz * radLen],
+          [fx + ox, yStarterSeat, fz + oz],
+          [fx + ox, colTopY, fz + oz]
+        ], spec.colMainDiaMm, COLORS.starter);
+      });
+    }
+
+    // Column Ties — STRICTLY inside column shaft above footing (yFootTop -> yFootTop + colH)
+    if (showStirrups) {
+      const thw = pHX + 0.006, thl = pHZ + 0.006;
+      const yStart = yFootTop + 0.06;
+      const yEnd = yFootTop + spec.colH - 0.04;
+      for (let yt = yStart; yt <= yEnd + 1e-6; yt += spec.colTieSpace) {
+        addBent([
+          [fx - thw, yt, fz - thl],
+          [fx + thw, yt, fz - thl],
+          [fx + thw, yt, fz + thl],
+          [fx - thw, yt, fz + thl],
+          [fx - thw, yt, fz - thl]
+        ], spec.colTieDiaMm, COLORS.colTie);
+      }
+    }
+
+    const meta = {
+      tag: spec.tag,
+      size: `${spec.w.toFixed(2)}×${spec.l.toFixed(2)}×${spec.d.toFixed(2)}`,
+      pCount: spec.pCount,
+      pileEmbedM: spec.pCount > 0 ? spec.pileEmbedM : null,
+      pileSize: spec.pileSize,
+      specType,
+      spec,
+      cx: fx, cy: yFootBot + spec.d * 0.5, cz: fz,
+      yTop: yFootTop, yBot: yFootBot,
+      w: spec.w, l: spec.l, d: spec.d,
+      tiers
+    };
+
+    return { group, bounds, barCount, meta };
+  }
+
+  /**
+   * Frame the 3D camera cleanly onto the footing bounding box / object.
+   */
+  function fitCameraToFooting(camera, controls, targetOrBounds, preset) {
+    if (!camera || !targetOrBounds || typeof THREE === 'undefined') return;
+    let box;
+    if (targetOrBounds instanceof THREE.Box3) {
+      box = targetOrBounds.clone();
+    } else if (typeof targetOrBounds.isObject3D === 'boolean' || targetOrBounds.isObject3D) {
+      box = new THREE.Box3().setFromObject(targetOrBounds);
+    } else {
+      return;
+    }
+    if (box.isEmpty()) return;
+
+    const center = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    box.getCenter(center);
+    box.getSize(size);
+    // Keep footing body prominently centered above bottom overlay panels
+    center.y = box.min.y + size.y * 0.38;
+    const radius = Math.max(0.35, size.length() * 0.5);
+    const fovRad = (camera.fov || 42) * Math.PI / 180;
+    const dist = (radius / Math.sin(fovRad * 0.5)) * 1.04;
+
+    const mode = String(preset || 'iso').toLowerCase();
+    const dir = new THREE.Vector3(1.0, 0.45, 1.0);
+    if (mode === 'top') dir.set(0.01, 1.0, 0.01);
+    else if (mode === 'front') dir.set(0, 0.08, 1.0);
+    else if (mode === 'side') dir.set(1.0, 0.08, 0);
+    dir.normalize();
+
+    camera.position.copy(center).addScaledVector(dir, dist);
+    camera.near = Math.max(0.02, dist * 0.02);
+    camera.far = Math.max(50, dist * 12);
+    camera.updateProjectionMatrix();
+    if (controls && controls.target) {
+      controls.target.copy(center);
+      if (typeof controls.update === 'function') controls.update();
+    } else {
+      camera.lookAt(center);
+    }
+  }
+
+  /**
+   * Dispose all cached shared CylinderGeometry, SphereGeometry, and materials on 3D exit.
+   */
+  function dispose() {
+    _cylGeoCache.forEach(g => { try { g.dispose(); } catch (_) {} });
+    _cylGeoCache.clear();
+    _elbowGeoCache.forEach(g => { try { g.dispose(); } catch (_) {} });
+    _elbowGeoCache.clear();
+    _matCache.forEach(m => { try { m.dispose(); } catch (_) {} });
+    _matCache.clear();
+  }
+
+  window.RCPlanFootingRebar = {
+    COLORS,
+    resolveF1RebarSpec,
+    createBarSegment,
+    createBentSegments,
+    buildFootingConcrete,
+    buildFootingRebar3D,
+    fitCameraToFooting,
+    dispose,
+    _getCacheStats: function () {
+      return {
+        cylGeos: _cylGeoCache.size,
+        elbowGeos: _elbowGeoCache.size,
+        mats: _matCache.size
+      };
+    }
+  };
+})();
