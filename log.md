@@ -718,3 +718,15 @@
   - `node --check sw.js render/rebar-3d.js render/svg-sheet.js`, `cmp -s index.html RC_Plan_Pro_v11.20.html` → passed, `0` ES modules.
   - Playwright Desktop `1280×800` (`Iso`, `Front`, `Side`) + Mobile `390×844` (`Iso`) (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), overflow `1280/1280` & `390/390`.
   - Screenshots `v1120_desktop_f1_iso.png`, `v1120_desktop_f1_front.png`, `v1120_desktop_f1_side.png`, and `v1120_mobile_f1_iso.png` visually confirmed.
+
+## 2027-01-02 — Replace F1 Footing Hoops with Clean 2D X/Z Bottom+Top Mesh & Column-Only Ties (`v11.21`, `schemaVersion: 213`)
+- **Status:** Completed on `v11.21` (bumped forward from `v11.20` `a8579ec`; `schemaVersion` bumped monotonically `212 → 213`; `calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered (`render/rebar-3d.js`, `index.html`, `RC_Plan_Pro_v11.21.html`, `sw.js`, `manifest.json`, `render/svg-sheet.js`):**
+  1. **Removed ALL Footing-Sized Rectangular Hoops on `F1` (`pCount <= 1`):** Eliminated `pushClosedRectH` wrapping the footing body (`footHoops: 0`).
+  2. **2D Straight X/Z Bottom & Top Grid Meshes:** Built straight `pushSeg` bars in X & Z directions using `Math.ceil(span / spacing) + 1` inside cover: Bottom Mesh (`#1D4ED8` blue, `y = -1.519 / -1.507 m`) and Top Mesh (`#EA580C` orange, `y = -1.293 / -1.281 m`).
+  3. **Column Starters (`#16A34A`) Down to Bottom Mesh & Column-Only Ties:** Extended green column starters down to rest cleanly on top of the Bottom Mesh (`minY = -1.491 m`, `y ≈ cover`) with `≥ 15 cm` 90° L-hooks, and restricted column ties (`stirrup`) strictly to the column shaft above the footing (`colTiesMinY = -1.140 > yFootTop = -1.200`, `allColTiesAboveFooting: true`).
+  4. **Synced Paired 2D Section A-A (`F1`) SVG:** Updated `_r3dBuildF1SectionSvg` and `#r3d-foot-tag-table` to match the 2D X/Z Bottom+Top Mesh and column-only ties 1:1.
+- **Verified By:**
+  - `node --check sw.js render/rebar-3d.js render/svg-sheet.js`, `cmp -s index.html RC_Plan_Pro_v11.21.html` → passed, `0` ES modules.
+  - Playwright Desktop `1280×800` (`Iso`, `Front`) + Mobile `390×844` (`Iso`) (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), overflow `1280/1280` & `390/390`, `footHoops: 0`, `allColTiesAboveFooting: true`.
+  - Screenshots `v1121_desktop_f1_iso.png`, `v1121_desktop_f1_front.png`, and `v1121_mobile_f1_iso.png` visually confirmed.
