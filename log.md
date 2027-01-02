@@ -568,3 +568,11 @@
 - **Verified By:**
   - `node --check sw.js core/*.js render/*.js` + inline `<script>` (`24/24`, `0` ES modules, `660` unique DOM IDs), `cmp -s index.html RC_Plan_Pro_v11.07.html` → passed.
   - Playwright Desktop `1280×800` + Mobile `390×844` (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg` / `65.499 m³` (`0.00` diff), `dcHidden: true`, `lsHidden/rsHidden: true` + `mainW: 390` on mobile init, `warnVisible: true` on desktop & mobile, probe slider & anchor flip verified at `x = 0.00 / 2.00 / 4.00 ม.`.
+
+## 2027-01-01 — Phase 1 Mobile Layout & Compact Header (`v11.08`, `schemaVersion: 200`)
+- **Status:** Completed via `superagent-lite` (`calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered:**
+  1. **Compact responsive header:** `#app-header` / `#hdr-brand-row` / `#hdr-toolbar` IDs + CSS media queries. `< 1024px` → 2 rows only (brand row with truncating `#stage-badge` and right-pinned `ขวา ◨`, plus one horizontally scrollable toolbar row with a thin scrollbar). `≥ 1024px` → toolbar flexes beside the brand (`flex: 1`, `justify-content: flex-end`), so 1280×800 packs into 2 rows instead of 3.
+  2. **Mobile-safe dropdowns:** on `< 1024px` `.nav-dropdown` becomes `position: fixed`, anchored by `_positionNavMenuMobile()` (clamped to viewport, `max-height` to screen bottom), so the scrolling toolbar can't clip them. Menus close on toolbar scroll / width change.
+  3. Sidebar drawers (`< 1024px`) from v11.07 re-verified (open 320px + backdrop, close hides).
+- **Verified By:** `node --check` (sw.js, core/*.js, render/*.js, inline scripts), `0` ES modules, `663` unique IDs, `cmp -s index.html RC_Plan_Pro_v11.08.html`; Playwright 1280×800 + 390×844: header height `125 → 87 px` (desktop) and `237 → 84 px` (mobile), `0` right-edge clipping (was `stage-badge`, `btn-toggle-right-sb`), `scrollWidth == clientWidth`, export dropdown fully in viewport, `runInternalSelfAudit()` `4/4`, `0` console/page errors.
