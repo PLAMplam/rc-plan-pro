@@ -1,7 +1,7 @@
 // =============================================================================
 // sw.js — Service Worker for RC Plan Pro (PWA Offline Cache)
 // =============================================================================
-const CACHE_NAME = 'rc-plan-pro-v11.26';
+const CACHE_NAME = 'rc-plan-pro-v11.27';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -21,8 +21,8 @@ const PRECACHE_ASSETS = [
   './core/bim-inspector.js',
   './render/svg-sheet.js',
   './render/roof-plan-2d.js',
-  './render/footing-rebar.js',
-  './render/rebar-3d.js',
+  './render/footing-rebar.js?v=11.27',
+  './render/rebar-3d.js?v=11.27',
   './manifest.json',
   './icons/icon.svg',
   './icons/icon-192.png',
@@ -56,10 +56,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
 
-  // Same-origin app assets: Network-First with Cache Fallback (always fresh online, full offline support)
+  // Same-origin app assets: Network-First (no-cache HTTP revalidation) with Cache Fallback
   if (url.origin === self.location.origin) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((networkRes) => {
           if (networkRes && networkRes.ok) {
             const copy = networkRes.clone();

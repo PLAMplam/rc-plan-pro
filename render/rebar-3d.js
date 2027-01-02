@@ -642,11 +642,13 @@
           if (String(f.tag || 'F1') !== isolateFootingTag || isolatedOnce) return;
           isolatedOnce = true;
         }
+        const fTagUp = String(f.tag || 'F1').toUpperCase();
+        const pCount = f.pileCount || 0;
+        if (opts && opts.skipF3Footings && (fTagUp === 'F3' || pCount === 3)) return;
         const fx = gx[f.i] ?? 0;
         const fz = gy[f.j] ?? 0;
         const dims = (typeof getFootingDims === 'function') ? getFootingDims(f) : { w: f.w || 1, l: f.l || 1, d: f.d || 0.4 };
         const { w, l, d } = dims;
-        const pCount = f.pileCount || 0;
         const det = (typeof computeFootingRebarDetail === 'function') ? computeFootingRebarDetail(f) : null;
         const covSide = 0.075;
 
@@ -2808,11 +2810,13 @@
       return;
     }
 
+    const hasF3Builder = !!(window.RCPlanFootingRebar && typeof window.RCPlanFootingRebar.buildF3Footing3D === 'function');
     const data = collectModelRebarData3D({
       floorFilter: isoTag ? 0 : (r3dState.scope === 'floor' ? curFl : 'all'),
       includeSlabMesh: isoTag ? false : r3dState.showSlabMesh,
       includeStirrups: r3dState.showStirrups,
-      isolateFootingTag: isoTag
+      isolateFootingTag: isoTag,
+      skipF3Footings: hasF3Builder
     });
     const built = _r3dBuildThreeGroup(data, {
       showConcrete: r3dState.showConcrete,
@@ -2822,6 +2826,30 @@
       showPileDowels: r3dState.showPileDowels,
       light
     });
+
+    // v11.27: In whole-building mode, render any F3 / 3-pile footing with the exact E.K. DESIGN 3-way fan preset (never 1.40x1.30 box)
+    let hasF3InScene = false;
+    let f3MetaRef = null;
+    if (hasF3Builder && !isoTag && (r3dState.scope === 'all' || curFl === 0) && typeof footings !== 'undefined' && Array.isArray(footings)) {
+      const gxArr = _r3dGridXPos();
+      const gyArr = _r3dGridYPos();
+      const yTop0 = _r3dGetLevelZ(0);
+      footings.forEach(f => {
+        const fTagUp = String(f.tag || '').toUpperCase();
+        const pCnt = Number(f.pileCount) || 0;
+        if (fTagUp !== 'F3' && pCnt !== 3) return;
+        const fx = gxArr[f.i] ?? 0;
+        const fz = gyArr[f.j] ?? 0;
+        const f3Built = window.RCPlanFootingRebar.buildF3Footing3D({
+          cx: fx, cz: fz, yFootBot: yTop0 - 0.90, light
+        });
+        built.root.add(f3Built.group);
+        if (f3Built.bounds && !f3Built.bounds.isEmpty()) built.bounds.union(f3Built.bounds);
+        hasF3InScene = true;
+        if (!f3MetaRef) f3MetaRef = f3Built.meta;
+      });
+    }
+
     r3dState.mainScene.add(built.root);
     r3dState.mainContentGroup = built.root;
 
@@ -2845,10 +2873,13 @@
       hookInspectCount: (data.hookInspect && data.hookInspect.hooks) ? data.hookInspect.hooks.length : 0,
       coreBoxCount: (data.hookInspect && data.hookInspect.coreBoxes) ? data.hookInspect.coreBoxes.length : 0,
       isolatedTag: isoTag,
+      hasF3InScene,
       bounds: built.bounds
     };
     r3dState.mainLastHookInspect = data.hookInspect || null;
-    r3dState.mainLastFootingMeta = data.footingMeta || [];
+    r3dState.mainLastFootingMeta = f3MetaRef
+      ? [f3MetaRef].concat(data.footingMeta || [])
+      : (data.footingMeta || []);
 
     const statsEl = document.getElementById('r3d-stats-badge');
     if (statsEl) {
@@ -2883,6 +2914,15 @@
       sel.value = tags.includes(prev) ? prev : '';
     }
 
+    // 1b) Sync quick F3 preset button (#r3d-btn-f3-preset)
+    const btnF3 = document.getElementById('r3d-btn-f3-preset');
+    if (btnF3) {
+      const f3On = r3dState.isolateFootingTag === 'F3';
+      btnF3.className = f3On
+        ? 'px-1.5 py-0.5 rounded bg-rose-600 text-white border border-rose-400 font-black text-[9.5px] shadow transition'
+        : 'px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-rose-300 border border-rose-500/60 font-bold text-[9.5px] transition';
+    }
+
     // 2) Sync toggle button style
     const btn = document.getElementById('r3d-btn-foot-tags');
     if (btn) {
@@ -2895,12 +2935,16 @@
     const tbl = document.getElementById('r3d-foot-tag-table');
     if (!tbl) return;
     const metas = r3dState.mainLastFootingMeta || [];
+    const hasF3 = !!(r3dState.mainLastStats && r3dState.mainLastStats.hasF3InScene);
     const show = !!(r3dState.mainActive && (r3dState.showFootingTags || r3dState.isolateFootingTag) && metas.length > 0);
     if (!show) {
       tbl.classList.add('hidden');
       tbl.innerHTML = '';
-      const fBar = document.getElementById('r3d-f1-filter-bar');
-      if (fBar) fBar.classList.add('hidden');
+      if (hasF3) _r3dApplyF1RebarFilter();
+      else {
+        const fBar = document.getElementById('r3d-f1-filter-bar');
+        if (fBar) fBar.classList.add('hidden');
+      }
       return;
     }
     const target = r3dState.isolateFootingTag
@@ -3248,8 +3292,13 @@
 
   function r3dSetIsolateFooting(tag) {
     r3dState.isolateFootingTag = String(tag || '').trim();
-    if (r3dState.isolateFootingTag) r3dState.showFootingTags = true;
-    else r3dState.showFootingSection = null;
+    if (r3dState.isolateFootingTag) {
+      r3dState.showFootingTags = true;
+      // Ensure #r3d-f1-filter-bar is visible immediately (not hidden behind collapsed #r3d-layers-body)
+      r3dToggleLayersPanel(false);
+    } else {
+      r3dState.showFootingSection = null;
+    }
     _r3dRebuildMainModel();
   }
 
@@ -3263,7 +3312,7 @@
   }
 
   function _r3dGetActiveFilterSpec() {
-    const isF3 = !!(r3dState.mainLastStats && r3dState.mainLastStats.isF3Preset);
+    const isF3 = !!(r3dState.mainLastStats && (r3dState.mainLastStats.isF3Preset || (!r3dState.isolateFootingTag && r3dState.mainLastStats.hasF3InScene)));
     if (isF3) {
       return {
         isF3: true,
@@ -3301,7 +3350,8 @@
     const f = _r3dEnsureRoleFilter();
     const spec = _r3dGetActiveFilterSpec();
     const bar = document.getElementById('r3d-f1-filter-bar');
-    const showBar = !!(r3dState.mainActive && r3dState.isolateFootingTag);
+    const hasF3 = !!(r3dState.mainLastStats && r3dState.mainLastStats.hasF3InScene);
+    const showBar = !!(r3dState.mainActive && (r3dState.isolateFootingTag || hasF3));
     if (bar) {
       bar.classList.toggle('hidden', !showBar);
       if (showBar) {

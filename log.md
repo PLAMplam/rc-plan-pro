@@ -789,3 +789,14 @@
   - `cmp -s index.html RC_Plan_Pro_v11.26.html` → identical; zero `type="module"`
   - `runInternalSelfAudit()` → `4/4 passed`; `calculateBOQ()` → `6,684.578 kg / 65.499 m³` (`0.00` diff)
   - Playwright (`1280×800` + `390×844`) → `0` console/page errors, `0` horizontal overflow, `tubeCount: 0`, F3 `layer1/layer2/layer3/ties/dowel/concrete` toggle & Legend sync verified, F1 chips & geometry preserved, `cacheAfterExit: { cylGeos: 0, elbowGeos: 0, mats: 0 }`.
+
+## 2027-01-02 — v11.27 (`schemaVersion: 219`): Live Cache-Busting + Whole-Building F3 Fan Rendering & One-Click F3 Filter Visibility
+- **Status:** Completed on `v11.27` (`calculateBOQ()` unchanged at `6,684.578 kg / 65.499 m³`, `0.00` diff; F1 `v11.25` geometry untouched; zero ES modules).
+- **Root Causes Fixed:**
+  1. **Stale HTTP/SW Cache on Live Build:** Bumped `sw.js` `CACHE_NAME` to `rc-plan-pro-v11.27`, switched same-origin fetch to `fetch(req, { cache: 'no-cache' })` so online sessions always revalidate fresh assets, and added `?v=11.27` query strings to `render/footing-rebar.js?v=11.27` and `render/rebar-3d.js?v=11.27` in `index.html` & `sw.js`.
+  2. **F3 Fallback to Old 1.40×1.30 Box in Whole-Building Mode:** Added `skipF3Footings` in `collectModelRebarData3D` and rendered every `F3` / `pileCount === 3` footing directly with `window.RCPlanFootingRebar.buildF3Footing3D` (3-way fan Layer 1 Red / Layer 2 Green / Layer 3 Blue, 1-DB16 Orange tie, 4-DB16/pile Purple dowels) even in `ทั้งอาคาร` mode.
+  3. **Rebar-Layer Selector Visibility:** Added one-click `🔺 F3 (3 เข็ม)` button (`#r3d-btn-f3-preset`), auto-expanded `#r3d-layers-body` when isolating `F3`/`F1`, and auto-showed `#r3d-f1-filter-bar` whenever `F3` is active in the scene (`hasF3InScene` or isolated).
+- **Verified By:**
+  - `cmp -s index.html RC_Plan_Pro_v11.27.html` → identical; `node --check` passed; `0` ES modules.
+  - `runInternalSelfAudit()` → `4/4`; `calculateBOQ()` → `6,684.578 kg / 65.499 m³` (`0.00` diff).
+  - Playwright (`1280×800`) → `click_f3_btn` (`bodyOpen: true, barVisible: true, isF3: true, dowelHasDB16: true`), `whole_bldg_with_f3` (`barVisible: true, hasF3: true, l1: 6, l2: 6, l3: 6`), `cacheAfterExit: { cylGeos: 0, elbowGeos: 0, mats: 0 }`, `0` errors.
