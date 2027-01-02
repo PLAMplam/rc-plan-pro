@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <title>RC Plan Pro v11.10 — Rebar Shop Drawing (T-1 Exploded Bars, T-2 BBS, T-4 Joints), Quick Win UX, 2D Overlays (δ/Col Load/Rebar), DeepSeek AI &amp; Parametric RC Joint Details PWA</title>
+  <title>RC Plan Pro v11.11 — Rebar Shop Drawing (T-1 Exploded Bars, T-2 BBS, T-4 Joints), Quick Win UX, 2D Overlays (δ/Col Load/Rebar), DeepSeek AI &amp; Parametric RC Joint Details PWA</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
@@ -297,7 +297,7 @@
     body.theme-light #r3d-cam-bar .r3d-cam-idle { color: #0f172a !important; }
     body.theme-light #r3d-layers .text-amber-300 { color: #b45309 !important; }
     body.theme-light #r3d-layers .bg-slate-800 { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #0369a1 !important; }
-    /* Steel Roof Framing Modal (#rs-modal) — Light Theme Support (v11.10) */
+    /* Steel Roof Framing Modal (#rs-modal) — Light Theme Support (v11.11) */
     body.theme-light #rs-modal { background-color: #f1f5f9 !important; color: #0f172a !important; }
     body.theme-light #rs-topbar,
     body.theme-light #rs-form-card,
@@ -317,7 +317,7 @@
     body.theme-light #rs-modal .bg-slate-800 { background-color: #e2e8f0 !important; color: #0f172a !important; }
     body.theme-light #rs-modal .bg-slate-900\/80,
     body.theme-light #rs-modal .bg-slate-900\/40 { background-color: #f8fafc !important; border-color: #cbd5e1 !important; }
-    /* Beam Rebar Shop Drawing Modal (#sd-modal) — Light Theme Support (v11.10) */
+    /* Beam Rebar Shop Drawing Modal (#sd-modal) — Light Theme Support (v11.11) */
     body.theme-light #sd-modal { background-color: #f1f5f9 !important; color: #0f172a !important; }
     body.theme-light #sd-topbar,
     body.theme-light #sd-controls-bar,
@@ -381,7 +381,7 @@
       #jd-checks-body { overflow: visible !important; }
       #jd-checks-body .jd-chk-grid { display: grid !important; grid-template-columns: 1fr !important; gap: 4px !important; }
     }
-    /* v11.10 — Compact Responsive Header (Phase 1 Mobile Layout) */
+    /* v11.11 — Compact Responsive Header (Phase 1 Mobile Layout) */
     #hdr-toolbar > div { flex-shrink: 0; }
     #hdr-toolbar button { white-space: nowrap; }
     @media (min-width: 1024px) {
@@ -403,11 +403,11 @@
 </head>
 <body class="theme-light bg-slate-100 text-slate-800 font-sans h-screen flex flex-col overflow-hidden">
 
-  <!-- Top Navbar (Compact Single-Row + Dropdowns v10.50; v11.10: 2-row mobile header w/ scrollable toolbar) -->
+  <!-- Top Navbar (Compact Single-Row + Dropdowns v10.50; v11.11: 2-row mobile header w/ scrollable toolbar) -->
   <header id="app-header" class="bg-slate-900 text-white px-3 py-1.5 flex items-center justify-between shadow-md shrink-0 gap-2 flex-wrap border-b border-slate-800 relative z-40">
     <div id="hdr-brand-row" class="flex items-center gap-1.5 shrink-0">
       <button id="btn-toggle-left-sb" type="button" onclick="toggleSidebar('left')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผงควบคุมซ้าย (เครื่องมือ/โครงสร้าง)">◧ ซ้าย</button>
-      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v11.10</div>
+      <div class="bg-blue-600 text-white font-black px-2.5 py-1 rounded text-sm tracking-wide">RC PLAN v11.11</div>
       <span id="stage-badge" class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-semibold px-2 py-0.5 rounded-full">ฐานราก/ตอม่อ</span>
       <button id="btn-toggle-right-sb" type="button" onclick="toggleSidebar('right')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-bold transition" title="พับเก็บ/ขยายแผง BOQ ขวา">ขวา ◨</button>
     </div>
@@ -522,7 +522,7 @@
     </div>
   </header>
 
-  <!-- Compact Pipeline Status Strip (INPUT -> ANALYSIS -> DESIGN + Rev N, v11.10) -->
+  <!-- Compact Pipeline Status Strip (INPUT -> ANALYSIS -> DESIGN + Rev N, v11.11) -->
   <div id="bim-pipeline-strip" class="bg-slate-950/95 border-b border-slate-800 px-2.5 py-0.5 flex items-center justify-between gap-2 text-[10px] font-mono shrink-0 overflow-x-auto flex-nowrap print:hidden" style="scrollbar-width:none;">
     <div class="flex items-center gap-1 shrink-0">
       <span id="bim-pipe-input" class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 font-semibold whitespace-nowrap">INPUT: OK</span>
@@ -1341,6 +1341,7 @@
           <span class="text-[11px] text-amber-100/90">แสดงครบทั้ง: <b>แปลนฐานราก (1:20)</b> + <b>รูปตัดขยาย (1:20)</b> + <b>ไอโซเมตริก 3D เหล็กเสริม (แยกชั้นตะแกรง/รัดรอบ/เหล็กยืน/ตอม่อ/เสาเข็ม)</b></span>
         </div>
         <button onclick="openCalcReport()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-2.5 py-1 rounded font-bold text-[11px]">📑 ดูตารางครบทุกฐานในรายงาน</button>
+        <div id="fd-spec-card" class="w-full flex items-center gap-1.5 flex-wrap pt-1 mt-0.5 border-t border-amber-800/80 text-[10.5px] font-mono"></div>
       </div>
 
       <!-- Beam Section & Rebar Detail Selector Bar -->
@@ -1472,7 +1473,7 @@
         <!-- DXF Underlay Drag-to-Move Overlay (pointer-events: none when moveMode is OFF) -->
         <div id="dxf-drag-overlay" class="hidden absolute inset-0 z-20 cursor-grab" style="pointer-events:none;" title="ลากเพื่อขยับตำแหน่งแบบ DXF Underlay"></div>
 
-        <!-- DXF 2D Underlay Control Panel (#dxf-panel — v11.10, mobile-safe 390x844) -->
+        <!-- DXF 2D Underlay Control Panel (#dxf-panel — v11.11, mobile-safe 390x844) -->
         <div id="dxf-panel" class="hidden absolute top-2 left-2 z-30 w-[min(324px,calc(100vw-20px))] max-h-[calc(100%-16px)] overflow-y-auto bg-slate-900/95 text-slate-100 border border-slate-700 rounded-xl shadow-2xl p-3 text-xs space-y-2.5 backdrop-blur">
           <div class="flex items-center justify-between gap-2 border-b border-slate-700 pb-2">
             <div class="flex items-center gap-1.5 min-w-0">
@@ -1616,7 +1617,7 @@
             </div>
           </div>
 
-          <!-- 3D Analysis Color-Scale Legend + Min/Max Badge (v11.10, always clear above #r3d-cam-bar) -->
+          <!-- 3D Analysis Color-Scale Legend + Min/Max Badge (v11.11, always clear above #r3d-cam-bar) -->
           <div id="bim-3d-legend" class="hidden absolute bottom-[58px] left-2.5 z-20 bg-slate-900/92 backdrop-blur border border-slate-700 rounded-xl px-2.5 py-1.5 text-slate-100 shadow-xl w-[224px] max-w-[calc(100%-1.25rem)] pointer-events-auto"></div>
         </div>
 
@@ -1907,7 +1908,7 @@
           </div>
         </div>
 
-        <!-- UX 2: Single-Click Batch Column Size Editor Bar (#ux-col-bar — v11.10) -->
+        <!-- UX 2: Single-Click Batch Column Size Editor Bar (#ux-col-bar — v11.11) -->
         <div id="ux-col-bar" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 max-w-[96%] bg-white/96 backdrop-blur-md border border-sky-300 shadow-2xl rounded-xl px-3 py-2 flex items-center gap-2 flex-wrap text-[11px] text-slate-800 z-30">
           <div class="flex items-center gap-1.5 font-black shrink-0 text-sky-900">
             <span>🏛️</span>
@@ -1936,7 +1937,7 @@
           </div>
         </div>
 
-        <!-- UX 3: Multi-Select Batch Type Changer Bar (#ux-multi-bar — v11.10) -->
+        <!-- UX 3: Multi-Select Batch Type Changer Bar (#ux-multi-bar — v11.11) -->
         <div id="ux-multi-bar" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 max-w-[96%] bg-slate-900/95 backdrop-blur-md border border-cyan-500 shadow-2xl rounded-xl px-3 py-2 flex items-center gap-2 flex-wrap text-[11px] text-white z-30">
           <span id="ux-multi-title" class="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400 text-cyan-200 font-black shrink-0">เลือก 0 ชิ้น</span>
           <label class="flex items-center gap-1.5 shrink-0">
@@ -2458,14 +2459,14 @@
     </div>
   </div>
 
-  <!-- Parametric RC Joint Details Modal (Phase 1 + Phase 2 + Phase 3 + T-4 - v11.10) -->
+  <!-- Parametric RC Joint Details Modal (Phase 1 + Phase 2 + Phase 3 + T-4 - v11.11) -->
   <div id="jd-modal" class="hidden fixed inset-0 z-[10003] bg-slate-950 text-slate-100 flex flex-col overflow-hidden" style="max-width:100vw;overflow-x:hidden;">
     <!-- Top Bar -->
     <div id="jd-topbar" class="bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0">
       <div class="min-w-0">
         <h2 id="jd-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 flex-wrap">
           <span class="truncate">🔗 ดีเทลจุดต่อโครงสร้าง คสล.</span>
-          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">Pure SVG • v11.10</span>
+          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">Pure SVG • v11.11</span>
           <span id="jd-draft-badge" class="inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0">NOT FOR ISSUE</span>
         </h2>
         <p id="jd-subtitle" class="text-[10.5px] text-slate-400 truncate">ACI 318 / วสท. / มยผ. 1302 — ฐานราก, คาน–เสา, คานซอย–คานหลัก (Hanger Bar) &amp; พื้น–คาน • <span class="text-amber-300 font-semibold">* รอวิศวกรยืนยัน</span></p>
@@ -2546,14 +2547,14 @@
     </div>
   </div>
 
-  <!-- Beam Rebar Shop Drawing Modal (Phase A: T-1 Exploded Bars & T-2 Sections/BBS - v11.10) -->
+  <!-- Beam Rebar Shop Drawing Modal (Phase A: T-1 Exploded Bars & T-2 Sections/BBS - v11.11) -->
   <div id="sd-modal" class="hidden fixed inset-0 z-[10004] bg-slate-950 text-slate-100 flex flex-col overflow-hidden" style="max-width:100vw;overflow-x:hidden;">
     <!-- Top Bar -->
     <div id="sd-topbar" class="bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0">
       <div class="min-w-0">
         <h2 id="sd-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 flex-wrap">
           <span class="truncate">📏 แบบผูกเหล็กคานต่อเนื่อง (Rebar Shop Drawing)</span>
-          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">T-1 / T-2 • Pure SVG • v11.10</span>
+          <span class="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">T-1 / T-2 • Pure SVG • v11.11</span>
         </h2>
         <p id="sd-subtitle" class="text-[10.5px] text-slate-400 truncate">คลี่เหล็กทีละเส้น (ทาบเยื้อง ≤50% คู่ริม/คู่ใน), เขตปลอกขอ 135°, รูปตัด 1-1 / 2-2 / 3-3 และตาราง BBS</p>
       </div>
@@ -2624,7 +2625,7 @@
       <div class="min-w-0">
         <h2 id="st-title" class="text-sm sm:text-base font-black text-white flex items-center gap-1.5 flex-wrap">
           <span class="truncate">🪜 ออกแบบบันได คสล. 3D + X-Ray</span>
-          <span id="st-ver-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">ST1 • v11.10</span>
+          <span id="st-ver-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">ST1 • v11.11</span>
           <span id="st-draft-badge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0">NOT FOR ISSUE</span>
         </h2>
         <p id="st-subtitle" class="text-[10.5px] text-slate-400 truncate">กฎกระทรวงฯ 2566 &amp; ACI 318 • ปลอกขอ 135° • <span class="text-amber-300 font-semibold">* รอวิศวกรยืนยัน</span></p>
@@ -2742,12 +2743,12 @@
     </div>
   </div>
 
-  <!-- BIM Phase 1: Parametric Steel Roof Framing & Standalone QTO Modal (#rs-modal — v11.10) -->
+  <!-- BIM Phase 1: Parametric Steel Roof Framing & Standalone QTO Modal (#rs-modal — v11.11) -->
   <div id="rs-modal" class="hidden fixed inset-0 z-[10050] bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
     <div id="rs-topbar" class="flex items-center justify-between gap-2 px-3 py-2.5 bg-slate-900 border-b border-slate-800 flex-wrap shrink-0">
       <div class="flex items-center gap-2 flex-wrap">
         <span class="text-sm sm:text-base font-black text-blue-400">🏗️ หลังคาเหล็ก (Steel Roof Framing)</span>
-        <span id="rs-ver-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/40 shrink-0">BIM Phase 1 • v11.10</span>
+        <span id="rs-ver-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/40 shrink-0">BIM Phase 1 • v11.11</span>
       </div>
       <div class="flex items-center gap-1.5 flex-wrap">
         <button id="rs-btn-calc" type="button" onclick="openRoofSteelCalcModal()" class="px-2.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs shadow transition">📄 รายการคำนวณ (A4)</button>
@@ -2930,7 +2931,7 @@
     </div>
   </div>
 
-  <!-- BIM Phase 2: 2D Roof Framing Plan Modal (#rp2d-modal — SVG A3 Landscape, v11.10) -->
+  <!-- BIM Phase 2: 2D Roof Framing Plan Modal (#rp2d-modal — SVG A3 Landscape, v11.11) -->
   <div id="rp2d-modal" class="hidden fixed inset-0 z-[10055] bg-slate-950/95 text-slate-100 flex flex-col overflow-hidden">
     <div id="rp2d-topbar" class="flex items-center justify-between gap-2 px-3 py-2.5 bg-slate-900 border-b border-slate-800 flex-wrap shrink-0">
       <div class="flex items-center gap-2 flex-wrap">
@@ -2969,7 +2970,7 @@
     </div>
   </div>
 
-  <!-- BIM Phase 3: Steel Roof Framing Calculation Sheet A4 Modal (#rcalc-modal — v11.10) -->
+  <!-- BIM Phase 3: Steel Roof Framing Calculation Sheet A4 Modal (#rcalc-modal — v11.11) -->
   <div id="rcalc-modal" class="hidden fixed inset-0 z-[10058] bg-slate-950/95 text-slate-100 flex flex-col overflow-hidden">
     <div id="rscalc-topbar" class="flex items-center justify-between gap-2 px-3 py-2.5 bg-slate-900 border-b border-slate-800 flex-wrap shrink-0">
       <div class="flex items-center gap-2 flex-wrap">
@@ -3004,7 +3005,7 @@
     </div>
   </div>
 
-  <!-- BIM Sprint 6: Synced Beam Inspector + Section Card Modal (#bim-beam-inspector — v11.10, mobile-safe 390x844) -->
+  <!-- BIM Sprint 6: Synced Beam Inspector + Section Card Modal (#bim-beam-inspector — v11.11, mobile-safe 390x844) -->
   <div id="bim-beam-inspector" class="hidden fixed inset-0 z-[10059] bg-slate-950/92 backdrop-blur-sm text-slate-100 flex flex-col overflow-hidden">
     <div class="px-3 py-2 bg-slate-900 border-b border-slate-800 space-y-1.5 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-2 shrink-0">
       <div class="flex items-center justify-between gap-2 min-w-0 sm:flex-1">
@@ -3402,6 +3403,9 @@
       if (n === 3) {
         return [[0, -usableL / 2], [-usableW / 2, usableL / 2], [usableW / 2, usableL / 2]];
       }
+      if (n === 5) {
+        return [[0, 0], [-usableW / 2, -usableL / 2], [usableW / 2, -usableL / 2], [-usableW / 2, usableL / 2], [usableW / 2, usableL / 2]];
+      }
       return [[-usableW / 2, -usableL / 2], [usableW / 2, -usableL / 2], [-usableW / 2, usableL / 2], [usableW / 2, usableL / 2]];
     }
 
@@ -3562,8 +3566,8 @@
     function getSerializableProjectData() {
       return {
         app: 'RC_PLAN_PRO',
-        version: '11.10',
-        schemaVersion: 202,
+        version: '11.11',
+        schemaVersion: 203,
         savedAt: new Date().toISOString(),
         designMethod, concreteGradeDPT, projectName, sheetNo, projectOwner, projectLocation, projectEngineer, projectLicense, gridX, gridY, LEVEL_Z, FLOOR_NAMES,
         footings, columns, beams, secondaryBeams, slabs, stairs,
@@ -7261,7 +7265,7 @@
         `รายละเอียดการสั่งซื้อเหล็กเสริม (เผื่อตัด 5%):`,
         rebarSummaryLines,
         ``,
-        `จัดทำโดย RC PLAN v11.10`
+        `จัดทำโดย RC PLAN v11.11`
       ].join('\n');
 
       const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(mailBody)}`;
@@ -7462,7 +7466,7 @@
 
         <div class="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
           <div class="bg-blue-950 text-white p-6">
-            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v11.10 (${designMethod})</div>
+            <div class="text-xs uppercase tracking-widest text-blue-300 font-bold">STRUCTURAL CALCULATION REPORT — RC PLAN v11.11 (${designMethod})</div>
             <h2 class="text-2xl font-black mt-1">รายการคำนวณโครงสร้างคอนกรีตเสริมเหล็ก (${designMethod === 'SDM' ? 'วิธีกำลัง SDM' : 'วิธีหน่วยแรงใช้งาน WSD'})</h2>
             <p class="text-blue-200 text-sm mt-1">โครงการ: <b>${projectName}</b> | แผ่นแบบอ้างอิง: <b>${sheetNo}</b> | วันที่จัดทำ: ${todayStr}</p>
           </div>
@@ -8792,7 +8796,7 @@
             ${typeof buildReportJointDetailsSectionHtml === 'function' ? buildReportJointDetailsSectionHtml() : ''}
 
             <div class="border-t border-slate-300 pt-3 flex justify-between text-[11px] text-slate-500">
-              <span>จัดทำด้วย RC PLAN v11.10 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
+              <span>จัดทำด้วย RC PLAN v11.11 (${designMethod} | มยผ. 1101-64 ชั้นคุณภาพ ${concreteGradeDPT}) — อ้างอิงตำรา รศ.มนัส อนุศิริ &amp; กฎกระทรวงฯ พ.ศ. 2566</span>
               <span>โครงการ: ${projectName}</span>
             </div>
           </div>
@@ -10275,30 +10279,41 @@
             ctx.save();
             ctx.translate(gx, gy);
             if (rotRad) ctx.rotate(rotRad);
+            const pSizeMatch2D = String(f.pileSize || 'I-0.22').match(/(\d+(\.\d+)?)/);
+            const pDimPx2D = Math.max(8, (pSizeMatch2D ? parseFloat(pSizeMatch2D[1]) : 0.22) * scale);
             getPileOffsets(f).forEach(([oxP, oyP]) => {
+              const px2 = oxP * scale, py2 = oyP * scale;
+              ctx.save();
+              ctx.setLineDash([3, 2]);
+              ctx.strokeStyle = isBW ? '#475569' : '#991b1b';
+              ctx.lineWidth = 0.85;
+              ctx.strokeRect(px2 - pDimPx2D * 0.5, py2 - pDimPx2D * 0.5, pDimPx2D, pDimPx2D);
+              ctx.restore();
               ctx.beginPath();
-              ctx.arc(oxP * scale, oyP * scale, 4, 0, Math.PI * 2);
+              ctx.arc(px2, py2, 3.6, 0, Math.PI * 2);
               ctx.fillStyle = '#dc2626';
               ctx.fill();
             });
             ctx.restore();
 
+            const pedAtNode = columns.find(c => c.i === f.i && c.j === f.j && (c.floor === 1 || c.floor === 0));
+            const cfTag = (pedAtNode && pedAtNode.tag) ? `${pedAtNode.tag}/${f.tag}` : `${f.tag}`;
             if (activeOv === 'rebar') {
               ctx.fillStyle = tagCol.stroke;
               ctx.font = 'bold 10px sans-serif';
               ctx.textAlign = 'center';
-              ctx.fillText(`${f.tag} (${w.toFixed(2)}×${l.toFixed(2)}×${d.toFixed(2)})`, gx, gy + lblOffY);
+              ctx.fillText(`${cfTag} (${w.toFixed(2)}×${l.toFixed(2)}×${d.toFixed(2)})`, gx, gy + lblOffY);
               drawBeamBadgePill(det.shortSpec, gx, gy + lblOffY + 13, false, 'rgba(255,255,255,0.95)', '#0f172a');
             } else if (activeOv === 'colload') {
               ctx.fillStyle = tagCol.stroke;
               ctx.font = 'bold 9.5px sans-serif';
               ctx.textAlign = 'center';
-              ctx.fillText(`${f.tag}`, gx, gy + lblOffY);
+              ctx.fillText(`${cfTag}`, gx, gy + lblOffY);
             } else {
               ctx.fillStyle = !isPass ? '#b91c1c' : '#0f172a';
               ctx.font = 'bold 10.5px sans-serif';
               ctx.textAlign = 'center';
-              ctx.fillText(`${f.tag} (${w.toFixed(2)}x${l.toFixed(2)})${(f.rotDeg || 0) ? ` ${f.rotDeg}°` : ''}`, gx, gy + lblOffY);
+              ctx.fillText(`${cfTag} (${w.toFixed(2)}x${l.toFixed(2)})${(f.rotDeg || 0) ? ` ${f.rotDeg}°` : ''}`, gx, gy + lblOffY);
 
               ctx.font = '9px monospace';
               ctx.fillStyle = isBW ? '#334155' : '#0369a1';
@@ -11646,6 +11661,31 @@
       const { w, l, d } = getFootingDims(f);
       const { w: cw, l: cl } = getColDims(ped);
       const pCount = f.pileCount || 0;
+      const isF5Cap = pCount >= 5 || /F5/i.test(String(f.tag || ''));
+      const dowelSpecTxt = pCount > 0 ? (isF5Cap ? `4-DB16/ต้น (${pCount * 4} เส้น)` : `4-DB12/ต้น (${pCount * 4} เส้น)`) : '– (ฐานแผ่)';
+      const specCardEl = document.getElementById('fd-spec-card');
+      if (specCardEl) {
+        const concM3 = det.isThreePileCap ? (0.58 * w * l * d) : (w * l * d);
+        const perimM = det.isThreePileCap ? (w + l + Math.hypot(w * 0.5, l)) : (2 * (w + l));
+        const formM2 = perimM * d;
+        const areaSubM2 = (w + 0.10) * (l + 0.10) * (det.isThreePileCap ? 0.62 : 1.0);
+        const leanM3 = areaSubM2 * 0.05;
+        const sandM3 = areaSubM2 * 0.10;
+        const safeP = Number(f.pileSafeLoad || (typeof pileSafeLoad !== 'undefined' ? pileSafeLoad : 20));
+        const totalSafe = pCount > 0 ? (pCount * safeP) : (w * l * Number(typeof soilQa !== 'undefined' ? soilQa : 8));
+        const chip = (lbl, val, cls = 'bg-amber-900/70 border-amber-700/80 text-amber-100') =>
+          `<span class="px-1.5 py-0.5 rounded border ${cls} whitespace-nowrap"><span class="opacity-75">${lbl}:</span> <b>${val}</b></span>`;
+        specCardEl.innerHTML = [
+          chip('ขนาด', `${w.toFixed(2)}×${l.toFixed(2)}×${d.toFixed(2)} ม.`),
+          chip('เสาเข็ม', pCount > 0 ? `${pCount}-${f.pileSize || 'I-0.22'}` : 'ฐานแผ่'),
+          chip('Safe Load', pCount > 0 ? `${totalSafe.toFixed(0)} ตัน (${safeP}/ต้น)` : `${totalSafe.toFixed(1)} ตัน`),
+          chip('Dowel เข็ม', dowelSpecTxt, 'bg-sky-900/70 border-sky-600/80 text-sky-100'),
+          chip('คอนกรีต', `${concM3.toFixed(3)} m³`),
+          chip('ไม้แบบ', `${formM2.toFixed(2)} m²`),
+          chip('ลีน 50mm', `${leanM3.toFixed(3)} m³`),
+          chip('ทราย 100mm', `${sandM3.toFixed(3)} m³`)
+        ].join('');
+      }
       const offsets = getPileOffsets(f);
       const isBW = lineStyle === 'bw';
       const hasPerimeterTie = (det.tieBarSpec && det.tieBarSpec !== 'none');
@@ -11690,7 +11730,7 @@
       ctx.fillText('℄', pcx + wpPx / 2 + 30, pcy + 4);
       ctx.fillText('℄', pcx, pcy + lpPx / 2 + 34);
 
-      // ลูกศรแนวรูปตัด (Section Cut Arrows) ซ้าย-ขวา
+      // ลูกศรแนวรูปตัด A-A (Section Cut Arrows) ซ้าย-ขวา
       ctx.strokeStyle = '#0f172a';
       ctx.fillStyle = '#0f172a';
       ctx.lineWidth = 1.6;
@@ -11701,6 +11741,8 @@
         ctx.beginPath();
         ctx.moveTo(ax, pcy - 7); ctx.lineTo(ax - 4, pcy); ctx.lineTo(ax + 4, pcy);
         ctx.closePath(); ctx.fill();
+        ctx.font = 'bold 10px sans-serif';
+        ctx.fillText('A', ax, pcy + 24);
       });
 
       // ขอบฐานราก (F3 เป็นสามเหลี่ยมตัดมุม)
@@ -11980,19 +12022,55 @@
           ctx.moveTo(scx + pxOff + pwSec * 0.18, scy + sdPx / 2 - embedPx);
           ctx.lineTo(scx + pxOff + pwSec * 0.18, scy + sdPx / 2 + 88);
           ctx.stroke();
-          // ลวดอัดแรง PC WIRE โผล่จากหัวเข็มฝังในคอนกรีตฐานราก (ไม่ทับตะแกรงสำหรับ F1 กรงตะกร้อ)
-          if (!fb) {
-            ctx.strokeStyle = '#0f172a';
-            ctx.lineWidth = 1.2;
-            [-pwSec * 0.28, pwSec * 0.28].forEach(wx => {
-              ctx.beginPath();
-              ctx.moveTo(scx + pxOff + wx, scy + sdPx / 2 - embedPx);
-              ctx.lineTo(scx + pxOff + wx, scy + sdPx / 2 - embedPx - 14);
-              ctx.stroke();
-            });
-          }
+          // Dowel bar เหล็กเดือยเสาเข็ม (4-DB12 สำหรับ F1-F4 / 4-DB16 สำหรับ F5+) โผล่พ้นหัวเข็มพร้อมงอปลาย 12D
+          const dColor = isBW ? '#0f172a' : '#0284c7';
+          const dowelRise = Math.min(sdPx - embedPx - 12, Math.max(18, sdPx * 0.48));
+          const dowelHkPx = Math.max(8, Math.min(18, pwSec * 0.52));
+          ctx.strokeStyle = dColor;
+          ctx.lineWidth = isF5Cap ? 2.1 : 1.7;
+          [-pwSec * 0.28, pwSec * 0.28].forEach((wx, wi) => {
+            const dir = wi === 0 ? -1 : 1;
+            const xD = scx + pxOff + wx;
+            const yPileTop = scy + sdPx / 2 - embedPx;
+            const yDTop = yPileTop - dowelRise;
+            ctx.beginPath();
+            ctx.moveTo(xD + dir * dowelHkPx * 0.55, yPileTop + 26);
+            ctx.lineTo(xD, yPileTop + 26);
+            ctx.lineTo(xD, yDTop);
+            ctx.lineTo(xD + dir * dowelHkPx, yDTop);
+            ctx.stroke();
+          });
         });
       }
+
+      // ป้ายระดับอ้างอิงด้านซ้ายรูปตัด A-A: ±0.00 (GL) -> T -> Pile Cut-off -> B -> Lean 0.05 -> Sand 0.10
+      const fTopEl = (typeof LEVEL_Z !== 'undefined' && LEVEL_Z[0] != null) ? Number(LEVEL_Z[0]) : -1.20;
+      const fBotEl = fTopEl - d;
+      const pEmbedM = (fb && Number.isFinite(fb.pileEmbedM)) ? fb.pileEmbedM : ((det && Number.isFinite(det.pileEmbedM)) ? det.pileEmbedM : (pCount === 1 ? 0.15 : 0.10));
+      const cutOffEl = fBotEl + pEmbedM;
+      const drawElevDatum = (y, tag, valStr) => {
+        const lx = leftX + 10;
+        const xEnd = scx - swPx / 2 - 10;
+        ctx.save();
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 0.7;
+        ctx.setLineDash([3, 2]);
+        ctx.beginPath(); ctx.moveTo(lx + 42, y); ctx.lineTo(xEnd, y); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 8.5px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(tag, lx, y - 2);
+        ctx.font = '8px monospace';
+        ctx.fillStyle = '#334155';
+        ctx.fillText(valStr, lx, y + 7);
+        ctx.restore();
+      };
+      drawElevDatum(scy - sdPx / 2 - 66, 'GL', '±0.00');
+      drawElevDatum(scy - sdPx / 2, 'T', fTopEl.toFixed(2));
+      if (pCount > 0) drawElevDatum(scy + sdPx / 2 - pileEmbedPx, 'Cut', cutOffEl.toFixed(2));
+      drawElevDatum(scy + sdPx / 2, 'B', fBotEl.toFixed(2));
+      drawElevDatum(scy + sdPx / 2 + 12, 'Sand', (fBotEl - 0.15).toFixed(2));
 
       // เหล็กเสริมหลักในรูปตัด (แยกตามชนิด F1 กรงตะกร้อ / F2 / F3 / Standard)
       const hookPx = (det.isTwoPileCap || det.isThreePileCap)
@@ -12246,7 +12324,7 @@
           drawSecLeader(scx + scwPx / 2 - 4, scy - sdPx / 2 - 46, scy - sdPx / 2 - 46, `${pedDet.mainSpec} (เหล็กยืนตอม่อ)`);
         }
         if (pCount > 0) {
-          drawSecLeader(scx + 6, scy + sdPx / 2 - 32, scy - sdPx / 2 + 8, 'PC WIRE');
+          drawSecLeader(scx + 6, scy + sdPx / 2 - 32, scy - sdPx / 2 + 8, `Dowel ${isF5Cap ? '4-DB16' : '4-DB12'}/ต้น (12D)`);
         }
         drawSecLeader(scx + swPx / 2 - 9, meshYSec, scy + 2,
           det.isTwoPileCap
@@ -12271,7 +12349,7 @@
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 14px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`รูปตัดฐานราก ${f.tag}  (SCALE 1:20)`, leftX + leftW / 2, secY + secH - 10);
+      ctx.fillText(`รูปตัด A-A ฐานราก ${f.tag}  (SCALE 1:20)`, leftX + leftW / 2, secY + secH - 10);
 
       // ==================== 3. คอลัมน์ขวา: ภาพไอโซเมตริก 3D แยกประกอบเหล็กเสริม + ประกอบในคอนกรีตโปร่งแสง ====================
       ctx.strokeStyle = '#64748b';
@@ -13118,7 +13196,7 @@
 
       ctx.fillStyle = '#0f172a';
       ctx.font = '9.5px sans-serif';
-      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v11.10)', rx + 10, tbY + 99);
+      ctx.fillText('ออกแบบ / เขียนแบบ: วิศวกรโครงสร้าง (RC PLAN v11.11)', rx + 10, tbY + 99);
       ctx.fillText(`วันที่พิมพ์: ${new Date().toLocaleDateString('th-TH')}`, rx + 10, tbY + 115);
 
       ctx.textAlign = 'center';
@@ -17072,7 +17150,7 @@
         _positionNavMenuMobile(target, ev && ev.currentTarget);
       }
     }
-    // v11.10: on <1024px the toolbar scrolls horizontally, so dropdowns are position:fixed (CSS) and anchored here.
+    // v11.11: on <1024px the toolbar scrolls horizontally, so dropdowns are position:fixed (CSS) and anchored here.
     function _positionNavMenuMobile(menu, btn) {
       if (!menu) return;
       if (window.innerWidth >= 1024 || !btn || !btn.getBoundingClientRect) {
@@ -23686,31 +23764,31 @@
   <!-- Layer 5.5: Rebar Shop Drawing (Phase B — T-3 Column-Head Plan View & 4-Legged Stirrups, Classic Script) -->
   <script src="core/column-head-plan.js"></script>
 
-  <!-- Layer 5.7: Column & Pedestal Detail Sheets S-028..S-037 (Phase 9 — v11.10, Classic Script) -->
+  <!-- Layer 5.7: Column & Pedestal Detail Sheets S-028..S-037 (Phase 9 — v11.11, Classic Script) -->
   <script src="core/column-detail-sheet.js"></script>
 
-  <!-- Layer 5.8: Stair Design, EP.430 Starter/L4, 3D Stair + X-Ray & A4 KaTeX Report (Phase 7 — v11.10, Classic Script) -->
+  <!-- Layer 5.8: Stair Design, EP.430 Starter/L4, 3D Stair + X-Ray & A4 KaTeX Report (Phase 7 — v11.11, Classic Script) -->
   <script src="core/stair-ep430.js"></script>
   <script src="core/stair-wsd-hca.js"></script>
   <script src="core/stair-design.js"></script>
 
-  <!-- Layer 5.9: A3 BBS Multi-Column Schedule (S-301..S-308) & Stair Schedule (S-201) (Phase 10 — v11.10, Classic Script) -->
+  <!-- Layer 5.9: A3 BBS Multi-Column Schedule (S-301..S-308) & Stair Schedule (S-201) (Phase 10 — v11.11, Classic Script) -->
   <script src="core/bbs-schedule-sheets.js"></script>
 
-  <!-- Layer 5.95: BIM Phase 1 — Parametric Steel Roof Framing & Standalone QTO (v11.10, Classic Script) -->
+  <!-- Layer 5.95: BIM Phase 1 — Parametric Steel Roof Framing & Standalone QTO (v11.11, Classic Script) -->
   <script src="core/roof-steel.js"></script>
   <script src="core/roof-steel-calc.js"></script>
 
-  <!-- Layer 5.95b: BIM Phase 2 — 2D Roof Framing Plan SVG A3 Sheet (v11.10, Classic Script) -->
+  <!-- Layer 5.95b: BIM Phase 2 — 2D Roof Framing Plan SVG A3 Sheet (v11.11, Classic Script) -->
   <script src="render/roof-plan-2d.js"></script>
 
-  <!-- Layer 5.96: CAD UX Enhancements — Safe Numeric Inputs, 5-Scope Column Bar, Multi-Select & Auto Slab DL (v11.10, Classic Script) -->
+  <!-- Layer 5.96: CAD UX Enhancements — Safe Numeric Inputs, 5-Scope Column Bar, Multi-Select & Auto Slab DL (v11.11, Classic Script) -->
   <script src="core/cad-ux-enhancements.js"></script>
 
-  <!-- Layer 5.97: Client-Side ASCII DXF 2D Underlay Engine & Panel UI (v11.10, Classic Script) -->
+  <!-- Layer 5.97: Client-Side ASCII DXF 2D Underlay Engine & Panel UI (v11.11, Classic Script) -->
   <script src="core/dxf-underlay.js"></script>
 
-  <!-- Layer 5.98: BIM Inspection Upgrades — Model Sanity Strip, 3D Analysis Layers & Synced Beam Inspector (v11.10, Classic Script) -->
+  <!-- Layer 5.98: BIM Inspection Upgrades — Model Sanity Strip, 3D Analysis Layers & Synced Beam Inspector (v11.11, Classic Script) -->
   <script src="core/bim-inspector.js"></script>
 
   <!-- Layer 6: Three.js r128 (Classic Global Scripts) + Phase C 3D Rebar Studio & Exports -->

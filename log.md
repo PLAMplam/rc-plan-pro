@@ -605,3 +605,16 @@
     - `runInternalSelfAudit()` → `4/4 passed`, `calculateBOQ()` → `6,684.578 kg` / `65.499 m³` before & after `rCL` toggle (`0.00` diff).
     - `hook_inspect_overlay`: `128` hook centerlines (`48` top, `48` bot, `32` special) + `36` confined core boxes, cleanly disposed on toggle OFF.
     - Oblique close-up screenshots (`v1110_joint_oblique_closeup.png`, `v1110_joint_oblique_rcl.png`, `v1110_mobile_3d_rcl.png`) confirmed 3 distinct staggered hook planes, crisp 135° stirrup tails, and zero collision/overflow.
+
+## 2027-01-01 — 3D Pile Dowels (12D), Lean/Sand Sub-Base, 5-Pile Layout & A-A Footing Spec Card (`v11.11`, `schemaVersion: 203`)
+- **Status:** Completed on `v11.11` (bumped forward from `v11.10` `f72ba17`; `calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered:**
+  1. **Fixed `getPileOffsets(f)` Bug + 5-Pile Layout (`render/rebar-3d.js`, `index.html`):** Fixed 3D call site (`getPileOffsets(w, l, pCount, pDia)` → `getPileOffsets(f)`) so multi-pile footings render all piles in 3D, and added `n === 5` (4 corners + 1 center) to `getPileOffsets(f)`.
+  2. **3D Sub-Base Layers & Per-Pile Dowel Bars (`render/rebar-3d.js`):** Added translucent `lean` concrete (`0.05 m`) and compacted `sand` bed (`0.10 m`) beneath every footing (`getConcMat` colors). Rendered per-pile dowel bars (`4-DB12`/pile for F1–F4, `4-DB16`/pile for F5+) emerging from each pile head with `12D` `rCL`-filleted bends clamped inside footing cover, offset clear of pedestal/column starter bars.
+  3. **2D Plan `C/F` Callouts, Dashed Piles, Section `A-A` & Per-Footing Spec Card (`index.html`):** Added dashed pile projection outlines and `Column/Footing` (`C1/F1`) labels alongside `T/B` elevation tags; labeled `A-A` section arrows; added Section `A-A` elevation datums (`GL ±0.00`, `T`, `Cut`, `B`, `Sand`) and `4-DB12`/`4-DB16` 12D dowel hooks (fixed `pEmbedM` reference); added standalone `#fd-spec-card` inside `#footingdetail-control-bar` (size, pile count, safe load, dowel spec, concrete, formwork, lean 50mm, sand 100mm).
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js`, `0` ES modules, `673` unique DOM IDs, `cmp -s index.html RC_Plan_Pro_v11.11.html` → passed.
+  - Playwright Desktop `1280×800` + Mobile `390×844` (`0` console/page errors):
+    - `runInternalSelfAudit()` → `4/4 passed`, `calculateBOQ()` → `6,684.578 kg` / `65.499 m³` (`0.00` diff).
+    - `getPileOffsets(5-pile)` → `5`, `collectModelRebarData3D({floorFilter:0})` → `footing: 16, lean: 16, sand: 16, pedestal: 16, bentBars: 64`.
+    - `#fd-spec-card` visible & populated on both Desktop and Mobile (`1280/1280`, `390/390`).

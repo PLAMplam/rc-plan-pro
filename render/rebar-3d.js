@@ -631,19 +631,63 @@
         // Footing concrete shell
         pushBox(fx, yFootMid, fz, w, d, l, 'footing', f.tag || 'F1');
 
-        // Pile stubs (if piled)
+        // Sub-base layers directly beneath footing: lean concrete (50 mm) -> compacted sand bed (100 mm)
+        const leanH = 0.05;
+        const sandH = 0.10;
+        const subPad = 0.10; // 50 mm projection each side
+        pushBox(fx, yFootBot - leanH * 0.5, fz, w + subPad, leanH, l + subPad, 'lean', 'Lean 0.05m');
+        pushBox(fx, yFootBot - leanH - sandH * 0.5, fz, w + subPad, sandH, l + subPad, 'sand', 'Sand 0.10m');
+
+        // Pile stubs (if piled) + per-pile Dowel Bars (4-DB12 for F1-F4, 4-DB16 for F5+) with 12D rCL-filleted hooks
         const pileEmbedM = (det && det.pileEmbedM != null)
           ? det.pileEmbedM
           : (pCount === 1 ? (d >= 0.55 ? 0.25 : 0.15) : (pCount >= 2 ? 0.10 : 0));
         if (pCount > 0) {
           const pSizeStr = String(f.pileSize || 'I-0.22');
           const pDia = parseFloat(pSizeStr.replace(/[^\d.]/g, '')) || 0.22;
-          const pOffsets = (typeof getPileOffsets === 'function') ? getPileOffsets(w, l, pCount, pDia) : [[0, 0]];
+          // Fix v11.11: getPileOffsets takes footing object (f), NOT (w, l, pCount, pDia)!
+          const pOffsets = (typeof getPileOffsets === 'function') ? getPileOffsets(f) : [[0, 0]];
           const stubBelow = 0.65;
           const pTopY = yFootBot + pileEmbedM;
           const pBotY = yFootBot - stubBelow;
+          const isF5 = pCount >= 5 || /F5/i.test(String(f.tag || ''));
+          const dowelMm = isF5 ? 16 : 12;
+          const dDowelM = dowelMm / 1000;
+          const dowelRCL = (dDowelM <= 0.016 ? 3.0 : 4.0) * dDowelM + dDowelM * 0.5;
+          const dowelHook12d = Math.max(0.12, 12 * dDowelM);
+          const dowelOff = Math.max(0.032, pDia * 0.28);
+          const dowelEmbedIntoPile = 0.30;
+          const dowelTopY = Math.min(yFootTop - covSide - dDowelM * 0.5, pTopY + Math.max(0.18, d - pileEmbedM - covSide - 0.02));
+          const dowelBotY = Math.max(pBotY + 0.06, pTopY - dowelEmbedIntoPile);
+          const dowelHookLen = Math.min(dowelHook12d, Math.max(0.08, Math.min(w, l) * 0.28));
+
           pOffsets.forEach(([ox, oz]) => {
-            pushBox(fx + ox, (pTopY + pBotY) / 2, fz + oz, pDia, pTopY - pBotY, pDia, 'pile', pSizeStr);
+            const px = fx + ox;
+            const pz = fz + oz;
+            pushBox(px, (pTopY + pBotY) / 2, pz, pDia, pTopY - pBotY, pDia, 'pile', pSizeStr);
+            // 4 dowel bars per pile emerging from pile head into footing body with 12D bent hooks (rotated/offset clear of column starters)
+            const corners = [
+              [-dowelOff, -dowelOff], [dowelOff, -dowelOff],
+              [dowelOff, dowelOff], [-dowelOff, dowelOff]
+            ];
+            corners.forEach(([dxD, dzD]) => {
+              const bx = px + dxD;
+              const bz = pz + dzD;
+              // Radial outward bend direction inside footing (away from pile center)
+              const dirLen = Math.hypot(dxD, dzD) || 1;
+              const rx = dxD / dirLen;
+              const rz = dzD / dirLen;
+              // Clamp horizontal hook tip safely inside footing side cover
+              const maxOutX = rx > 0 ? Math.max(0.04, (fx + w * 0.5 - covSide) - bx) : Math.max(0.04, bx - (fx - w * 0.5 + covSide));
+              const maxOutZ = rz > 0 ? Math.max(0.04, (fz + l * 0.5 - covSide) - bz) : Math.max(0.04, bz - (fz - l * 0.5 + covSide));
+              const effOut = Math.min(dowelHookLen, maxOutX / Math.max(0.2, Math.abs(rx)), maxOutZ / Math.max(0.2, Math.abs(rz)));
+              pushBentBar([
+                [bx + rx * effOut * 0.65, dowelBotY, bz + rz * effOut * 0.65],
+                [bx, dowelBotY, bz],
+                [bx, dowelTopY, bz],
+                [bx + rx * effOut, dowelTopY, bz + rz * effOut]
+              ], dowelMm, 'footing', dowelRCL);
+            });
           });
         }
 
@@ -1767,8 +1811,15 @@
       const matCache = new Map();
       const getConcMat = (kind) => {
         if (matCache.has(kind)) return matCache.get(kind);
-        const op = kind === 'pile' ? 0.34 : (kind === 'slab' ? 0.12 : (kind === 'pedestal' ? 0.24 : 0.18));
-        const col = kind === 'pile' ? 0x94a3b8 : concCol;
+        const op = kind === 'pile' ? 0.34
+          : (kind === 'lean' ? 0.30
+          : (kind === 'sand' ? 0.28
+          : (kind === 'slab' ? 0.12
+          : (kind === 'pedestal' ? 0.24 : 0.18))));
+        const col = kind === 'pile' ? 0x94a3b8
+          : (kind === 'lean' ? (light ? 0x94a3b8 : 0x64748b)
+          : (kind === 'sand' ? (light ? 0xd6b77b : 0xb4975a)
+          : concCol));
         const m = new THREE.MeshStandardMaterial({
           color: col,
           transparent: true,
