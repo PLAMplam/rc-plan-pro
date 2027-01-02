@@ -618,3 +618,17 @@
     - `runInternalSelfAudit()` → `4/4 passed`, `calculateBOQ()` → `6,684.578 kg` / `65.499 m³` (`0.00` diff).
     - `getPileOffsets(5-pile)` → `5`, `collectModelRebarData3D({floorFilter:0})` → `footing: 16, lean: 16, sand: 16, pedestal: 16, bentBars: 64`.
     - `#fd-spec-card` visible & populated on both Desktop and Mobile (`1280/1280`, `390/390`).
+
+## 2027-01-01 — Footing Rebar Geometry Upgrade: rCL-Filleted Mat, Outside Hoops, F3 Tri-Cap Clip & Visual-Only Dowels (`v11.12`, `schemaVersion: 204`)
+- **Status:** Completed on `v11.12` (bumped forward from `v11.11` `7bb4496`; `calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered (`render/rebar-3d.js`):**
+  1. **Continuous `rCL`-Filleted Footing Mats (Both `F1_CAGE` & Spread/Multi-Pile):** Replaced sharp `pushSeg` corners with continuous `pushBentBar(..., rCL)` (`rIn = 3d/4d`, `rCL = rIn + d/2`). Strictly separated X vs Z bar layers by exact `dBarM` and clamped vertically inside `[yFootBot + covSide + dBarM/2, yFootTop - covSide - dBarM/2]`.
+  2. **Outside-Hugging Perimeter Hoops:** Offset perimeter confining hoops cleanly outside the bent-up leg plane by `dBarM/2 + dHoopM/2 + 0.002 m` so hoops never intersect main mat bars.
+  3. **Triangular `F3` 3-Pile Cap Clipping & Triangular Hoop:** Clipped X/Z mat bars to the chamfered triangle boundary (`triHalfXAtZ` / `triMinZAtX`) and rendered closed triangular confining hoops for 3-pile caps.
+  4. **Visual-Only `pileDowel` Group:** Moved pile dowels out of `'footing'` into a dedicated sky-blue `'pileDowel'` visual overlay group (`#0284c7`, never counted in `calculateBOQ()`).
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js`, `0` ES modules, `673` unique DOM IDs, `cmp -s index.html RC_Plan_Pro_v11.12.html` → passed.
+  - Playwright Desktop `1280×800` + Mobile `390×844` (`0` console/page errors):
+    - `runInternalSelfAudit()` → `4/4 passed`, `calculateBOQ()` → `6,684.578 kg` / `65.499 m³` (`0.00` diff).
+    - Spread footing (`272` continuous `footing` bent bars) + synthetic `F3` 3-pile cap (`3` piles, `21` clipped `footing` bent bars, `12` visual-only `pileDowel` markers).
+    - Visual close-ups (`v1112_desktop_spread_footing_closeup.png`, `v1112_desktop_f3_tricaps_closeup.png`) confirmed crisp `rCL` bends, zero Z-fighting, proper hoop clearance, and clean `F3` triangular geometry.

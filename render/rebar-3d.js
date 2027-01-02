@@ -30,8 +30,9 @@
     secBeam: '#2563eb',  // น้ำเงิน — เหล็กคานซอย
     column: '#16a34a',   // เขียว — เหล็กยืนเสา/ตอม่อ
     stirrup: '#64748b',  // เทา — เหล็กปลอก & ปลอกแขวน
-    footing: '#0d9488',  // เขียวอมฟ้า — เหล็กฐานราก
-    slab: '#475569'      // เทาเข้ม — ตะแกรงเหล็กพื้น
+    footing: '#0d9488',   // เขียวอมฟ้า — เหล็กฐานราก
+    pileDowel: '#0284c7', // ฟ้า — Dowel เข็ม (visual overlay only)
+    slab: '#475569'       // เทาเข้ม — ตะแกรงเหล็กพื้น
   };
 
   const R3D_GROUP_LABELS = [
@@ -41,6 +42,7 @@
     ['column', 'เสา/ตอม่อ'],
     ['stirrup', 'เหล็กปลอก'],
     ['footing', 'ฐานราก'],
+    ['pileDowel', 'Dowel เข็ม (Visual)'],
     ['slab', 'พื้น']
   ];
 
@@ -686,84 +688,146 @@
                 [bx, dowelBotY, bz],
                 [bx, dowelTopY, bz],
                 [bx + rx * effOut, dowelTopY, bz + rz * effOut]
-              ], dowelMm, 'footing', dowelRCL);
+              ], dowelMm, 'pileDowel', dowelRCL);
             });
           });
         }
 
-        // Footing Rebar: F1_CAGE (4-up / 3-down + 5 hoops) vs Standard/Multi-Pile Mat
+        // Footing Rebar: F1_CAGE (4-up / 3-down + 5 hoops) vs Standard/Multi-Pile Mat (v11.12: rCL-filleted bent bars + cover clamp + tri-cap clip)
         if (pCount === 1 && det && det.f1Basket) {
           const bk = det.f1Basket;
           const barDiaMm = (typeof BAR_DIA_MM !== 'undefined' && BAR_DIA_MM[bk.barDia]) || 12;
           const ringDiaMm = (typeof BAR_DIA_MM !== 'undefined' && BAR_DIA_MM[bk.ringDia]) || 12;
-          const halfClearW = Math.max(0.10, (w - 2 * covSide) / 2);
-          const halfClearL = Math.max(0.10, (l - 2 * covSide) / 2);
-          const yMat = yFootBot + bk.pileEmbedM;
-          const yUpTop = yFootTop - covSide;
-          const yDownBot = yFootBot + covSide;
-          const tip = Math.min(bk.tipHook || 0.08, halfClearW * 0.55, halfClearL * 0.55);
+          const dBarM = barDiaMm / 1000;
+          const dRingM = ringDiaMm / 1000;
+          const rCLBar = ((dBarM <= 0.016 ? 3.0 : 4.0) * dBarM) + dBarM * 0.5;
+          const halfClearW = Math.max(0.10, (w - 2 * covSide) / 2 - dBarM * 0.5);
+          const halfClearL = Math.max(0.10, (l - 2 * covSide) / 2 - dBarM * 0.5);
+          const yBotClamp = yFootBot + covSide + dBarM * 0.5;
+          const yTopClamp = yFootTop - covSide - dBarM * 0.5;
+          const yMat = Math.max(yBotClamp + dBarM, Math.min(yTopClamp - dBarM, yFootBot + bk.pileEmbedM));
+          const yUpTop = yTopClamp;
+          const yDownBot = yBotClamp;
+          const tip = Math.min(bk.tipHook || Math.max(0.08, 6 * dBarM), halfClearW * 0.50, halfClearL * 0.50);
 
-          // X-direction alternating U-bars (4 up, 3 down)
+          // X-direction alternating U-bars (4 up, 3 down) as continuous rCL-filleted bent bars
           const nTotX = bk.nUp + bk.nDown;
           for (let k = 0; k < nTotX; k++) {
             const zOff = nTotX > 1 ? (-halfClearL + (2 * halfClearL * k) / (nTotX - 1)) : 0;
             const isUp = (k % 2 === 0);
             const yTip = isUp ? yUpTop : yDownBot;
-            const yRun = isUp ? yMat : (yMat - 0.012);
-            pushSeg(fx - halfClearW, yRun, fz + zOff, fx + halfClearW, yRun, fz + zOff, barDiaMm, 'footing');
-            pushSeg(fx - halfClearW, yRun, fz + zOff, fx - halfClearW, yTip, fz + zOff, barDiaMm, 'footing');
-            pushSeg(fx + halfClearW, yRun, fz + zOff, fx + halfClearW, yTip, fz + zOff, barDiaMm, 'footing');
-            pushSeg(fx - halfClearW, yTip, fz + zOff, fx - halfClearW + tip, yTip, fz + zOff, barDiaMm, 'footing');
-            pushSeg(fx + halfClearW, yTip, fz + zOff, fx + halfClearW - tip, yTip, fz + zOff, barDiaMm, 'footing');
+            const yRun = isUp ? yMat : Math.max(yBotClamp, yMat - dBarM);
+            pushBentBar([
+              [fx - halfClearW + tip, yTip, fz + zOff],
+              [fx - halfClearW, yTip, fz + zOff],
+              [fx - halfClearW, yRun, fz + zOff],
+              [fx + halfClearW, yRun, fz + zOff],
+              [fx + halfClearW, yTip, fz + zOff],
+              [fx + halfClearW - tip, yTip, fz + zOff]
+            ], barDiaMm, 'footing', rCLBar);
           }
-          // Z-direction (plan Y) alternating U-bars
+          // Z-direction alternating U-bars offset by exact dBarM so X & Z never collide or Z-fight
           const nTotZ = bk.nUp + bk.nDown;
           for (let k = 0; k < nTotZ; k++) {
             const xOff = nTotZ > 1 ? (-halfClearW + (2 * halfClearW * k) / (nTotZ - 1)) : 0;
             const isUp = (k % 2 === 0);
-            const yTip = isUp ? yUpTop : yDownBot;
-            const yRun = isUp ? (yMat + 0.012) : (yMat - 0.024);
-            pushSeg(fx + xOff, yRun, fz - halfClearL, fx + xOff, yRun, fz + halfClearL, barDiaMm, 'footing');
-            pushSeg(fx + xOff, yRun, fz - halfClearL, fx + xOff, yTip, fz - halfClearL, barDiaMm, 'footing');
-            pushSeg(fx + xOff, yRun, fz + halfClearL, fx + xOff, yTip, fz + halfClearL, barDiaMm, 'footing');
-            pushSeg(fx + xOff, yTip, fz - halfClearL, fx + xOff, yTip, fz - halfClearL + tip, barDiaMm, 'footing');
-            pushSeg(fx + xOff, yTip, fz + halfClearL, fx + xOff, yTip, fz + halfClearL - tip, barDiaMm, 'footing');
+            const yTip = isUp ? (yUpTop - dBarM) : (yDownBot + dBarM);
+            const yRun = isUp ? Math.min(yTopClamp, yMat + dBarM) : Math.max(yBotClamp, yMat - 2 * dBarM);
+            pushBentBar([
+              [fx + xOff, yTip, fz - halfClearL + tip],
+              [fx + xOff, yTip, fz - halfClearL],
+              [fx + xOff, yRun, fz - halfClearL],
+              [fx + xOff, yRun, fz + halfClearL],
+              [fx + xOff, yTip, fz + halfClearL],
+              [fx + xOff, yTip, fz + halfClearL - tip]
+            ], barDiaMm, 'footing', rCLBar);
           }
-          // Perimeter confining hoops (5-DB12)
+          // Perimeter confining hoops (5-DB12) hugging outside bent-up legs
+          const hoopGap = dBarM * 0.5 + dRingM * 0.5 + 0.002;
           const rCnt = Math.max(2, bk.ringCount || 5);
           for (let r = 0; r < rCnt; r++) {
             const yr = yDownBot + ((yUpTop - yDownBot) * r) / Math.max(1, rCnt - 1);
-            pushClosedRectH(fx, yr, fz, 2 * halfClearW + 0.012, 2 * halfClearL + 0.012, ringDiaMm, 'footing');
+            pushClosedRectH(fx, yr, fz, 2 * (halfClearW + hoopGap), 2 * (halfClearL + hoopGap), ringDiaMm, 'footing');
           }
         } else {
-          // Spread or Multi-pile footing bottom mat inside 7.5 cm side cover with 90-deg bent-up legs + perimeter confining hoops
+          // Spread or Multi-pile footing (2, 3-tri, 4, 5 piles): continuous rCL-filleted bent bars inside cover
           const botInfo = _r3dParseBar(f.botBar ? `1-${f.botBar}` : '1-DB12', 1, 'DB12');
+          const dBarM = botInfo.mm / 1000;
+          const rCLBar = ((dBarM <= 0.016 ? 3.0 : 4.0) * dBarM) + dBarM * 0.5;
           const bSp = Math.max(0.10, parseFloat(f.botSpace) || 0.15);
-          const halfCW = Math.max(0.12, (w - 2 * covSide) / 2);
-          const halfCL = Math.max(0.12, (l - 2 * covSide) / 2);
-          const yMat = pCount > 0 ? (yFootBot + pileEmbedM + covSide) : (yFootBot + covSide);
-          const legH = Math.min(d - (yMat - yFootBot) - 0.06, Math.max(0.12, 12 * botInfo.mm / 1000));
+          const isTriCap = (det && det.isThreePileCap) || pCount === 3;
+          const hoopDiaMm = (f.tieBar && /DB12/i.test(f.tieBar)) ? 12 : 9;
+          const dHoopM = hoopDiaMm / 1000;
+          const hoopGap = dBarM * 0.5 + dHoopM * 0.5 + 0.002;
+          const halfCW = Math.max(0.12, (w - 2 * covSide) / 2 - dBarM * 0.5 - hoopGap);
+          const halfCL = Math.max(0.12, (l - 2 * covSide) / 2 - dBarM * 0.5 - hoopGap);
+
+          // Strict vertical cover clamping so zero bars pierce B or T
+          const yBotMin = yFootBot + covSide + dBarM * 0.5;
+          const yTopMax = yFootTop - covSide - dBarM * 0.5;
+          const yMatX = Math.max(yBotMin, Math.min(yTopMax - dBarM, pCount > 0 ? (yFootBot + pileEmbedM + covSide * 0.5 + dBarM * 0.5) : yBotMin));
+          const yMatZ = Math.min(yTopMax, yMatX + dBarM);
+          const legH = Math.max(0.06, Math.min(yTopMax - yMatX, Math.max(0.12, 12 * dBarM)));
+          const legHZ = Math.max(0.06, Math.min(yTopMax - yMatZ, legH));
+
+          // Triangle half-width at given local Z (-halfCL = apex, +halfCL = wide base) for F3 3-pile caps
+          const triHalfXAtZ = (zo) => {
+            const frac = (zo + halfCL) / Math.max(0.01, 2 * halfCL); // 0 apex -> 1 base
+            return Math.max(0.08, halfCW * (0.28 + 0.72 * frac));
+          };
+          const triMinZAtX = (xo) => {
+            const absNorm = Math.min(1, Math.abs(xo) / Math.max(0.01, halfCW));
+            const frac = Math.max(0, (absNorm - 0.28) / 0.72);
+            return -halfCL + frac * (2 * halfCL);
+          };
+
           const nX = Math.max(3, Math.min(13, Math.ceil((2 * halfCL) / bSp) + 1));
           const nZ = Math.max(3, Math.min(13, Math.ceil((2 * halfCW) / bSp) + 1));
           for (let k = 0; k < nX; k++) {
             const zo = -halfCL + (2 * halfCL * k) / Math.max(1, nX - 1);
-            pushSeg(fx - halfCW, yMat, fz + zo, fx + halfCW, yMat, fz + zo, botInfo.mm, 'footing');
-            pushSeg(fx - halfCW, yMat, fz + zo, fx - halfCW, yMat + legH, fz + zo, botInfo.mm, 'footing');
-            pushSeg(fx + halfCW, yMat, fz + zo, fx + halfCW, yMat + legH, fz + zo, botInfo.mm, 'footing');
+            const hX = isTriCap ? triHalfXAtZ(zo) : halfCW;
+            pushBentBar([
+              [fx - hX, yMatX + legH, fz + zo],
+              [fx - hX, yMatX, fz + zo],
+              [fx + hX, yMatX, fz + zo],
+              [fx + hX, yMatX + legH, fz + zo]
+            ], botInfo.mm, 'footing', rCLBar);
           }
           for (let k = 0; k < nZ; k++) {
             const xo = -halfCW + (2 * halfCW * k) / Math.max(1, nZ - 1);
-            pushSeg(fx + xo, yMat + 0.012, fz - halfCL, fx + xo, yMat + 0.012, fz + halfCL, botInfo.mm, 'footing');
-            pushSeg(fx + xo, yMat + 0.012, fz - halfCL, fx + xo, yMat + 0.012 + legH, fz - halfCL, botInfo.mm, 'footing');
-            pushSeg(fx + xo, yMat + 0.012, fz + halfCL, fx + xo, yMat + 0.012 + legH, fz + halfCL, botInfo.mm, 'footing');
+            const zStart = isTriCap ? triMinZAtX(xo) : -halfCL;
+            const zEnd = halfCL;
+            // Offset Z-bars inward by dBarM + 0.004 at edges when rectangular so corner bends never collide
+            const z0 = isTriCap ? zStart : (zStart + 0.004);
+            const z1 = isTriCap ? zEnd : (zEnd - 0.004);
+            if (z1 - z0 < 0.08) continue;
+            pushBentBar([
+              [fx + xo, yMatZ + legHZ, fz + z0],
+              [fx + xo, yMatZ, fz + z0],
+              [fx + xo, yMatZ, fz + z1],
+              [fx + xo, yMatZ + legHZ, fz + z1]
+            ], botInfo.mm, 'footing', rCLBar);
           }
-          // Perimeter confining hoops (เหล็กรัดรอบฐานราก) tying 90-deg bent-up legs inside 7.5 cm side cover
-          const hoopDiaMm = (f.tieBar && /DB12/i.test(f.tieBar)) ? 12 : 9;
+          // Perimeter confining hoops hugging outside bent-up legs (triangular for F3, rectangular for others)
           const nHoops = d >= 0.45 ? 2 : 1;
           for (let hIdx = 0; hIdx < nHoops; hIdx++) {
-            const frac = nHoops === 1 ? 0.82 : (0.45 + 0.45 * hIdx);
-            const yh = yMat + 0.012 + legH * frac;
-            pushClosedRectH(fx, yh, fz, 2 * halfCW + 0.010, 2 * halfCL + 0.010, hoopDiaMm, 'footing');
+            const frac = nHoops === 1 ? 0.78 : (0.42 + 0.44 * hIdx);
+            const yh = Math.min(yTopMax - dHoopM, yMatZ + legHZ * frac);
+            if (isTriCap) {
+              const hxA = triHalfXAtZ(-halfCL) + hoopGap;
+              const hxB = halfCW + hoopGap;
+              const zA = -halfCL - hoopGap;
+              const zB = halfCL + hoopGap;
+              pushBentBar([
+                [fx - hxA, yh, fz + zA],
+                [fx + hxA, yh, fz + zA],
+                [fx + hxB, yh, fz + zB],
+                [fx - hxB, yh, fz + zB],
+                [fx - hxA, yh, fz + zA]
+              ], hoopDiaMm, 'footing', Math.max(0.015, 2.5 * dHoopM));
+            } else {
+              pushClosedRectH(fx, yh, fz, 2 * (halfCW + hoopGap), 2 * (halfCL + hoopGap), hoopDiaMm, 'footing');
+            }
           }
         }
 
