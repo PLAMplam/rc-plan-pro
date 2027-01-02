@@ -682,11 +682,15 @@
           const dDowelM = dowelMm / 1000;
           const dowelRCL = (dDowelM <= 0.016 ? 3.0 : 4.0) * dDowelM + dDowelM * 0.5;
           const dowelHook12d = Math.max(0.12, 12 * dDowelM);
-          const dowelOff = Math.max(0.032, pDia * 0.28);
+          const dowelOff = (pCount === 1) ? Math.max(0.026, pDia * 0.19) : Math.max(0.032, pDia * 0.28);
           const dowelEmbedIntoPile = 0.30;
-          const dowelTopY = Math.min(yFootTop - covSide - dDowelM * 0.5, pTopY + Math.max(0.18, d - pileEmbedM - covSide - 0.02));
+          const yF1CageBase = yFootBot + pileEmbedM + 0.015;
+          const yF1CageTop = yFootTop - covSide - dDowelM * 0.5;
+          const dowelTopY = (pCount === 1)
+            ? Math.max(pTopY + 0.12, Math.min(yF1CageTop - 0.065, yF1CageBase + Math.max(0.12, (yF1CageTop - yF1CageBase) * 0.68)))
+            : Math.min(yFootTop - covSide - dDowelM * 0.5, pTopY + Math.max(0.18, d - pileEmbedM - covSide - 0.02));
           const dowelBotY = Math.max(pBotY + 0.06, pTopY - dowelEmbedIntoPile);
-          const dowelHookLen = Math.min(dowelHook12d, Math.max(0.08, Math.min(w, l) * 0.28));
+          const dowelHookLen = Math.min(dowelHook12d, Math.max(0.08, Math.min(w, l) * 0.26));
 
           pOffsets.forEach(([ox, oz]) => {
             const px = fx + ox;
@@ -708,8 +712,9 @@
               const maxOutX = rx > 0 ? Math.max(0.04, (fx + w * 0.5 - covSide) - bx) : Math.max(0.04, bx - (fx - w * 0.5 + covSide));
               const maxOutZ = rz > 0 ? Math.max(0.04, (fz + l * 0.5 - covSide) - bz) : Math.max(0.04, bz - (fz - l * 0.5 + covSide));
               const effOut = Math.min(dowelHookLen, maxOutX / Math.max(0.2, Math.abs(rx)), maxOutZ / Math.max(0.2, Math.abs(rz)));
+              const botFoot = (pCount === 1) ? 0.25 : 0.65;
               pushBentBar([
-                [bx + rx * effOut * 0.65, dowelBotY, bz + rz * effOut * 0.65],
+                [bx + rx * effOut * botFoot, dowelBotY, bz + rz * effOut * botFoot],
                 [bx, dowelBotY, bz],
                 [bx, dowelTopY, bz],
                 [bx + rx * effOut, dowelTopY, bz + rz * effOut]
@@ -730,15 +735,19 @@
           const hoopGap = dBarM * 0.5 + dRingM * 0.5 + 0.003;
           const halfClearW = Math.max(0.10, (w - 2 * covSide) / 2 - dBarM * 0.5 - hoopGap);
           const halfClearL = Math.max(0.10, (l - 2 * covSide) / 2 - dBarM * 0.5 - hoopGap);
-          const yBotClamp = yFootBot + covSide + dBarM * 0.5;
+          // v11.19: Raise full cage bottom mat cleanly ABOVE embedded pile head (matching Section A-A, zero collision with pile head)
           const yTopClamp = yFootTop - covSide - dBarM * 0.5;
+          const yBotClamp = Math.min(
+            yTopClamp - 0.14,
+            Math.max(yFootBot + covSide + dBarM * 0.5, yFootBot + pileEmbedM + 0.015 + dBarM * 0.5)
+          );
           // Realistic visual bar count for 0.80x0.80m F1 (5-6 bars/dir ~13cm spacing, never overcrowded 11 bars!)
           const nVisX = Math.max(4, Math.min(6, Math.round((2 * halfClearL) / 0.13) + 1));
           const nVisZ = Math.max(4, Math.min(6, Math.round((2 * halfClearW) / 0.13) + 1));
           const tipX = Math.min(Math.max(0.10, 10 * dBarM), halfClearW * 0.45);
           const tipZ = Math.min(Math.max(0.10, 10 * dBarM), halfClearL * 0.45);
 
-          // Full Cage (Option ค) — unified BLUE #1D4ED8 (bottom mat + vertical legs + 90° inward top hooks)
+          // Full Cage (Option ค) — unified BLUE #1D4ED8 (raised bottom mat above pile head + vertical legs + 90° inward top hooks)
           // X-direction U-cages (outer bottom/top plane)
           for (let k = 0; k < nVisX; k++) {
             const zOff = nVisX > 1 ? (-halfClearL + (2 * halfClearL * k) / (nVisX - 1)) : 0;
@@ -765,10 +774,12 @@
               [fx + xOff, yTopZ, fz + halfClearL - tipZ]
             ], barDiaMm, 'footCage', rCLBar);
           }
-          // Horizontal perimeter confining ties (F1d) — ORANGE #EA580C wrapping cleanly OUTSIDE the blue cage
-          const rCnt = Math.max(3, Math.min(5, bk.ringCount || 4));
+          // v11.19: 5 Horizontal perimeter confining ties (F1d) — ORANGE #EA580C distributed strictly along the raised cage height
+          const rCnt = 5;
+          const yTieMin = yBotZ + 0.012;
+          const yTieMax = yTopZ - 0.012;
           for (let r = 0; r < rCnt; r++) {
-            const yr = yBotClamp + 0.03 + ((yTopClamp - yBotClamp - 0.06) * r) / Math.max(1, rCnt - 1);
+            const yr = yTieMin + ((yTieMax - yTieMin) * r) / Math.max(1, rCnt - 1);
             pushClosedRectH(fx, yr, fz, 2 * (halfClearW + hoopGap), 2 * (halfClearL + hoopGap), ringDiaMm, 'footTieF1');
           }
           footingMeta.push({
@@ -777,8 +788,8 @@
             specType: 'แบบ (ค) ตะกร้อเต็มลูก',
             cx: fx, cy: yFootMid, cz: fz, yTop: yFootTop, yBot: yFootBot, w, l, d,
             tiers: [
-              { code: `${fTagCur}a+b`, group: 'footCage', color: R3D_COLORS.footCage, spec: `${nVisX}+${nVisZ}-DB${barDiaMm}`, role: 'ตะกร้อเต็มลูก (ล่าง–ตั้ง–บน)' },
-              { code: `${fTagCur}d`, group: 'footTieF1', color: R3D_COLORS.footTieF1, spec: `${rCnt}-DB${ringDiaMm}`, role: 'ปลอกรัดรอบนอกแนวนอน' }
+              { code: `${fTagCur}a+b`, group: 'footCage', color: R3D_COLORS.footCage, spec: `${nVisX}+${nVisZ}-DB${barDiaMm}`, role: 'ตะกร้อเต็มลูก (เหนือหัวเข็ม)' },
+              { code: `${fTagCur}d`, group: 'footTieF1', color: R3D_COLORS.footTieF1, spec: `${rCnt}-DB${ringDiaMm}`, role: 'ปลอกรัดรอบนอกช่วงตะกร้อ' }
             ]
           });
         } else {
@@ -929,17 +940,19 @@
 
         const matBarDiaM = ((typeof BAR_DIA_MM !== 'undefined' && BAR_DIA_MM[f.botBar]) || 12) / 1000;
         const pMainDiaM = (Number(pMain.mm) || 16) / 1000;
-        const yMatTopSurface = (pCount === 1 && det && det.f1Basket)
-          ? (yFootBot + det.f1Basket.pileEmbedM + 0.012 + matBarDiaM * 0.5)
+        const isF1Cage = (pCount === 1 && det && det.f1Basket);
+        const yMatTopSurface = isF1Cage
+          ? (yFootBot + pileEmbedM + 0.015 + 2 * matBarDiaM + 0.004)
           : (pCount > 0 ? (yFootBot + pileEmbedM + covSide + 0.012 + matBarDiaM * 0.5) : (yFootBot + covSide + 0.012 + matBarDiaM * 0.5));
-        // Dowel horizontal hook centerline rests cleanly ON TOP OF the top mat layer (never piercing 7.5 cm cover)
-        const yMatSeat = yMatTopSurface + pMainDiaM * 0.5 + 0.002;
+        // Dowel horizontal hook centerline rests cleanly ON TOP OF the top mat layer (never piercing cover or pile head)
+        const yMatSeat = yMatTopSurface + pMainDiaM * 0.5 + 0.004;
         const hookLenReq = Math.max(0.15, 12 * pMain.mm / 1000);
         const availOutX = (w / 2 - covSide) - pHX;
         const availOutZ = (l / 2 - covSide) - pHZ;
-        const bendInward = (hookLenReq > Math.min(availOutX, availOutZ) - 0.005);
-        const effHookX = bendInward ? Math.min(hookLenReq, Math.max(0.07, pHX * 1.45)) : Math.min(hookLenReq, availOutX - 0.01);
-        const effHookZ = bendInward ? Math.min(hookLenReq, Math.max(0.07, pHZ * 1.45)) : Math.min(hookLenReq, availOutZ - 0.01);
+        // On F1 1-pile footing (Option ค), always bend outward cleanly inside the blue cage (matching Section A-A)
+        const bendInward = isF1Cage ? false : (hookLenReq > Math.min(availOutX, availOutZ) - 0.005);
+        const effHookX = bendInward ? Math.min(hookLenReq, Math.max(0.07, pHX * 1.45)) : Math.min(hookLenReq, Math.max(0.08, availOutX - 0.025));
+        const effHookZ = bendInward ? Math.min(hookLenReq, Math.max(0.07, pHZ * 1.45)) : Math.min(hookLenReq, Math.max(0.08, availOutZ - 0.025));
         const pedLapM = Math.max(0.50, (40 * pMain.mm) / 1000);
         const colF1Above = colMap.get(`1_${f.i}_${f.j}`) || null;
         const pedDbM = pMainDiaM;

@@ -697,3 +697,14 @@
   - `node --check sw.js render/rebar-3d.js render/svg-sheet.js`, `cmp -s index.html RC_Plan_Pro_v11.18.html` → passed, `0` ES modules.
   - Playwright Desktop `1280×800` + Mobile `390×844` (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), overflow `1280/1280` & `390/390`, `clearGapY: 300px` on mobile, all overlap checks `false`.
   - Screenshots `v1118_desktop_f1_section_aa.png` & `v1118_mobile_f1_section_aa.png` visually confirmed.
+
+## 2027-01-02 — Align 3D F1 1-Pile Footing Geometry with Approved Section A-A (`v11.19`, `schemaVersion: 211`)
+- **Status:** Completed on `v11.19` (bumped forward from `v11.18` `33b2087`; `schemaVersion` bumped monotonically `210 → 211`; `calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered (`render/rebar-3d.js`, `index.html`, `RC_Plan_Pro_v11.19.html`, `sw.js`, `manifest.json`, `render/svg-sheet.js`):**
+  1. **Raised 3D Blue Full Cage (`footCage`, `#1D4ED8`):** Elevated bottom mat cleanly above the 25 cm embedded pile head (`yBotClamp = yFootBot + pileEmbedM + 0.015 + dBarM/2` → `-1.529 m` vs `pileTopY = -1.550 m`), eliminating all bars passing through the solid pile head while keeping top inward 90° hooks inside cover (`maxY = -1.281 m`).
+  2. **5 Compact Orange Perimeter Ties (`footTieF1`, `#EA580C`):** Distributed 5 closed rectangular ties evenly strictly along the raised cage height (`yBotZ + 0.012` to `yTopZ - 0.012`) wrapping outside the blue cage.
+  3. **Clear Green Column Starters (`#16A34A`) & Purple Dowels (`#9333EA`):** Seated green starter bars cleanly above the raised blue Z-mat (`minY = -1.495 m`) with outward 90° hooks inside the cage, and positioned purple visual-only `12D` pile dowels tightly inside the pile core (`dowelOff = 0.042 m`) rising to upper-mid cage (`maxY = -1.362 m`, cleanly separated from starters and top mat, zero BOQ impact).
+- **Verified By:**
+  - `node --check sw.js render/rebar-3d.js render/svg-sheet.js`, `cmp -s index.html RC_Plan_Pro_v11.19.html` → passed, `0` ES modules.
+  - Playwright Desktop `1280×800` + Mobile `390×844` (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), overflow `1280/1280` & `390/390`, 3D Y-elevation check confirmed (`footCage -1.529..-1.281`, `column -1.495..0.640`, `pileDowel -1.850..-1.362`).
+  - Side-by-side 3D + Section A-A close-up screenshots `v1119_desktop_f1_3d_match.png` & `v1119_mobile_f1_3d_match.png` visually confirmed.
