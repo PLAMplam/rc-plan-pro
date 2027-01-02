@@ -53,6 +53,7 @@
     showMainBars: true,
     showStirrups: true,
     showSlabMesh: true,
+    showPileDowels: true,
     showHookInspect: false,
     slabDefaultApplied: false,
     camPreset: 'iso',
@@ -1858,6 +1859,7 @@
     const showMainBars = opts.showMainBars !== false;
     const showStirrups = opts.showStirrups !== false;
     const showSlabMesh = opts.showSlabMesh !== false;
+    const showPileDowels = opts.showPileDowels !== false;
     const light = opts.light !== undefined ? opts.light : _r3dIsLightTheme();
     const radialSegs = opts.radialSegs || (window.innerWidth < 768 ? 6 : 8);
 
@@ -2035,6 +2037,7 @@
         const bb = data.bentBars[i];
         if (bb.group === 'stirrup' && !showStirrups) continue;
         if (bb.group === 'slab' && !showSlabMesh) continue;
+        if (bb.group === 'pileDowel' && !showPileDowels) continue;
         if (!bentBuckets.has(bb.key)) bentBuckets.set(bb.key, []);
         bentBuckets.get(bb.key).push(bb);
       }
@@ -2531,6 +2534,7 @@
       showMainBars: r3dState.showMainBars,
       showStirrups: r3dState.showStirrups,
       showSlabMesh: r3dState.showSlabMesh,
+      showPileDowels: r3dState.showPileDowels,
       light
     });
     r3dState.mainScene.add(built.root);
@@ -2783,10 +2787,12 @@
     const cbMain = document.getElementById('r3d-chk-main');
     const cbStir = document.getElementById('r3d-chk-stir');
     const cbSlab = document.getElementById('r3d-chk-slab');
+    const cbDowel = document.getElementById('r3d-chk-dowel');
     if (cbConc) r3dState.showConcrete = cbConc.checked;
     if (cbMain) r3dState.showMainBars = cbMain.checked;
     if (cbStir) r3dState.showStirrups = cbStir.checked;
     if (cbSlab) r3dState.showSlabMesh = cbSlab.checked;
+    if (cbDowel) r3dState.showPileDowels = cbDowel.checked;
     _r3dRebuildMainModel();
   }
 

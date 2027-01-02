@@ -632,3 +632,11 @@
     - `runInternalSelfAudit()` → `4/4 passed`, `calculateBOQ()` → `6,684.578 kg` / `65.499 m³` (`0.00` diff).
     - Spread footing (`272` continuous `footing` bent bars) + synthetic `F3` 3-pile cap (`3` piles, `21` clipped `footing` bent bars, `12` visual-only `pileDowel` markers).
     - Visual close-ups (`v1112_desktop_spread_footing_closeup.png`, `v1112_desktop_f3_tricaps_closeup.png`) confirmed crisp `rCL` bends, zero Z-fighting, proper hoop clearance, and clean `F3` triangular geometry.
+
+## 2027-01-01 — Toggleable Visual-Only Pile Dowel Overlay (`v11.13`, `schemaVersion: 205`)
+- **Status:** Completed on `v11.13` (bumped forward from `v11.12` `4752ab1`; `calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered:**
+  - Added `#r3d-chk-dowel` (`Dowel เข็ม`) checkbox inside `#r3d-layers` wired to `r3dState.showPileDowels` (`render/rebar-3d.js`, `index.html`) so the sky-blue visual-only `pileDowel` overlay can be toggled ON/OFF cleanly without affecting structural footing mats or `calculateBOQ()`.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js`, `cmp -s index.html RC_Plan_Pro_v11.13.html` → passed.
+  - Playwright: `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), synthetic `F3` toggle ON→OFF→ON: `258 → 246 → 258` (`diff: 12`), `0` console/page errors.
