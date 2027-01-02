@@ -682,12 +682,12 @@
           const dDowelM = dowelMm / 1000;
           const dowelRCL = (dDowelM <= 0.016 ? 3.0 : 4.0) * dDowelM + dDowelM * 0.5;
           const dowelHook12d = Math.max(0.12, 12 * dDowelM);
-          const dowelOff = (pCount === 1) ? Math.max(0.026, pDia * 0.19) : Math.max(0.032, pDia * 0.28);
+          const dowelOff = (pCount === 1) ? Math.max(0.024, pDia * 0.165) : Math.max(0.032, pDia * 0.28);
           const dowelEmbedIntoPile = 0.30;
           const yF1CageBase = yFootBot + pileEmbedM + 0.015;
           const yF1CageTop = yFootTop - covSide - dDowelM * 0.5;
           const dowelTopY = (pCount === 1)
-            ? Math.max(pTopY + 0.12, Math.min(yF1CageTop - 0.065, yF1CageBase + Math.max(0.12, (yF1CageTop - yF1CageBase) * 0.68)))
+            ? Math.max(pTopY + 0.12, Math.min(yF1CageTop - 0.068, yF1CageBase + Math.max(0.12, (yF1CageTop - yF1CageBase) * 0.66)))
             : Math.min(yFootTop - covSide - dDowelM * 0.5, pTopY + Math.max(0.18, d - pileEmbedM - covSide - 0.02));
           const dowelBotY = Math.max(pBotY + 0.06, pTopY - dowelEmbedIntoPile);
           const dowelHookLen = Math.min(dowelHook12d, Math.max(0.08, Math.min(w, l) * 0.26));
@@ -731,11 +731,11 @@
           const ringDiaMm = (typeof BAR_DIA_MM !== 'undefined' && BAR_DIA_MM[bk.ringDia]) || 12;
           const dBarM = barDiaMm / 1000;
           const dRingM = ringDiaMm / 1000;
-          const rCLBar = ((dBarM <= 0.016 ? 3.0 : 4.0) * dBarM) + dBarM * 0.5;
-          const hoopGap = dBarM * 0.5 + dRingM * 0.5 + 0.003;
+          const rCLBar = ((dBarM <= 0.016 ? 2.5 : 3.5) * dBarM) + dBarM * 0.5;
+          const hoopGap = dBarM * 0.5 + dRingM * 0.5 + 0.001; // v11.20: snug wrap with zero corner flare
           const halfClearW = Math.max(0.10, (w - 2 * covSide) / 2 - dBarM * 0.5 - hoopGap);
           const halfClearL = Math.max(0.10, (l - 2 * covSide) / 2 - dBarM * 0.5 - hoopGap);
-          // v11.19: Raise full cage bottom mat cleanly ABOVE embedded pile head (matching Section A-A, zero collision with pile head)
+          // v11.20: Raise full cage bottom mat cleanly ABOVE embedded pile head (matching Section A-A, zero collision with pile head)
           const yTopClamp = yFootTop - covSide - dBarM * 0.5;
           const yBotClamp = Math.min(
             yTopClamp - 0.14,
@@ -774,10 +774,11 @@
               [fx + xOff, yTopZ, fz + halfClearL - tipZ]
             ], barDiaMm, 'footCage', rCLBar);
           }
-          // v11.19: 5 Horizontal perimeter confining ties (F1d) — ORANGE #EA580C distributed strictly along the raised cage height
+          // v11.20: 5 Horizontal perimeter confining ties (F1d) — ORANGE #EA580C hugging the straight vertical cage legs with zero corner flare
           const rCnt = 5;
-          const yTieMin = yBotZ + 0.012;
-          const yTieMax = yTopZ - 0.012;
+          const yTieInset = Math.min(0.024, Math.max(0.018, rCLBar * 0.58));
+          const yTieMin = yBotZ + yTieInset;
+          const yTieMax = yTopZ - yTieInset;
           for (let r = 0; r < rCnt; r++) {
             const yr = yTieMin + ((yTieMax - yTieMin) * r) / Math.max(1, rCnt - 1);
             pushClosedRectH(fx, yr, fz, 2 * (halfClearW + hoopGap), 2 * (halfClearL + hoopGap), ringDiaMm, 'footTieF1');
@@ -974,9 +975,14 @@
           const dirX = bendInward ? (ox >= 0 ? -1 : 1) : (ox >= 0 ? 1 : -1);
           const dirZ = bendInward ? (oz >= 0 ? -1 : 1) : (oz >= 0 ? 1 : -1);
           const yHk = yMatSeat + (bendInward ? (idx % 2) * 0.016 : 0);
-          const hkTip = (Math.abs(ox) >= Math.abs(oz))
-            ? [fx + ox + dirX * effHookX, yHk, fz + oz]
-            : [fx + ox, yHk, fz + oz + dirZ * effHookZ];
+          const hkTip = isF1Cage
+            ? (() => {
+                const radLen = Math.min(effHookX, effHookZ) * Math.SQRT1_2;
+                return [fx + ox + dirX * radLen, yHk, fz + oz + dirZ * radLen];
+              })()
+            : ((Math.abs(ox) >= Math.abs(oz))
+                ? [fx + ox + dirX * effHookX, yHk, fz + oz]
+                : [fx + ox, yHk, fz + oz + dirZ * effHookZ]);
           // Continuous filleted pedestal starter bar: 90-deg bottom hook -> vertical -> 1:6 diagonal crank -> 40d lap
           pushBentBar([
             hkTip,

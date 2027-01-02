@@ -708,3 +708,13 @@
   - `node --check sw.js render/rebar-3d.js render/svg-sheet.js`, `cmp -s index.html RC_Plan_Pro_v11.19.html` → passed, `0` ES modules.
   - Playwright Desktop `1280×800` + Mobile `390×844` (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), overflow `1280/1280` & `390/390`, 3D Y-elevation check confirmed (`footCage -1.529..-1.281`, `column -1.495..0.640`, `pileDowel -1.850..-1.362`).
   - Side-by-side 3D + Section A-A close-up screenshots `v1119_desktop_f1_3d_match.png` & `v1119_mobile_f1_3d_match.png` visually confirmed.
+
+## 2027-01-02 — Tighten F1 3D Orange Ties (Zero Corner Flare) & Radial Starters/Dowels for Iso/Front/Side (`v11.20`, `schemaVersion: 212`)
+- **Status:** Completed on `v11.20` (bumped forward from `v11.19` `228bac4`; `schemaVersion` bumped monotonically `211 → 212`; `calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered (`render/rebar-3d.js`, `index.html`, `RC_Plan_Pro_v11.20.html`, `sw.js`, `manifest.json`, `render/svg-sheet.js`):**
+  1. **Snug 5 Orange `F1d` Ties with Zero Corner Flare:** Tightened `hoopGap` (`dBarM/2 + dRingM/2 + 0.001`), reduced `rCLBar` bend radius to `2.5d + d/2`, and inset all 5 `footTieF1` rings strictly onto the straight vertical legs (`yTieMin = yBotZ + yTieInset` → `-1.496 m` to `-1.314 m`) so every tie hugs the blue cage flush with zero flared corners.
+  2. **Clear `Iso` / `Front` / `Side` Separation of Green Starters & Purple `12D` Dowels:** Bent 1-pile `F1` green column starter hooks radially outward at 45° above the raised blue mat (`minY = -1.495 m`) and tightened purple visual-only `12D` dowels inside the pile core (`dowelOff = 0.165*pDia`, `maxY = -1.367 m`) so both sets and the 25 cm pile head embedment read cleanly from `Iso`, `Front`, and `Side` views.
+- **Verified By:**
+  - `node --check sw.js render/rebar-3d.js render/svg-sheet.js`, `cmp -s index.html RC_Plan_Pro_v11.20.html` → passed, `0` ES modules.
+  - Playwright Desktop `1280×800` (`Iso`, `Front`, `Side`) + Mobile `390×844` (`Iso`) (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), overflow `1280/1280` & `390/390`.
+  - Screenshots `v1120_desktop_f1_iso.png`, `v1120_desktop_f1_front.png`, `v1120_desktop_f1_side.png`, and `v1120_mobile_f1_iso.png` visually confirmed.
