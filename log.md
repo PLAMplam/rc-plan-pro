@@ -800,3 +800,12 @@
   - `cmp -s index.html RC_Plan_Pro_v11.27.html` → identical; `node --check` passed; `0` ES modules.
   - `runInternalSelfAudit()` → `4/4`; `calculateBOQ()` → `6,684.578 kg / 65.499 m³` (`0.00` diff).
   - Playwright (`1280×800`) → `click_f3_btn` (`bodyOpen: true, barVisible: true, isF3: true, dowelHasDB16: true`), `whole_bldg_with_f3` (`barVisible: true, hasF3: true, l1: 6, l2: 6, l3: 6`), `cacheAfterExit: { cylGeos: 0, elbowGeos: 0, mats: 0 }`, `0` errors.
+
+## 2027-01-02 — v11.27.1 (`sw.js: rc-plan-pro-v11.27.1`): 2D CAD Plan F3 Chamfered-Hex & Label Sync
+- **Status:** Completed on `v11.27` (`calculateBOQ()` unchanged at `6,684.578 kg / 65.499 m³`, `0.00` diff; F1 `v11.25` geometry untouched; zero ES modules).
+- **Changes:**
+  - `index.html` ↔ `RC_Plan_Pro_v11.27.html`: synced 2D CAD Plan outline for `F3` / 3-pile footings to draw the exact E.K. DESIGN chamfered-equilateral-triangle hex (`2.59 × 2.24 × 0.90 m`), 3 equilateral I-pile markers (`I-0.40`, `S = 1.20 m`), and updated 2D spec label (`แผ่พัด 3 ทาง 3×(6-DB25) | รัดรอบ 1-DB16 | Dowel 4-DB16`) instead of the stale `1.40×1.30` box/label (strictly visual-only on 2D canvas, zero BOQ impact).
+  - Bumped `sw.js` `CACHE_NAME` to `rc-plan-pro-v11.27.1` and 3D script query strings to `?v=11.27.1`, updated `manifest.json`.
+- **Verified By:**
+  - `cmp -s index.html RC_Plan_Pro_v11.27.html` → identical; `node --check` passed; `0` ES modules; `runInternalSelfAudit()` → `4/4`; `calculateBOQ()` → `6,684.578 kg / 65.499 m³` (`0.00` diff).
+  - Playwright (`1280×800`): 2D CAD Plan F3 chamfered-hex + 3 piles + E.K. DESIGN label captured (`v1127_2d_plan_f3.png`); 3D whole-building (`hasF3: true, barVisible: true`) & isolated F3 (`isoOk: true, barStillVisible: true`), `cacheAfterExit: { cylGeos: 0, elbowGeos: 0, mats: 0 }`, `0` errors.

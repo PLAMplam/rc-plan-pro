@@ -1,7 +1,7 @@
 {
   "name": "RC Plan Pro",
   "short_name": "RC Plan Pro",
-  "description": "RC Plan Pro v11.27 — 3D Rebar Studio Rebar-Layer Selector (F1 + Standalone F3 3-Pile Chamfered-Hex 3-Way Fan 6-DB25 Layers 1/2/3, 1-DB16 Tie, 4-DB16 Dowels) synced with Legend & Section A-A, Reinforced Concrete Structural CAD, BIM Model Sanity Strip, 3D Analysis Layers, Synced Beam Inspector, Steel Roof Framing, Rebar Shop Drawing & ปร.4/ปร.5",
+  "description": "RC Plan Pro v11.27 — 2D CAD Plan + 3D Rebar Studio F3 3-Pile Chamfered-Hex 3-Way Fan (6-DB25 Layers 1/2/3, 1-DB16 Tie, 4-DB16 Dowels) + Rebar-Layer Selector synced with Legend & Section A-A, Reinforced Concrete Structural CAD, BIM Model Sanity Strip, 3D Analysis Layers, Synced Beam Inspector, Steel Roof Framing, Rebar Shop Drawing & ปร.4/ปร.5",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

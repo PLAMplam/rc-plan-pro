@@ -10226,30 +10226,90 @@
             y1: gy + Math.max(wp / 2, lp / 2, 26) + 34
           });
 
+          const isF3Fan = (String(f.tag || '').toUpperCase() === 'F3' || Number(f.pileCount) === 3);
+          const F3_HEX_2D = [
+            [-0.3465, -1.2930],
+            [ 0.3465, -1.2930],
+            [ 1.2930,  0.3465],
+            [ 0.9465,  0.9465],
+            [-0.9465,  0.9465],
+            [-1.2930,  0.3465]
+          ];
+          const F3_PILES_2D = [
+            [ 0.000, -0.693],
+            [-0.600,  0.346],
+            [ 0.600,  0.346]
+          ];
+          const dispW = isF3Fan ? 2.59 : w;
+          const dispL = isF3Fan ? 2.24 : l;
+          const dispD = isF3Fan ? 0.90 : d;
+          const dispShortSpec = isF3Fan
+            ? 'แผ่พัด 3 ทาง 3×(6-DB25) | รัดรอบ 1-DB16 | Dowel 4-DB16'
+            : det.shortSpec;
+
+          const drawHexPath2D = (padPx) => {
+            ctx.beginPath();
+            F3_HEX_2D.forEach(([hx, hy], idx) => {
+              const px = hx * scale;
+              const py = hy * scale;
+              const rr = Math.hypot(px, py) || 1;
+              const ex = padPx ? px * ((rr + padPx) / rr) : px;
+              const ey = padPx ? py * ((rr + padPx) / rr) : py;
+              if (idx === 0) ctx.moveTo(ex, ey);
+              else ctx.lineTo(ex, ey);
+            });
+            ctx.closePath();
+          };
+
           const drawFootingRect2D = (drawFailHalo = false) => {
             ctx.save();
             ctx.translate(gx, gy);
             if (rotRad) ctx.rotate(rotRad);
-            ctx.fillRect(-wp / 2, -lp / 2, wp, lp);
-            ctx.strokeRect(-wp / 2, -lp / 2, wp, lp);
-            if (drawFailHalo) {
-              ctx.strokeStyle = '#dc2626';
-              ctx.lineWidth = 2.2;
-              ctx.setLineDash([5, 3]);
-              ctx.strokeRect(-wp / 2 - 4, -lp / 2 - 4, wp + 8, lp + 8);
-              ctx.setLineDash([]);
-            }
-            if (isSelF) {
-              ctx.strokeStyle = '#0284c7';
-              ctx.lineWidth = 2.6;
-              ctx.setLineDash([4, 2]);
-              ctx.strokeRect(-wp / 2 - 6, -lp / 2 - 6, wp + 12, lp + 12);
-              ctx.setLineDash([]);
+            if (isF3Fan) {
+              drawHexPath2D(0);
+              ctx.fill();
+              ctx.stroke();
+              if (drawFailHalo) {
+                ctx.strokeStyle = '#dc2626';
+                ctx.lineWidth = 2.2;
+                ctx.setLineDash([5, 3]);
+                drawHexPath2D(4);
+                ctx.stroke();
+                ctx.setLineDash([]);
+              }
+              if (isSelF) {
+                ctx.strokeStyle = '#0284c7';
+                ctx.lineWidth = 2.6;
+                ctx.setLineDash([4, 2]);
+                drawHexPath2D(6);
+                ctx.stroke();
+                ctx.setLineDash([]);
+              }
+            } else {
+              ctx.fillRect(-wp / 2, -lp / 2, wp, lp);
+              ctx.strokeRect(-wp / 2, -lp / 2, wp, lp);
+              if (drawFailHalo) {
+                ctx.strokeStyle = '#dc2626';
+                ctx.lineWidth = 2.2;
+                ctx.setLineDash([5, 3]);
+                ctx.strokeRect(-wp / 2 - 4, -lp / 2 - 4, wp + 8, lp + 8);
+                ctx.setLineDash([]);
+              }
+              if (isSelF) {
+                ctx.strokeStyle = '#0284c7';
+                ctx.lineWidth = 2.6;
+                ctx.setLineDash([4, 2]);
+                ctx.strokeRect(-wp / 2 - 6, -lp / 2 - 6, wp + 12, lp + 12);
+                ctx.setLineDash([]);
+              }
             }
             ctx.restore();
           };
 
-          const lblOffY = Math.max(lp / 2, (Math.abs(f.rotDeg || 0) % 180 === 90 ? wp / 2 : lp / 2)) + 11;
+          const lblOffY = isF3Fan
+            ? (0.9465 * scale + 12)
+            : (Math.max(lp / 2, (Math.abs(f.rotDeg || 0) % 180 === 90 ? wp / 2 : lp / 2)) + 11);
+          const pileOffsets2D = isF3Fan ? F3_PILES_2D : getPileOffsets(f);
 
           if (activeOv === 'footingplan') {
             ctx.save();
@@ -10259,12 +10319,12 @@
             drawFootingRect2D(!isPass);
 
             const pDiaMatch = (f.pileSize || 'I-0.22').match(/(\d+(\.\d+)?)/);
-            const pileDim = pDiaMatch ? parseFloat(pDiaMatch[1]) : 0.22;
+            const pileDim = isF3Fan ? 0.40 : (pDiaMatch ? parseFloat(pDiaMatch[1]) : 0.22);
             const pPx = Math.max(10, pileDim * scale);
             ctx.save();
             ctx.translate(gx, gy);
             if (rotRad) ctx.rotate(rotRad);
-            getPileOffsets(f).forEach(([oxP, oyP]) => {
+            pileOffsets2D.forEach(([oxP, oyP]) => {
               const px = oxP * scale, py = oyP * scale;
               ctx.strokeStyle = '#dc2626';
               ctx.lineWidth = 1.1;
@@ -10282,11 +10342,13 @@
             ctx.fillText(`${f.tag}${(f.rotDeg || 0) ? ` (${f.rotDeg}°)` : ''}`, gx, gy + lblOffY);
             ctx.font = '8.5px monospace';
             ctx.fillStyle = '#334155';
-            ctx.fillText(`${w.toFixed(2)}×${l.toFixed(2)}×${d.toFixed(2)}`, gx, gy + lblOffY + 10);
+            ctx.fillText(`${dispW.toFixed(2)}×${dispL.toFixed(2)}×${dispD.toFixed(2)}`, gx, gy + lblOffY + 10);
             ctx.font = 'bold 8.5px monospace';
             ctx.fillStyle = isPass ? '#059669' : '#dc2626';
             const spCm = Math.round(det.botSpace * 100);
-            const specBrief = det.f1Basket ? `ตะกร้อ ${det.f1Basket.totalPerDir}-${det.f1Basket.barDia}#` : `${det.botBar}@${spCm}`;
+            const specBrief = isF3Fan
+              ? 'แผ่พัด 3×(6-DB25)'
+              : (det.f1Basket ? `ตะกร้อ ${det.f1Basket.totalPerDir}-${det.f1Basket.barDia}#` : `${det.botBar}@${spCm}`);
             ctx.fillText(`${specBrief} · ${isPass ? 'OK' : (fc.isOver ? 'OVER' : 'FAIL')}`, gx, gy + lblOffY + 20);
             ctx.restore();
           } else if (activeOv === 'footingload') {
@@ -10309,8 +10371,8 @@
             ctx.translate(gx, gy);
             if (rotRad) ctx.rotate(rotRad);
             const pSizeMatch2D = String(f.pileSize || 'I-0.22').match(/(\d+(\.\d+)?)/);
-            const pDimPx2D = Math.max(8, (pSizeMatch2D ? parseFloat(pSizeMatch2D[1]) : 0.22) * scale);
-            getPileOffsets(f).forEach(([oxP, oyP]) => {
+            const pDimPx2D = Math.max(8, (isF3Fan ? 0.40 : (pSizeMatch2D ? parseFloat(pSizeMatch2D[1]) : 0.22)) * scale);
+            pileOffsets2D.forEach(([oxP, oyP]) => {
               const px2 = oxP * scale, py2 = oyP * scale;
               ctx.save();
               ctx.setLineDash([3, 2]);
@@ -10331,8 +10393,8 @@
               ctx.fillStyle = tagCol.stroke;
               ctx.font = 'bold 10px sans-serif';
               ctx.textAlign = 'center';
-              ctx.fillText(`${cfTag} (${w.toFixed(2)}×${l.toFixed(2)}×${d.toFixed(2)})`, gx, gy + lblOffY);
-              drawBeamBadgePill(det.shortSpec, gx, gy + lblOffY + 13, false, 'rgba(255,255,255,0.95)', '#0f172a');
+              ctx.fillText(`${cfTag} (${dispW.toFixed(2)}×${dispL.toFixed(2)}×${dispD.toFixed(2)})`, gx, gy + lblOffY);
+              drawBeamBadgePill(dispShortSpec, gx, gy + lblOffY + 13, false, 'rgba(255,255,255,0.95)', '#0f172a');
             } else if (activeOv === 'colload') {
               ctx.fillStyle = tagCol.stroke;
               ctx.font = 'bold 9.5px sans-serif';
@@ -10342,11 +10404,11 @@
               ctx.fillStyle = !isPass ? '#b91c1c' : '#0f172a';
               ctx.font = 'bold 10.5px sans-serif';
               ctx.textAlign = 'center';
-              ctx.fillText(`${cfTag} (${w.toFixed(2)}x${l.toFixed(2)})${(f.rotDeg || 0) ? ` ${f.rotDeg}°` : ''}`, gx, gy + lblOffY);
+              ctx.fillText(`${cfTag} (${dispW.toFixed(2)}x${dispL.toFixed(2)})${(f.rotDeg || 0) ? ` ${f.rotDeg}°` : ''}`, gx, gy + lblOffY);
 
               ctx.font = '9px monospace';
               ctx.fillStyle = isBW ? '#334155' : '#0369a1';
-              ctx.fillText(det.shortSpec, gx, gy + lblOffY + 10);
+              ctx.fillText(dispShortSpec, gx, gy + lblOffY + 10);
 
               ctx.font = 'bold 9.5px monospace';
               ctx.fillStyle = !isPass ? '#dc2626' : '#047857';
@@ -10362,7 +10424,7 @@
               const dd = Math.hypot(ftgPtsPx[oi].x - gx, ftgPtsPx[oi].y - gy);
               if (dd < minDistPx) minDistPx = dd;
             }
-            const botEl = ftgTopElev - d;
+            const botEl = ftgTopElev - dispD;
             const pcEl = botEl - 0.05;
             if (minDistPx >= 72) {
               const elevTxt = (minDistPx >= 115)
@@ -23824,8 +23886,8 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
-  <script src="render/footing-rebar.js?v=11.27"></script>
-  <script src="render/rebar-3d.js?v=11.27"></script>
+  <script src="render/footing-rebar.js?v=11.27.1"></script>
+  <script src="render/rebar-3d.js?v=11.27.1"></script>
 </body>
 </html>
 
