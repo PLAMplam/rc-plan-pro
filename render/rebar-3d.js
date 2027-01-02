@@ -2759,56 +2759,70 @@
     const pileFill = light ? '#cbd5e1' : '#475569';
     const pedFill = light ? '#f1f5f9' : '#1e293b';
 
-    // Geometry in SVG units (viewBox 0 0 318 228)
-    const fx0 = 62, fy0 = 56, fw = 110, fh = 84;
+    // Geometry in SVG units (viewBox 0 0 346 214)
+    const fx0 = 78, fy0 = 52, fw = 104, fh = 86;
+    const fx1 = fx0 + fw;
     const fcx = fx0 + fw * 0.5;
     const fBotY = fy0 + fh;
-    const leanH = 10, sandH = 16;
-    const pedW = 34, pedH = 26;
+    const leanH = 10, sandH = 14;
+    const pedW = 32, pedH = 20;
     const pileW = 28;
-    const embFrac = Math.min(0.62, Math.max(0.28, embedM / Math.max(0.30, d)));
+    const pileL = fcx - pileW * 0.5, pileR = fcx + pileW * 0.5;
+    const embFrac = Math.min(0.46, Math.max(0.28, embedM / Math.max(0.30, d)));
     const pileTopY = fBotY - Math.round(fh * embFrac);
-    const pileBotY = fBotY + leanH + sandH + 22;
+    const pileBotY = fBotY + leanH + sandH + 18;
 
-    // Rebar cage bounds (inside cover)
-    const cx0 = fx0 + 11, cx1 = fx0 + fw - 11;
-    const cy0 = fy0 + 11, cy1 = fBotY - 11;
-    const rCnt = Math.max(3, Math.min(5, parseInt(tieSpec, 10) || 4));
+    // Rebar cage bounds (inside cover, bottom mat seated cleanly ABOVE pile head)
+    const cx0 = fx0 + 10, cx1 = fx1 - 10;
+    const cy0 = fy0 + 9, cy1 = fBotY - 9;
+    const matY = pileTopY - 5; // Main bottom mat strictly above pile cut-off
+    const startHookY = matY - 5; // Column starter 90° hooks resting cleanly above bottom mat
+    const dowelTopY = Math.max(cy0 + 11, Math.min(startHookY - 12, cy0 + 13));
+
+    const rCnt = Math.max(3, Math.min(5, parseInt(tieSpec, 10) || 5));
     let tieLines = '';
+    let tieLeaderY = Math.round((cy0 + cy1) * 0.5);
     for (let i = 0; i < rCnt; i++) {
-      const ty = cy0 + 8 + ((cy1 - cy0 - 16) * i) / Math.max(1, rCnt - 1);
-      tieLines += `<line x1="${cx0 - 4}" y1="${ty.toFixed(1)}" x2="${cx1 + 4}" y2="${ty.toFixed(1)}" stroke="#EA580C" stroke-width="1.5" stroke-dasharray="4 2"/>`;
-      tieLines += `<circle cx="${cx0 - 4}" cy="${ty.toFixed(1)}" r="2.2" fill="#EA580C"/>`;
-      tieLines += `<circle cx="${cx1 + 4}" cy="${ty.toFixed(1)}" r="2.2" fill="#EA580C"/>`;
+      const ty = cy0 + 6 + ((cy1 - cy0 - 12) * i) / Math.max(1, rCnt - 1);
+      if (i === rCnt - 2) tieLeaderY = Math.round(ty);
+      if (ty < pileTopY - 1) {
+        tieLines += `<line x1="${cx0 - 4}" y1="${ty.toFixed(1)}" x2="${cx1 + 4}" y2="${ty.toFixed(1)}" stroke="#EA580C" stroke-width="1.4" stroke-dasharray="4 2"/>`;
+      } else {
+        // Confining ring wraps OUTSIDE the embedded pile head (does not pierce pile hatch)
+        tieLines += `<line x1="${cx0 - 4}" y1="${ty.toFixed(1)}" x2="${pileL - 2}" y2="${ty.toFixed(1)}" stroke="#EA580C" stroke-width="1.4" stroke-dasharray="3.5 2"/>`;
+        tieLines += `<line x1="${pileR + 2}" y1="${ty.toFixed(1)}" x2="${cx1 + 4}" y2="${ty.toFixed(1)}" stroke="#EA580C" stroke-width="1.4" stroke-dasharray="3.5 2"/>`;
+      }
+      tieLines += `<circle cx="${cx0 - 4}" cy="${ty.toFixed(1)}" r="2.1" fill="#EA580C"/>`;
+      tieLines += `<circle cx="${cx1 + 4}" cy="${ty.toFixed(1)}" r="2.1" fill="#EA580C"/>`;
     }
 
-    // Bottom mat cross-section dots (blue)
+    // Bottom mat cross-section dots (blue, resting cleanly on matY above pile head)
     let botDots = '';
     for (let i = 0; i < 6; i++) {
       const dx = cx0 + 6 + ((cx1 - cx0 - 12) * i) / 5;
-      botDots += `<circle cx="${dx.toFixed(1)}" cy="${(cy1 - 2).toFixed(1)}" r="1.9" fill="#1D4ED8"/>`;
+      botDots += `<circle cx="${dx.toFixed(1)}" cy="${(matY - 2).toFixed(1)}" r="1.8" fill="#1D4ED8"/>`;
     }
 
-    const callX = 194;
+    const callX = 210;
     const mkLeader = (x1, y1, y2, col, line1, line2) =>
-      `<polyline points="${x1},${y1} ${callX - 8},${y2} ${callX},${y2}" fill="none" stroke="${col}" stroke-width="1.2"/>` +
+      `<polyline points="${x1},${y1} ${callX - 8},${y2} ${callX},${y2}" fill="none" stroke="${col}" stroke-width="1.15"/>` +
       `<circle cx="${x1}" cy="${y1}" r="2" fill="${col}"/>` +
-      `<text x="${callX + 4}" y="${y2 - 2}" fill="${col}" font-size="8.6" font-weight="700" font-family="sans-serif">${line1}</text>` +
-      `<text x="${callX + 4}" y="${y2 + 8}" fill="${muted}" font-size="7.6" font-family="monospace">${line2}</text>`;
+      `<text x="${callX + 4}" y="${y2 - 2}" fill="${col}" font-size="8.5" font-weight="700" font-family="sans-serif">${line1}</text>` +
+      `<text x="${callX + 4}" y="${y2 + 8}" fill="${muted}" font-size="7.4" font-family="monospace">${line2}</text>`;
 
     return (
-      `<svg viewBox="0 0 326 232" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block;height:auto;background:${bg};border-radius:6px;">` +
-        // Top width dimensions (W/2 + W/2, total W)
-        `<line x1="${fx0}" y1="15" x2="${fx0 + fw}" y2="15" stroke="${dimCol}" stroke-width="0.9"/>` +
-        `<line x1="${fx0}" y1="11" x2="${fx0}" y2="19" stroke="${dimCol}" stroke-width="0.9"/>` +
-        `<line x1="${fx0 + fw}" y1="11" x2="${fx0 + fw}" y2="19" stroke="${dimCol}" stroke-width="0.9"/>` +
-        `<text x="${fcx}" y="11" text-anchor="middle" fill="${fg}" font-size="8.5" font-weight="700" font-family="monospace">${wStr} m</text>` +
-        `<line x1="${fx0}" y1="26" x2="${fx0 + fw}" y2="26" stroke="${dimCol}" stroke-width="0.8"/>` +
-        `<line x1="${fx0}" y1="23" x2="${fx0}" y2="29" stroke="${dimCol}" stroke-width="0.8"/>` +
-        `<line x1="${fcx}" y1="23" x2="${fcx}" y2="29" stroke="${dimCol}" stroke-width="0.8"/>` +
-        `<line x1="${fx0 + fw}" y1="23" x2="${fx0 + fw}" y2="29" stroke="${dimCol}" stroke-width="0.8"/>` +
-        `<text x="${fx0 + fw * 0.25}" y="23" text-anchor="middle" fill="${muted}" font-size="7.5" font-family="monospace">${halfWStr}</text>` +
-        `<text x="${fx0 + fw * 0.75}" y="23" text-anchor="middle" fill="${muted}" font-size="7.5" font-family="monospace">${halfWStr}</text>` +
+      `<svg viewBox="0 0 346 214" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block;height:auto;background:${bg};border-radius:6px;">` +
+        // Top width dimensions (total W + W/2 | W/2)
+        `<line x1="${fx0}" y1="13" x2="${fx1}" y2="13" stroke="${dimCol}" stroke-width="0.9"/>` +
+        `<line x1="${fx0}" y1="9" x2="${fx0}" y2="17" stroke="${dimCol}" stroke-width="0.9"/>` +
+        `<line x1="${fx1}" y1="9" x2="${fx1}" y2="17" stroke="${dimCol}" stroke-width="0.9"/>` +
+        `<text x="${fcx}" y="10" text-anchor="middle" fill="${fg}" font-size="8.4" font-weight="700" font-family="monospace">${wStr} m</text>` +
+        `<line x1="${fx0}" y1="24" x2="${fx1}" y2="24" stroke="${dimCol}" stroke-width="0.8"/>` +
+        `<line x1="${fx0}" y1="21" x2="${fx0}" y2="27" stroke="${dimCol}" stroke-width="0.8"/>` +
+        `<line x1="${fcx}" y1="21" x2="${fcx}" y2="27" stroke="${dimCol}" stroke-width="0.8"/>` +
+        `<line x1="${fx1}" y1="21" x2="${fx1}" y2="27" stroke="${dimCol}" stroke-width="0.8"/>` +
+        `<text x="${fx0 + fw * 0.25}" y="21" text-anchor="middle" fill="${muted}" font-size="7.3" font-family="monospace">${halfWStr}</text>` +
+        `<text x="${fx0 + fw * 0.75}" y="21" text-anchor="middle" fill="${muted}" font-size="7.3" font-family="monospace">${halfWStr}</text>` +
 
         // Pedestal stub
         `<rect x="${fcx - pedW * 0.5}" y="${fy0 - pedH}" width="${pedW}" height="${pedH}" fill="${pedFill}" stroke="${fg}" stroke-width="1.2"/>` +
@@ -2817,55 +2831,71 @@
         // Lean concrete (0.05 m) & Compacted Sand Bed (0.10 m)
         `<rect x="${fx0 - 8}" y="${fBotY}" width="${fw + 16}" height="${leanH}" fill="${leanFill}" stroke="${fg}" stroke-width="0.9"/>` +
         `<rect x="${fx0 - 8}" y="${fBotY + leanH}" width="${fw + 16}" height="${sandH}" fill="${sandFill}" stroke="${fg}" stroke-width="0.9"/>` +
-        // Pile stub embedded >= 15 cm inside footing
-        `<rect x="${fcx - pileW * 0.5}" y="${pileTopY}" width="${pileW}" height="${pileBotY - pileTopY}" fill="${pileFill}" fill-opacity="0.72" stroke="${fg}" stroke-width="1.2"/>` +
+        // Pile stub embedded >= 15 cm inside footing (solid hatch with clear cut-off cap)
+        `<rect x="${pileL}" y="${pileTopY}" width="${pileW}" height="${pileBotY - pileTopY}" fill="${pileFill}" fill-opacity="0.82" stroke="${fg}" stroke-width="1.2"/>` +
         `<line x1="${fcx - 5}" y1="${pileTopY}" x2="${fcx - 5}" y2="${pileBotY}" stroke="${muted}" stroke-width="0.7"/>` +
         `<line x1="${fcx + 5}" y1="${pileTopY}" x2="${fcx + 5}" y2="${pileBotY}" stroke="${muted}" stroke-width="0.7"/>` +
-        // Cut-off line marker
-        `<line x1="${fx0 - 4}" y1="${pileTopY}" x2="${fcx - pileW * 0.5 - 2}" y2="${pileTopY}" stroke="#10b981" stroke-width="0.9" stroke-dasharray="3 2"/>` +
+        `<line x1="${pileL}" y1="${pileTopY}" x2="${pileR}" y2="${pileTopY}" stroke="${fg}" stroke-width="1.4"/>` +
 
-        // 1) Blue Full Cage (#1D4ED8)
-        `<path d="M ${cx0 + 18} ${cy0} L ${cx0} ${cy0} L ${cx0} ${cy1} L ${cx1} ${cy1} L ${cx1} ${cy0} L ${cx1 - 18} ${cy0}" fill="none" stroke="#1D4ED8" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>` +
+        // 1) Blue Full Cage (#1D4ED8): top hooks + full-height perimeter side legs + bottom mat seated ABOVE pile head
+        `<path d="M ${cx0 + 16} ${cy0} L ${cx0} ${cy0} L ${cx0} ${cy1} L ${pileL - 4} ${cy1}" fill="none" stroke="#1D4ED8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>` +
+        `<path d="M ${cx1 - 16} ${cy0} L ${cx1} ${cy0} L ${cx1} ${cy1} L ${pileR + 4} ${cy1}" fill="none" stroke="#1D4ED8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>` +
+        `<line x1="${cx0}" y1="${matY}" x2="${cx1}" y2="${matY}" stroke="#1D4ED8" stroke-width="2.4" stroke-linecap="round"/>` +
         botDots +
         // 2) Orange outside perimeter ties F1d (#EA580C)
         tieLines +
-        // 3) Green column starter bars (#16A34A)
-        `<path d="M ${fcx - 21} ${cy1 - 5} L ${fcx - 10} ${cy1 - 5} L ${fcx - 10} ${fy0 - pedH + 2}" fill="none" stroke="#16A34A" stroke-width="2.1" stroke-linejoin="round"/>` +
-        `<path d="M ${fcx + 21} ${cy1 - 5} L ${fcx + 10} ${cy1 - 5} L ${fcx + 10} ${fy0 - pedH + 2}" fill="none" stroke="#16A34A" stroke-width="2.1" stroke-linejoin="round"/>` +
-        // 4) Purple visual-only pile dowel bars (#9333EA)
-        `<path d="M ${fcx - 7} ${pileTopY + 18} L ${fcx - 7} ${cy0 + 14} L ${fcx - 23} ${cy0 + 14}" fill="none" stroke="#9333EA" stroke-width="1.8" stroke-dasharray="3 1.5" stroke-linejoin="round"/>` +
-        `<path d="M ${fcx + 7} ${pileTopY + 18} L ${fcx + 7} ${cy0 + 14} L ${fcx + 23} ${cy0 + 14}" fill="none" stroke="#9333EA" stroke-width="1.8" stroke-dasharray="3 1.5" stroke-linejoin="round"/>` +
+        // 3) Green column starter bars (#16A34A) terminating cleanly ABOVE blue bottom mat (clear of pile head)
+        `<path d="M ${fcx - 25} ${startHookY} L ${fcx - 11} ${startHookY} L ${fcx - 11} ${fy0 - pedH + 2}" fill="none" stroke="#16A34A" stroke-width="2.0" stroke-linejoin="round"/>` +
+        `<path d="M ${fcx + 25} ${startHookY} L ${fcx + 11} ${startHookY} L ${fcx + 11} ${fy0 - pedH + 2}" fill="none" stroke="#16A34A" stroke-width="2.0" stroke-linejoin="round"/>` +
+        // 4) Purple visual-only pile dowel bars (#9333EA) emerging from inside pile core with 12D bends
+        `<path d="M ${fcx - 5} ${pileTopY + 18} L ${fcx - 5} ${dowelTopY} L ${fcx - 22} ${dowelTopY}" fill="none" stroke="#9333EA" stroke-width="1.7" stroke-dasharray="3 1.5" stroke-linejoin="round"/>` +
+        `<path d="M ${fcx + 5} ${pileTopY + 18} L ${fcx + 5} ${dowelTopY} L ${fcx + 22} ${dowelTopY}" fill="none" stroke="#9333EA" stroke-width="1.7" stroke-dasharray="3 1.5" stroke-linejoin="round"/>` +
 
-        // Left vertical dimensions: d, embed >= 15cm, lean 0.05, sand 0.10
-        `<line x1="46" y1="${fy0}" x2="46" y2="${fBotY}" stroke="${dimCol}" stroke-width="0.9"/>` +
-        `<line x1="43" y1="${fy0}" x2="49" y2="${fy0}" stroke="${dimCol}" stroke-width="0.9"/>` +
-        `<line x1="43" y1="${fBotY}" x2="49" y2="${fBotY}" stroke="${dimCol}" stroke-width="0.9"/>` +
-        `<text x="41" y="${fy0 + fh * 0.5 + 3}" text-anchor="end" fill="${fg}" font-size="8.2" font-weight="700" font-family="monospace">${dStr}</text>` +
-        `<text x="41" y="${fy0 + 4}" text-anchor="end" fill="${muted}" font-size="7.2" font-family="monospace">T</text>` +
-        `<text x="41" y="${fBotY - 2}" text-anchor="end" fill="${muted}" font-size="7.2" font-family="monospace">B</text>` +
-        // Embedment callout
-        `<text x="41" y="${pileTopY + 3}" text-anchor="end" fill="#059669" font-size="7.1" font-weight="700" font-family="monospace">≥${embedCm}cm</text>` +
-        // Lean / Sand labels
-        `<line x1="46" y1="${fBotY}" x2="46" y2="${fBotY + leanH}" stroke="${dimCol}" stroke-width="0.8"/>` +
-        `<text x="41" y="${fBotY + leanH - 1}" text-anchor="end" fill="${muted}" font-size="7.0" font-family="monospace">0.05</text>` +
-        `<line x1="46" y1="${fBotY + leanH}" x2="46" y2="${fBotY + leanH + sandH}" stroke="${dimCol}" stroke-width="0.8"/>` +
-        `<text x="41" y="${fBotY + leanH + sandH - 3}" text-anchor="end" fill="${muted}" font-size="7.0" font-family="monospace">0.10</text>` +
-        `<text x="${fcx}" y="${pileBotY + 12}" text-anchor="middle" fill="${muted}" font-size="7.6" font-family="monospace">${String(target.pileSize || 'I-0.22')} • ฝัง ${embedCm} ซม.</text>` +
+        // Outer-left vertical dimensions (x = 30): T, total depth d, B, lean 0.05, sand 0.10
+        `<line x1="30" y1="${fy0}" x2="30" y2="${fBotY}" stroke="${dimCol}" stroke-width="0.9"/>` +
+        `<line x1="27" y1="${fy0}" x2="33" y2="${fy0}" stroke="${dimCol}" stroke-width="0.9"/>` +
+        `<line x1="27" y1="${fBotY}" x2="33" y2="${fBotY}" stroke="${dimCol}" stroke-width="0.9"/>` +
+        `<text x="25" y="${fy0 + 4}" text-anchor="end" fill="${muted}" font-size="7.1" font-family="monospace">T</text>` +
+        `<text x="25" y="${fy0 + fh * 0.5 + 3}" text-anchor="end" fill="${fg}" font-size="8.0" font-weight="700" font-family="monospace">${dStr}</text>` +
+        `<text x="25" y="${fBotY - 2}" text-anchor="end" fill="${muted}" font-size="7.1" font-family="monospace">B</text>` +
+        `<line x1="30" y1="${fBotY}" x2="30" y2="${fBotY + leanH}" stroke="${dimCol}" stroke-width="0.8"/>` +
+        `<text x="25" y="${fBotY + leanH - 1}" text-anchor="end" fill="${muted}" font-size="6.9" font-family="monospace">0.05</text>` +
+        `<line x1="30" y1="${fBotY + leanH}" x2="30" y2="${fBotY + leanH + sandH}" stroke="${dimCol}" stroke-width="0.8"/>` +
+        `<text x="25" y="${fBotY + leanH + sandH - 2}" text-anchor="end" fill="${muted}" font-size="6.9" font-family="monospace">0.10</text>` +
 
-        // Right-side clean leader callouts for the 4 main rebar sets (non-overlapping with sub-base notes)
-        mkLeader(fcx + 10, fy0 - 12, 36, '#16A34A', 'เหล็กตอม่อ', 'Starter Bars') +
-        mkLeader(cx1, cy0 + 4, 66, '#1D4ED8', 'ตะกร้อเต็มลูก', cageSpec) +
-        mkLeader(cx1 + 4, cy0 + 26, 96, '#EA580C', 'ปลอกรัด F1d', tieSpec) +
-        mkLeader(fcx + 16, cy0 + 14, 126, '#9333EA', 'Dowel เข็ม', 'Visual-only 12D') +
-        // Sub-base material callouts with short ticks (clear gap below Dowel note)
-        `<line x1="${fx0 + fw + 8}" y1="${fBotY + 5}" x2="${callX}" y2="${fBotY + 12}" stroke="${muted}" stroke-width="0.8"/>` +
-        `<text x="${callX + 4}" y="${fBotY + 14}" fill="${muted}" font-size="7.4" font-family="sans-serif">คอนกรีตหยาบ 0.05 ม.</text>` +
-        `<line x1="${fx0 + fw + 8}" y1="${fBotY + leanH + 8}" x2="${callX}" y2="${fBotY + leanH + 17}" stroke="${muted}" stroke-width="0.8"/>` +
-        `<text x="${callX + 4}" y="${fBotY + leanH + 20}" fill="${muted}" font-size="7.4" font-family="sans-serif">ทรายหยาบอัดแน่น 0.10 ม.</text>` +
+        // Inner-left dedicated pile embedment dimension (x = 70, completely separated from 0.60 at x = 25)
+        `<line x1="70" y1="${pileTopY}" x2="70" y2="${fBotY}" stroke="#059669" stroke-width="1.0"/>` +
+        `<line x1="67" y1="${pileTopY}" x2="73" y2="${pileTopY}" stroke="#059669" stroke-width="1.0"/>` +
+        `<line x1="67" y1="${fBotY}" x2="73" y2="${fBotY}" stroke="#059669" stroke-width="1.0"/>` +
+        `<line x1="73" y1="${pileTopY}" x2="${pileL - 2}" y2="${pileTopY}" stroke="#10b981" stroke-width="0.85" stroke-dasharray="3 2"/>` +
+        `<text x="66" y="${Math.round((pileTopY + fBotY) * 0.5 + 3)}" text-anchor="end" fill="#059669" font-size="7.1" font-weight="700" font-family="monospace">≥${embedCm}cm</text>` +
+
+        // Pile size & embedment summary below pile
+        `<text x="${fcx}" y="${pileBotY + 11}" text-anchor="middle" fill="${muted}" font-size="7.4" font-family="monospace">${String(target.pileSize || 'I-0.22')} • ฝัง ${embedCm} ซม.</text>` +
+
+        // Right-side clean leader callouts (zero crossing over pile head or cage)
+        mkLeader(fcx + 11, fy0 - 11, 34, '#16A34A', 'เหล็กตอม่อ', 'Starter Bars') +
+        mkLeader(cx1, cy0 + 2, 63, '#1D4ED8', 'ตะกร้อเต็มลูก', cageSpec) +
+        mkLeader(fcx + 22, dowelTopY, 91, '#9333EA', 'Dowel เข็ม', 'Visual-only 12D') +
+        mkLeader(cx1 + 4, tieLeaderY, 120, '#EA580C', 'ปลอกรัด F1d', tieSpec) +
+        // Sub-base material callouts cleanly below rebar leaders
+        `<line x1="${fx1 + 8}" y1="${fBotY + 5}" x2="${callX}" y2="${fBotY + 10}" stroke="${muted}" stroke-width="0.8"/>` +
+        `<text x="${callX + 4}" y="${fBotY + 12}" fill="${muted}" font-size="7.3" font-family="sans-serif">คอนกรีตหยาบ 0.05 ม.</text>` +
+        `<line x1="${fx1 + 8}" y1="${fBotY + leanH + 7}" x2="${callX}" y2="${fBotY + leanH + 15}" stroke="${muted}" stroke-width="0.8"/>` +
+        `<text x="${callX + 4}" y="${fBotY + leanH + 17}" fill="${muted}" font-size="7.3" font-family="sans-serif">ทรายหยาบอัดแน่น 0.10 ม.</text>` +
         // Bottom caption
-        `<text x="163" y="222" text-anchor="middle" fill="${fg}" font-size="9.2" font-weight="800" font-family="sans-serif">รูปตัด A-A ฐาน ${target.tag} (${wStr}×${dStr} ม.) — แบบ (ค)</text>` +
+        `<text x="173" y="206" text-anchor="middle" fill="${fg}" font-size="9.0" font-weight="800" font-family="sans-serif">รูปตัด A-A ฐาน ${target.tag} (${wStr}×${dStr} ม.) — แบบ (ค)</text>` +
       `</svg>`
     );
+  }
+
+  function r3dToggleLayersPanel(forceCollapse = null) {
+    const body = document.getElementById('r3d-layers-body');
+    const btn = document.getElementById('r3d-btn-layers-fold');
+    if (!body) return;
+    const collapse = (forceCollapse !== null) ? !!forceCollapse : !body.classList.contains('hidden');
+    body.classList.toggle('hidden', collapse);
+    if (btn) btn.textContent = collapse ? '▸ เมนู' : '▾ ย่อ';
   }
 
   function _r3dRefreshFootingSectionPanel(target) {
@@ -2880,17 +2910,23 @@
     if (!shouldShow) {
       panel.classList.add('hidden');
       panel.innerHTML = '';
+      if (window.innerWidth < 768 && r3dState._autoFoldedLayersForSec) {
+        r3dState._autoFoldedLayersForSec = false;
+        r3dToggleLayersPanel(false);
+      }
       return;
     }
     if (window.innerWidth < 768) {
       const tbl = document.getElementById('r3d-foot-tag-table');
       if (tbl) tbl.classList.add('hidden');
+      r3dState._autoFoldedLayersForSec = true;
+      r3dToggleLayersPanel(true);
     }
     const light = _r3dIsLightTheme();
     panel.innerHTML =
       `<div class="flex items-center justify-between gap-2 mb-1">` +
         `<span class="font-black text-[10px]">📐 Section A-A (${target.tag})</span>` +
-        `<button type="button" onclick="r3dToggleFootingSection(false)" class="text-[9px] px-1 rounded bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white border border-slate-700 transition">✕</button>` +
+        `<button type="button" onclick="r3dToggleFootingSection(false)" class="text-[9px] px-1.5 rounded bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white border border-slate-700 transition">✕</button>` +
       `</div>` +
       _r3dBuildF1SectionSvg(target, light);
     panel.classList.remove('hidden');
@@ -3800,6 +3836,7 @@
   window.r3dSetIsolateFooting = r3dSetIsolateFooting;
   window.r3dToggleFootingTags = r3dToggleFootingTags;
   window.r3dToggleFootingSection = r3dToggleFootingSection;
+  window.r3dToggleLayersPanel = r3dToggleLayersPanel;
   window.r3dSetScope = r3dSetScope;
   window.r3dRefreshRoofSteel = r3dRefreshRoofSteel;
   window.collectRoofBasePlates3D = collectRoofBasePlates3D;

@@ -685,3 +685,15 @@
   - `node --check render/rebar-3d.js`, `cmp -s index.html RC_Plan_Pro_v11.17.html` → passed, `0` ES modules.
   - Playwright Desktop `1280×800` + Mobile `390×844` (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), overflow `1280/1280` & `390/390`, `overlapSecTbl/overlapSecCam/overlapTblCam` all `false`.
   - Screenshots `v1117_desktop_f1_section_aa.png` & `v1117_mobile_f1_section_aa.png` visually confirmed.
+
+## 2027-01-02 — Fix F1 Section A-A SVG Clarity, Pile-Head Clearance & Mobile Collapsible Layout (`v11.18`, `schemaVersion: 210`)
+- **Status:** Completed on `v11.18` (bumped forward from `v11.17` `ed0cb3d`; `schemaVersion` bumped monotonically `209 → 210`; `calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered (`render/rebar-3d.js`, `index.html`, `RC_Plan_Pro_v11.18.html`, `sw.js`, `manifest.json`, `render/svg-sheet.js`):**
+  1. **Separated Left Dimension Lines:** Outer line (`x=30`: `T`, `0.60`, `B`, `0.05`, `0.10`) and inner green embedment line (`x=70`: `≥25cm` spanning Cut-off to `B`) eliminate label overlap completely.
+  2. **Structurally Accurate Option (ค) + B.E. 2566 2D Section:** Blue full cage bottom mat (`#1D4ED8`) seats cleanly **above** the 25 cm embedded pile cut-off, side legs wrap outside the pile width with bottom hooks terminating outside the pile faces, orange `F1d` confining ties (`#EA580C`) wrap outside the pile hatch, green column starters (`#16A34A`) terminate above the blue mat, and purple visual-only `12D` dowels (`#9333EA`) emerge cleanly from the pile core.
+  3. **Clean Right-Side Leaders:** Reordered and spaced all 4 rebar callouts + 2 sub-base notes (`viewBox="0 0 346 214"`) so zero leaders or labels cross the pile head or cage.
+  4. **Mobile `390×844` Collapsible 3D Menu & Compact Dock:** Added `#r3d-btn-layers-fold` (`▾ ย่อ` / `▸ เมนู`, `r3dToggleLayersPanel()`) that auto-folds `#r3d-layers-body` when `Section A-A` opens on `< 768px`, expanding clear unobstructed 3D height from `130px` to `300px` with zero overlaps.
+- **Verified By:**
+  - `node --check sw.js render/rebar-3d.js render/svg-sheet.js`, `cmp -s index.html RC_Plan_Pro_v11.18.html` → passed, `0` ES modules.
+  - Playwright Desktop `1280×800` + Mobile `390×844` (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), overflow `1280/1280` & `390/390`, `clearGapY: 300px` on mobile, all overlap checks `false`.
+  - Screenshots `v1118_desktop_f1_section_aa.png` & `v1118_mobile_f1_section_aa.png` visually confirmed.
