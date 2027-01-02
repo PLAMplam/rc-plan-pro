@@ -30,7 +30,11 @@
     secBeam: '#2563eb',  // น้ำเงิน — เหล็กคานซอย
     column: '#16a34a',   // เขียว — เหล็กยืนเสา/ตอม่อ
     stirrup: '#64748b',  // เทา — เหล็กปลอก & ปลอกแขวน
-    footing: '#0d9488',   // เขียวอมฟ้า — เหล็กฐานราก
+    footing: '#0d9488',   // เขียวอมฟ้า — เหล็กฐานราก (ทั่วไป/สำรอง)
+    footMatA: '#ea580c',  // ส้มเข้ม — ตะแกรงฐานชั้นล่าง (a)
+    footMatB: '#2563eb',  // น้ำเงิน — ตะแกรงฐานชั้นกลาง (b)
+    footMatC: '#9333ea',  // ม่วง — ตะแกรงฐานชั้นบน / แนวที่ 3 (c)
+    footHoop: '#e11d48',  // ชมพูแดง — ปลอกรัดรอบฐาน (d)
     pileDowel: '#0284c7', // ฟ้า — Dowel เข็ม (visual overlay only)
     slab: '#475569'       // เทาเข้ม — ตะแกรงเหล็กพื้น
   };
@@ -42,6 +46,10 @@
     ['column', 'เสา/ตอม่อ'],
     ['stirrup', 'เหล็กปลอก'],
     ['footing', 'ฐานราก'],
+    ['footMatA', 'ฐาน ชั้น a (ล่าง)'],
+    ['footMatB', 'ฐาน ชั้น b (กลาง)'],
+    ['footMatC', 'ฐาน ชั้น c (บน)'],
+    ['footHoop', 'ปลอกรัดฐาน d'],
     ['pileDowel', 'Dowel เข็ม (Visual)'],
     ['slab', 'พื้น']
   ];
@@ -55,6 +63,8 @@
     showSlabMesh: true,
     showPileDowels: true,
     showHookInspect: false,
+    isolateFootingTag: '', // '' = show all, or 'F1'..'F5' to isolate one footing
+    showFootingTags: false,
     slabDefaultApplied: false,
     camPreset: 'iso',
     // Three.js handles (Main 3D Studio)
@@ -423,6 +433,7 @@
       : (typeof slabs !== 'undefined' && Array.isArray(slabs) ? slabs.length <= 25 : true);
     const includeStirrups = opts.includeStirrups !== false;
     const cropBox = opts.cropBox || null;
+    const isolateFootingTag = (opts.isolateFootingTag || '').trim();
 
     const gx = _r3dGridXPos();
     const gy = _r3dGridYPos();
@@ -434,6 +445,8 @@
     const concreteBoxes = [];
     const hookInspect = { hooks: [], coreBoxes: [] };
     const hookCoreSeen = new Set();
+    const footingMeta = [];
+    let isolatedOnce = false;
 
     const inCropPt = (x, y, z, pad = 0) => {
       if (!cropBox) return true;
@@ -619,6 +632,10 @@
     // -------------------------------------------------------------------------
     if ((floorFilter === 'all' || floorFilter === 0) && typeof footings !== 'undefined' && Array.isArray(footings)) {
       footings.forEach(f => {
+        if (isolateFootingTag) {
+          if (String(f.tag || 'F1') !== isolateFootingTag || isolatedOnce) return;
+          isolatedOnce = true;
+        }
         const fx = gx[f.i] ?? 0;
         const fz = gy[f.j] ?? 0;
         const dims = (typeof getFootingDims === 'function') ? getFootingDims(f) : { w: f.w || 1, l: f.l || 1, d: f.d || 0.4 };
@@ -694,7 +711,8 @@
           });
         }
 
-        // Footing Rebar: F1_CAGE (4-up / 3-down + 5 hoops) vs Standard/Multi-Pile Mat (v11.12: rCL-filleted bent bars + cover clamp + tri-cap clip)
+        // Footing Rebar: color-separated tiers a (orange) / b (blue) / c (purple) / d (rose hoop) (v11.14)
+        const fTagCur = String(f.tag || 'F1');
         if (pCount === 1 && det && det.f1Basket) {
           const bk = det.f1Basket;
           const barDiaMm = (typeof BAR_DIA_MM !== 'undefined' && BAR_DIA_MM[bk.barDia]) || 12;
@@ -711,7 +729,7 @@
           const yDownBot = yBotClamp;
           const tip = Math.min(bk.tipHook || Math.max(0.08, 6 * dBarM), halfClearW * 0.50, halfClearL * 0.50);
 
-          // X-direction alternating U-bars (4 up, 3 down) as continuous rCL-filleted bent bars
+          // X-direction alternating U-bars (tier a, orange)
           const nTotX = bk.nUp + bk.nDown;
           for (let k = 0; k < nTotX; k++) {
             const zOff = nTotX > 1 ? (-halfClearL + (2 * halfClearL * k) / (nTotX - 1)) : 0;
@@ -725,9 +743,9 @@
               [fx + halfClearW, yRun, fz + zOff],
               [fx + halfClearW, yTip, fz + zOff],
               [fx + halfClearW - tip, yTip, fz + zOff]
-            ], barDiaMm, 'footing', rCLBar);
+            ], barDiaMm, 'footMatA', rCLBar);
           }
-          // Z-direction alternating U-bars offset by exact dBarM so X & Z never collide or Z-fight
+          // Z-direction alternating U-bars (tier b, blue) offset by exact dBarM
           const nTotZ = bk.nUp + bk.nDown;
           for (let k = 0; k < nTotZ; k++) {
             const xOff = nTotZ > 1 ? (-halfClearW + (2 * halfClearW * k) / (nTotZ - 1)) : 0;
@@ -741,17 +759,26 @@
               [fx + xOff, yRun, fz + halfClearL],
               [fx + xOff, yTip, fz + halfClearL],
               [fx + xOff, yTip, fz + halfClearL - tip]
-            ], barDiaMm, 'footing', rCLBar);
+            ], barDiaMm, 'footMatB', rCLBar);
           }
-          // Perimeter confining hoops (5-DB12) hugging outside bent-up legs
+          // Perimeter confining hoops (tier d, rose)
           const hoopGap = dBarM * 0.5 + dRingM * 0.5 + 0.002;
           const rCnt = Math.max(2, bk.ringCount || 5);
           for (let r = 0; r < rCnt; r++) {
             const yr = yDownBot + ((yUpTop - yDownBot) * r) / Math.max(1, rCnt - 1);
-            pushClosedRectH(fx, yr, fz, 2 * (halfClearW + hoopGap), 2 * (halfClearL + hoopGap), ringDiaMm, 'footing');
+            pushClosedRectH(fx, yr, fz, 2 * (halfClearW + hoopGap), 2 * (halfClearL + hoopGap), ringDiaMm, 'footHoop');
           }
+          footingMeta.push({
+            tag: fTagCur, size: `${w.toFixed(2)}×${l.toFixed(2)}×${d.toFixed(2)}`, pCount,
+            cx: fx, cy: yFootMid, cz: fz, yTop: yFootTop, yBot: yFootBot, w, l, d,
+            tiers: [
+              { code: `${fTagCur}a`, group: 'footMatA', color: R3D_COLORS.footMatA, spec: `${nTotX}-DB${barDiaMm}`, role: 'ตะแกรงแกน X (งอขึ้น/ลง)' },
+              { code: `${fTagCur}b`, group: 'footMatB', color: R3D_COLORS.footMatB, spec: `${nTotZ}-DB${barDiaMm}`, role: 'ตะแกรงแกน Z (งอขึ้น/ลง)' },
+              { code: `${fTagCur}d`, group: 'footHoop', color: R3D_COLORS.footHoop, spec: `${rCnt}-DB${ringDiaMm}`, role: 'ปลอกรัดรอบกรงฐาน' }
+            ]
+          });
         } else {
-          // Spread or Multi-pile footing (2, 3-tri, 4, 5 piles): continuous rCL-filleted bent bars inside cover
+          // Spread or Multi-pile footing (2, 3-tri, 4, 5 piles): color-separated rCL-filleted tiers inside h - 2*cover
           const botInfo = _r3dParseBar(f.botBar ? `1-${f.botBar}` : '1-DB12', 1, 'DB12');
           const dBarM = botInfo.mm / 1000;
           const rCLBar = ((dBarM <= 0.016 ? 3.0 : 4.0) * dBarM) + dBarM * 0.5;
@@ -766,54 +793,86 @@
           // Strict vertical cover clamping so zero bars pierce B or T
           const yBotMin = yFootBot + covSide + dBarM * 0.5;
           const yTopMax = yFootTop - covSide - dBarM * 0.5;
-          const yMatX = Math.max(yBotMin, Math.min(yTopMax - dBarM, pCount > 0 ? (yFootBot + pileEmbedM + covSide * 0.5 + dBarM * 0.5) : yBotMin));
-          const yMatZ = Math.min(yTopMax, yMatX + dBarM);
-          const legH = Math.max(0.06, Math.min(yTopMax - yMatX, Math.max(0.12, 12 * dBarM)));
-          const legHZ = Math.max(0.06, Math.min(yTopMax - yMatZ, legH));
+          const yMatA = Math.max(yBotMin, Math.min(yTopMax - 2 * dBarM, pCount > 0 ? (yFootBot + pileEmbedM + covSide * 0.5 + dBarM * 0.5) : yBotMin));
+          const yMatB = Math.min(yTopMax - dBarM, yMatA + dBarM);
+          const yMatC = Math.min(yTopMax, yMatB + dBarM);
+          const legHA = Math.max(0.06, Math.min(yTopMax - yMatA, Math.max(0.12, 12 * dBarM)));
+          const legHB = Math.max(0.06, Math.min(yTopMax - yMatB, legHA));
+          const legHC = Math.max(0.06, Math.min(yTopMax - yMatC, Math.max(0.10, 10 * dBarM)));
 
-          // Triangle half-width at given local Z (-halfCL = apex, +halfCL = wide base) for F3 3-pile caps
+          // Widened apex taper (0.38) for F3 3-pile caps so apex pile dowels stay cleanly inside triangular hoop d
+          const triTaper = 0.38;
           const triHalfXAtZ = (zo) => {
-            const frac = (zo + halfCL) / Math.max(0.01, 2 * halfCL); // 0 apex -> 1 base
-            return Math.max(0.08, halfCW * (0.28 + 0.72 * frac));
+            const frac = (zo + halfCL) / Math.max(0.01, 2 * halfCL);
+            return Math.max(0.09, halfCW * (triTaper + (1 - triTaper) * frac));
           };
           const triMinZAtX = (xo) => {
             const absNorm = Math.min(1, Math.abs(xo) / Math.max(0.01, halfCW));
-            const frac = Math.max(0, (absNorm - 0.28) / 0.72);
+            const frac = Math.max(0, (absNorm - triTaper) / (1 - triTaper));
             return -halfCL + frac * (2 * halfCL);
           };
 
           const nX = Math.max(3, Math.min(13, Math.ceil((2 * halfCL) / bSp) + 1));
           const nZ = Math.max(3, Math.min(13, Math.ceil((2 * halfCW) / bSp) + 1));
+          let countA = 0, countB = 0, countC = 0;
+
+          // Tier a (bottom, orange)
           for (let k = 0; k < nX; k++) {
             const zo = -halfCL + (2 * halfCL * k) / Math.max(1, nX - 1);
             const hX = isTriCap ? triHalfXAtZ(zo) : halfCW;
             pushBentBar([
-              [fx - hX, yMatX + legH, fz + zo],
-              [fx - hX, yMatX, fz + zo],
-              [fx + hX, yMatX, fz + zo],
-              [fx + hX, yMatX + legH, fz + zo]
-            ], botInfo.mm, 'footing', rCLBar);
+              [fx - hX, yMatA + legHA, fz + zo],
+              [fx - hX, yMatA, fz + zo],
+              [fx + hX, yMatA, fz + zo],
+              [fx + hX, yMatA + legHA, fz + zo]
+            ], botInfo.mm, 'footMatA', rCLBar);
+            countA++;
           }
+          // Tier b (middle, blue)
           for (let k = 0; k < nZ; k++) {
             const xo = -halfCW + (2 * halfCW * k) / Math.max(1, nZ - 1);
             const zStart = isTriCap ? triMinZAtX(xo) : -halfCL;
             const zEnd = halfCL;
-            // Offset Z-bars inward by dBarM + 0.004 at edges when rectangular so corner bends never collide
             const z0 = isTriCap ? zStart : (zStart + 0.004);
             const z1 = isTriCap ? zEnd : (zEnd - 0.004);
             if (z1 - z0 < 0.08) continue;
             pushBentBar([
-              [fx + xo, yMatZ + legHZ, fz + z0],
-              [fx + xo, yMatZ, fz + z0],
-              [fx + xo, yMatZ, fz + z1],
-              [fx + xo, yMatZ + legHZ, fz + z1]
-            ], botInfo.mm, 'footing', rCLBar);
+              [fx + xo, yMatB + legHB, fz + z0],
+              [fx + xo, yMatB, fz + z0],
+              [fx + xo, yMatB, fz + z1],
+              [fx + xo, yMatB + legHB, fz + z1]
+            ], botInfo.mm, 'footMatB', rCLBar);
+            countB++;
           }
-          // Perimeter confining hoops hugging outside bent-up legs (triangular for F3, rectangular for others)
+          // Tier c (upper diagonal strut bands, purple) specifically for 3-pile triangular F3 caps!
+          if (isTriCap) {
+            const nDiag = Math.max(3, Math.min(5, (det && det.f3Tri && det.f3Tri.barsPerLayer) ? Math.min(5, det.f3Tri.barsPerLayer) : 4));
+            const apexX = triHalfXAtZ(-halfCL);
+            for (let k = 0; k < nDiag; k++) {
+              const t = (k + 0.5) / nDiag;
+              const off = (t - 0.5) * 0.24;
+              // Left diagonal tie (apex -> left-base corner)
+              pushBentBar([
+                [fx - apexX * 0.7 + off * 0.5, yMatC + legHC, fz - halfCL * 0.90],
+                [fx - apexX * 0.7 + off * 0.5, yMatC, fz - halfCL * 0.90],
+                [fx - halfCW * 0.88 + off * 0.5, yMatC, fz + halfCL * 0.90],
+                [fx - halfCW * 0.88 + off * 0.5, yMatC + legHC, fz + halfCL * 0.90]
+              ], botInfo.mm, 'footMatC', rCLBar);
+              // Right diagonal tie (apex -> right-base corner)
+              pushBentBar([
+                [fx + apexX * 0.7 - off * 0.5, yMatC + legHC, fz - halfCL * 0.90],
+                [fx + apexX * 0.7 - off * 0.5, yMatC, fz - halfCL * 0.90],
+                [fx + halfCW * 0.88 - off * 0.5, yMatC, fz + halfCL * 0.90],
+                [fx + halfCW * 0.88 - off * 0.5, yMatC + legHC, fz + halfCL * 0.90]
+              ], botInfo.mm, 'footMatC', rCLBar);
+              countC += 2;
+            }
+          }
+          // Tier d: Perimeter confining hoops (rose) outside bent-up legs, clamped inside h - 2*cover
           const nHoops = d >= 0.45 ? 2 : 1;
           for (let hIdx = 0; hIdx < nHoops; hIdx++) {
             const frac = nHoops === 1 ? 0.78 : (0.42 + 0.44 * hIdx);
-            const yh = Math.min(yTopMax - dHoopM, yMatZ + legHZ * frac);
+            const yh = Math.min(yTopMax - dHoopM, yMatB + legHB * frac);
             if (isTriCap) {
               const hxA = triHalfXAtZ(-halfCL) + hoopGap;
               const hxB = halfCW + hoopGap;
@@ -825,11 +884,23 @@
                 [fx + hxB, yh, fz + zB],
                 [fx - hxB, yh, fz + zB],
                 [fx - hxA, yh, fz + zA]
-              ], hoopDiaMm, 'footing', Math.max(0.015, 2.5 * dHoopM));
+              ], hoopDiaMm, 'footHoop', Math.max(0.015, 2.5 * dHoopM));
             } else {
-              pushClosedRectH(fx, yh, fz, 2 * (halfCW + hoopGap), 2 * (halfCL + hoopGap), hoopDiaMm, 'footing');
+              pushClosedRectH(fx, yh, fz, 2 * (halfCW + hoopGap), 2 * (halfCL + hoopGap), hoopDiaMm, 'footHoop');
             }
           }
+          const tiers = [
+            { code: `${fTagCur}a`, group: 'footMatA', color: R3D_COLORS.footMatA, spec: `${countA}-DB${botInfo.mm}@${bSp.toFixed(2)}`, role: 'ชั้นล่าง (a)' },
+            { code: `${fTagCur}b`, group: 'footMatB', color: R3D_COLORS.footMatB, spec: `${countB}-DB${botInfo.mm}@${bSp.toFixed(2)}`, role: 'ชั้นกลาง (b)' }
+          ];
+          if (isTriCap && countC > 0) {
+            tiers.push({ code: `${fTagCur}c`, group: 'footMatC', color: R3D_COLORS.footMatC, spec: `${countC}-DB${botInfo.mm}`, role: 'ชั้นบนแนวทแยง (c)' });
+          }
+          tiers.push({ code: `${fTagCur}d`, group: 'footHoop', color: R3D_COLORS.footHoop, spec: `${nHoops}-${hoopDiaMm === 12 ? 'DB12' : 'RB9'}`, role: 'ปลอกรัดรอบฐาน (d)' });
+          footingMeta.push({
+            tag: fTagCur, size: `${w.toFixed(2)}×${l.toFixed(2)}×${d.toFixed(2)}`, pCount,
+            cx: fx, cy: yFootMid, cz: fz, yTop: yFootTop, yBot: yFootBot, w, l, d, tiers
+          });
         }
 
         // GUARANTEED TRANSLUCENT PEDESTAL SHELL connecting footing top -> floor 1 grade beam base
@@ -947,6 +1018,24 @@
       }
       return maxH;
     };
+
+    if (isolateFootingTag) {
+      return {
+        segments,
+        bentBars,
+        stirrups,
+        concreteBoxes,
+        hangerStirrupLoops: [],
+        slabBeamHooks: [],
+        slabContinuousEdges: [],
+        psDowelCount: 0,
+        stairRebarSegments: 0,
+        stairScissorPairs: 0,
+        stairStarterCount: 0,
+        hookInspect,
+        footingMeta
+      };
+    }
 
     // -------------------------------------------------------------------------
     // B) COLUMNS (floors >= 1, plus any standalone floor-0 pedestal without footing)
@@ -1831,7 +1920,8 @@
       stairRebarSegments,
       stairScissorPairs,
       stairStarterCount,
-      hookInspect
+      hookInspect,
+      footingMeta
     };
   }
 
@@ -2522,10 +2612,12 @@
     }
 
     const curFl = (typeof currentFloor !== 'undefined') ? Number(currentFloor) : 0;
+    const isoTag = r3dState.isolateFootingTag || '';
     const data = collectModelRebarData3D({
-      floorFilter: r3dState.scope === 'floor' ? curFl : 'all',
-      includeSlabMesh: r3dState.showSlabMesh,
-      includeStirrups: r3dState.showStirrups
+      floorFilter: isoTag ? 0 : (r3dState.scope === 'floor' ? curFl : 'all'),
+      includeSlabMesh: isoTag ? false : r3dState.showSlabMesh,
+      includeStirrups: r3dState.showStirrups,
+      isolateFootingTag: isoTag
     });
     const light = _r3dIsLightTheme();
     r3dState.mainScene.background = new THREE.Color(light ? 0xf8fafc : 0x0f172a);
@@ -2533,17 +2625,21 @@
       showConcrete: r3dState.showConcrete,
       showMainBars: r3dState.showMainBars,
       showStirrups: r3dState.showStirrups,
-      showSlabMesh: r3dState.showSlabMesh,
+      showSlabMesh: isoTag ? false : r3dState.showSlabMesh,
       showPileDowels: r3dState.showPileDowels,
       light
     });
     r3dState.mainScene.add(built.root);
     r3dState.mainContentGroup = built.root;
 
-    // BIM Phase 1: Attach standalone Steel Roof Framing group (roofSteelGroup)
+    // BIM Phase 1: Attach standalone Steel Roof Framing group (hidden when isolating a footing)
     const builtRoof = r3dRefreshRoofSteel(true);
-    if (builtRoof && builtRoof.group && builtRoof.group.visible && builtRoof.bounds && !builtRoof.bounds.isEmpty()) {
-      built.bounds.union(builtRoof.bounds);
+    if (builtRoof && builtRoof.group) {
+      if (isoTag) {
+        builtRoof.group.visible = false;
+      } else if (builtRoof.group.visible && builtRoof.bounds && !builtRoof.bounds.isEmpty()) {
+        built.bounds.union(builtRoof.bounds);
+      }
     }
 
     r3dState.mainLastStats = {
@@ -2555,18 +2651,87 @@
       roofMembers: (typeof roofSteelState !== 'undefined' && roofSteelState.lastModel) ? roofSteelState.lastModel.members.length : 0,
       hookInspectCount: (data.hookInspect && data.hookInspect.hooks) ? data.hookInspect.hooks.length : 0,
       coreBoxCount: (data.hookInspect && data.hookInspect.coreBoxes) ? data.hookInspect.coreBoxes.length : 0,
+      isolatedTag: isoTag,
       bounds: built.bounds
     };
     r3dState.mainLastHookInspect = data.hookInspect || null;
+    r3dState.mainLastFootingMeta = data.footingMeta || [];
 
     const statsEl = document.getElementById('r3d-stats-badge');
     if (statsEl) {
-      statsEl.textContent = `${built.totalInstances} ท่อนเหล็ก • ${built.instancedRebarMeshes} InstancedMesh`;
+      statsEl.textContent = isoTag
+        ? `ฐาน ${isoTag} • ${built.totalInstances} ท่อนเหล็ก`
+        : `${built.totalInstances} ท่อนเหล็ก • ${built.instancedRebarMeshes} InstancedMesh`;
     }
     _r3dFitCameraToBounds(r3dState.mainCamera, r3dState.mainControls, built.bounds, r3dState.camPreset === 'fit' ? 'iso' : r3dState.camPreset);
     _r3dRefreshHookInspectOverlay();
+    _r3dRefreshFootingTagUI();
     if (typeof bimRefresh3DAnalysisOverlay === 'function') bimRefresh3DAnalysisOverlay();
     if (r3dState.mainRenderer) r3dState.mainRenderer.render(r3dState.mainScene, r3dState.mainCamera);
+  }
+
+  function _r3dRefreshFootingTagUI() {
+    // 1) Sync #r3d-foot-isolate dropdown options
+    const sel = document.getElementById('r3d-foot-isolate');
+    if (sel && typeof footings !== 'undefined' && Array.isArray(footings)) {
+      const tags = [...new Set(footings.map(f => String(f.tag || 'F1')))].sort();
+      const prev = r3dState.isolateFootingTag || '';
+      const optHtml = ['<option value="">ทั้งอาคาร</option>']
+        .concat(tags.map(t => `<option value="${t}"${t === prev ? ' selected' : ''}>เฉพาะ ${t}</option>`))
+        .join('');
+      if (sel.innerHTML !== optHtml) sel.innerHTML = optHtml;
+      sel.value = tags.includes(prev) ? prev : '';
+    }
+
+    // 2) Sync toggle button style
+    const btn = document.getElementById('r3d-btn-foot-tags');
+    if (btn) {
+      btn.className = r3dState.showFootingTags
+        ? 'px-1.5 py-0.5 rounded bg-purple-600 text-white border border-purple-400 font-black text-[9.5px] shadow transition'
+        : 'px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 font-bold text-[9.5px] transition';
+    }
+
+    // 3) Render compact tier summary table (#r3d-foot-tag-table) when tags enabled OR isolating a footing
+    const tbl = document.getElementById('r3d-foot-tag-table');
+    if (!tbl) return;
+    const metas = r3dState.mainLastFootingMeta || [];
+    const show = !!(r3dState.mainActive && (r3dState.showFootingTags || r3dState.isolateFootingTag) && metas.length > 0);
+    if (!show) {
+      tbl.classList.add('hidden');
+      tbl.innerHTML = '';
+      return;
+    }
+    const target = r3dState.isolateFootingTag
+      ? (metas.find(m => m.tag === r3dState.isolateFootingTag) || metas[0])
+      : metas[0];
+    const rows = (target.tiers || []).map(tr =>
+      `<tr class="border-t border-slate-700/60">` +
+        `<td class="py-0.5 pr-1.5 font-mono font-bold whitespace-nowrap"><span class="inline-block w-2.5 h-2.5 rounded-sm mr-1 align-middle" style="background:${tr.color};"></span>${tr.code}</td>` +
+        `<td class="py-0.5 pr-1.5 font-mono whitespace-nowrap">${tr.spec}</td>` +
+        `<td class="py-0.5 text-[9px] opacity-85">${tr.role}</td>` +
+      `</tr>`
+    ).join('');
+    const dowelRow = target.pCount > 0
+      ? `<tr class="border-t border-slate-700/60 opacity-85"><td class="py-0.5 pr-1.5 font-mono font-bold whitespace-nowrap"><span class="inline-block w-2.5 h-2.5 rounded-sm mr-1 align-middle" style="background:${R3D_COLORS.pileDowel};"></span>Dowel</td><td class="py-0.5 pr-1.5 font-mono whitespace-nowrap">${target.pCount * 4}-${target.pCount >= 5 ? 'DB16' : 'DB12'}</td><td class="py-0.5 text-[9px]">Visual-only (12D)</td></tr>`
+      : '';
+    tbl.innerHTML =
+      `<div class="flex items-center justify-between gap-2 mb-1">` +
+        `<span class="font-black text-[10px]">🧱 ${target.tag} <span class="font-normal opacity-75">(${target.size} ม.)</span></span>` +
+        `<span class="text-[8.5px] font-mono px-1 rounded bg-slate-800 text-sky-300 border border-slate-700">${target.pCount > 0 ? `${target.pCount} เข็ม` : 'ฐานแผ่'}</span>` +
+      `</div>` +
+      `<table class="w-full text-[9.5px] leading-tight"><tbody>${rows}${dowelRow}</tbody></table>`;
+    tbl.classList.remove('hidden');
+  }
+
+  function r3dSetIsolateFooting(tag) {
+    r3dState.isolateFootingTag = String(tag || '').trim();
+    if (r3dState.isolateFootingTag) r3dState.showFootingTags = true;
+    _r3dRebuildMainModel();
+  }
+
+  function r3dToggleFootingTags(forceState = null) {
+    r3dState.showFootingTags = (forceState !== null) ? !!forceState : !r3dState.showFootingTags;
+    _r3dRefreshFootingTagUI();
   }
 
   function _r3dRefreshHookInspectOverlay() {
@@ -3442,6 +3607,8 @@
   window.r3dSetCameraPreset = r3dSetCameraPreset;
   window.r3dApplyLayerFilter = r3dApplyLayerFilter;
   window.r3dToggleHookInspect = r3dToggleHookInspect;
+  window.r3dSetIsolateFooting = r3dSetIsolateFooting;
+  window.r3dToggleFootingTags = r3dToggleFootingTags;
   window.r3dSetScope = r3dSetScope;
   window.r3dRefreshRoofSteel = r3dRefreshRoofSteel;
   window.collectRoofBasePlates3D = collectRoofBasePlates3D;

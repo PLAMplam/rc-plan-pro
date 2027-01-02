@@ -640,3 +640,16 @@
 - **Verified By:**
   - `node --check sw.js core/*.js render/*.js`, `cmp -s index.html RC_Plan_Pro_v11.13.html` → passed.
   - Playwright: `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), synthetic `F3` toggle ON→OFF→ON: `258 → 246 → 258` (`diff: 12`), `0` console/page errors.
+
+## 2027-01-01 — F3 3-Tier Color-Coded Mat (a/b/c + d Hoop) & Per-Footing Isolation Table (`v11.14`, `schemaVersion: 206`)
+- **Status:** Completed on `v11.14` (bumped forward from `v11.13` `9c307da`; `calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered (`render/rebar-3d.js`, `index.html`):**
+  1. **Color-Separated Footing Tiers (`R3D_COLORS`):** Added distinct high-contrast colors for `footMatA` (`#ea580c` orange, tier `a`), `footMatB` (`#2563eb` blue, tier `b`), `footMatC` (`#9333ea` purple, tier `c`), and `footHoop` (`#e11d48` rose, perimeter tie `d`) — clearly separated from `column` (green) and visual-only `pileDowel` (sky blue).
+  2. **3-Tier `F3` Triangular Mat + Widened Apex Taper:** Added upper diagonal strut tier `c` (`footMatC`, purple) connecting all 3 pile heads on `F3` caps, widened apex taper from `0.28` → `0.38` so apex pile dowels sit inside the triangular hoop `d`, and kept all 90° `rCL` bends strictly clamped inside `h - 2*cover`.
+  3. **Per-Footing Isolation Dropdown & Tier Tag Table:** Added `#r3d-foot-isolate` (`ทั้งอาคาร` / `เฉพาะ F1–F5`) + `#r3d-btn-foot-tags` (`🏷️ a/b/c/d`) inside `#r3d-layers` and `#r3d-foot-tag-table` at `bottom-[58px] right-2.5` (with light-theme support), hiding beams/columns/slabs/roof when isolating a single footing.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js`, `0` ES modules, `677` unique DOM IDs, `cmp -s index.html RC_Plan_Pro_v11.14.html` → passed.
+  - Playwright Desktop `1280×800` + Mobile `390×844` (`0` console/page errors):
+    - `runInternalSelfAudit()` → `4/4 passed`, `calculateBOQ()` → `6,684.578 kg` / `65.499 m³` (`0.00` diff).
+    - Isolated `F3` (`1.60×1.50×0.80 ม.`): `footMatA: 10`, `footMatB: 9`, `footMatC: 10`, `footHoop: 2`, `pileDowel: 12`, `column: 4`, `roofVisible: false`, `#r3d-foot-tag-table` visible with exact swatches/specs.
+    - Overflow: `1280/1280` & `390/390`; screenshots `v1114_desktop_f3_isolated_tiers.png`, `v1114_mobile_f3_isolated_tiers.png`, `v1114_desktop_full_color_tiers.png` visually confirmed.
