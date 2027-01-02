@@ -723,29 +723,25 @@
           });
         }
 
-        // Footing Rebar: v11.21 — F1 (pCount <= 1) uses clean 2D X/Z straight Bottom + Top Mesh (ZERO footing-sized hoops!)
+        // Footing Rebar (v11.22):
+        // - pCount === 0 (Spread Footing): clean 2D X/Z straight Bottom + Top Mesh (ZERO footing-sized hoops!)
+        // - pCount === 1 (1-Pile Footing Option ค): raised Blue Full Cage above 25 cm pile head + 5 snug Orange F1d ties
         const fTagCur = String(f.tag || 'F1');
-        if (pCount <= 1) {
+        if (pCount === 0) {
           const botInfo = _r3dParseBar(f.botBar ? `1-${f.botBar}` : '1-DB12', 1, 'DB12');
-          const barDiaMm = (det && det.f1Basket && typeof BAR_DIA_MM !== 'undefined' && BAR_DIA_MM[det.f1Basket.barDia])
-            ? BAR_DIA_MM[det.f1Basket.barDia]
-            : botInfo.mm;
+          const barDiaMm = botInfo.mm;
           const dBarM = barDiaMm / 1000;
           const bSp = Math.max(0.10, parseFloat(f.botSpace) || 0.15);
           const halfClearW = Math.max(0.10, (w - 2 * covSide) / 2);
           const halfClearL = Math.max(0.10, (l - 2 * covSide) / 2);
-          // Bottom Mesh (2D grid: X bottom-most, Z directly above X, strictly inside concrete cover)
           const yBotX = yFootBot + covSide + dBarM * 0.5;
           const yBotZ = yBotX + dBarM;
-          // Top Mesh (2D grid: X top-most, Z directly below X, strictly inside concrete cover)
           const yTopX = Math.max(yBotZ + 2 * dBarM + 0.04, yFootTop - covSide - dBarM * 0.5);
           const yTopZ = yTopX - dBarM;
           const hasTopMesh = (yTopZ - yBotZ >= 0.06);
-          // Bar count formula per RULES.md: Math.ceil(span / spacing) + 1
           const nX = Math.max(4, Math.min(8, Math.ceil((2 * halfClearL) / bSp) + 1));
           const nZ = Math.max(4, Math.min(8, Math.ceil((2 * halfClearW) / bSp) + 1));
 
-          // 1) Bottom Mesh — Straight X & Z grid bars (Blue #1D4ED8)
           for (let k = 0; k < nX; k++) {
             const zOff = nX > 1 ? (-halfClearL + (2 * halfClearL * k) / (nX - 1)) : 0;
             pushSeg(fx - halfClearW, yBotX, fz + zOff, fx + halfClearW, yBotX, fz + zOff, barDiaMm, 'footCage');
@@ -754,8 +750,6 @@
             const xOff = nZ > 1 ? (-halfClearW + (2 * halfClearW * k) / (nZ - 1)) : 0;
             pushSeg(fx + xOff, yBotZ, fz - halfClearL, fx + xOff, yBotZ, fz + halfClearL, barDiaMm, 'footCage');
           }
-
-          // 2) Top Mesh — Straight X & Z grid bars (Orange #EA580C), ZERO footing-sized rectangular hoops!
           if (hasTopMesh) {
             for (let k = 0; k < nX; k++) {
               const zOff = nX > 1 ? (-halfClearL + (2 * halfClearL * k) / (nX - 1)) : 0;
@@ -775,10 +769,74 @@
           }
           footingMeta.push({
             tag: fTagCur, size: `${w.toFixed(2)}×${l.toFixed(2)}×${d.toFixed(2)}`, pCount,
-            pileEmbedM: pCount > 0 ? pileEmbedM : null,
+            pileEmbedM: null,
             specType: 'ตะแกรง 2 มิติ (บน–ล่าง, ไม่มีปลอกรอบฐาน)',
             cx: fx, cy: yFootMid, cz: fz, yTop: yFootTop, yBot: yFootBot, w, l, d,
             tiers: f1Tiers
+          });
+        } else if (pCount === 1) {
+          const bk = (det && det.f1Basket) ? det.f1Basket : { barDia: f.botBar || 'DB12', ringDia: 'DB12' };
+          const barDiaMm = (typeof BAR_DIA_MM !== 'undefined' && BAR_DIA_MM[bk.barDia]) || 12;
+          const ringDiaMm = (typeof BAR_DIA_MM !== 'undefined' && BAR_DIA_MM[bk.ringDia]) || 12;
+          const dBarM = barDiaMm / 1000;
+          const dRingM = ringDiaMm / 1000;
+          const rCLBar = ((dBarM <= 0.016 ? 2.5 : 3.5) * dBarM) + dBarM * 0.5;
+          const hoopGap = dBarM * 0.5 + dRingM * 0.5 + 0.001; // snug wrap, zero corner flare
+          const halfClearW = Math.max(0.10, (w - 2 * covSide) / 2 - dBarM * 0.5 - hoopGap);
+          const halfClearL = Math.max(0.10, (l - 2 * covSide) / 2 - dBarM * 0.5 - hoopGap);
+          // Bottom mat raised cleanly ABOVE 25 cm embedded pile head (matching Section A-A Option ค)
+          const yTopClamp = yFootTop - covSide - dBarM * 0.5;
+          const yBotClamp = Math.min(
+            yTopClamp - 0.14,
+            Math.max(yFootBot + covSide + dBarM * 0.5, yFootBot + pileEmbedM + 0.015 + dBarM * 0.5)
+          );
+          const nVisX = Math.max(4, Math.min(6, Math.round((2 * halfClearL) / 0.13) + 1));
+          const nVisZ = Math.max(4, Math.min(6, Math.round((2 * halfClearW) / 0.13) + 1));
+          const tipX = Math.min(Math.max(0.10, 10 * dBarM), halfClearW * 0.45);
+          const tipZ = Math.min(Math.max(0.10, 10 * dBarM), halfClearL * 0.45);
+
+          for (let k = 0; k < nVisX; k++) {
+            const zOff = nVisX > 1 ? (-halfClearL + (2 * halfClearL * k) / (nVisX - 1)) : 0;
+            pushBentBar([
+              [fx - halfClearW + tipX, yTopClamp, fz + zOff],
+              [fx - halfClearW, yTopClamp, fz + zOff],
+              [fx - halfClearW, yBotClamp, fz + zOff],
+              [fx + halfClearW, yBotClamp, fz + zOff],
+              [fx + halfClearW, yTopClamp, fz + zOff],
+              [fx + halfClearW - tipX, yTopClamp, fz + zOff]
+            ], barDiaMm, 'footCage', rCLBar);
+          }
+          const yBotZ = yBotClamp + dBarM;
+          const yTopZ = yTopClamp - dBarM;
+          for (let k = 0; k < nVisZ; k++) {
+            const xOff = nVisZ > 1 ? (-halfClearW + (2 * halfClearW * k) / (nVisZ - 1)) : 0;
+            pushBentBar([
+              [fx + xOff, yTopZ, fz - halfClearL + tipZ],
+              [fx + xOff, yTopZ, fz - halfClearL],
+              [fx + xOff, yBotZ, fz - halfClearL],
+              [fx + xOff, yBotZ, fz + halfClearL],
+              [fx + xOff, yTopZ, fz + halfClearL],
+              [fx + xOff, yTopZ, fz + halfClearL - tipZ]
+            ], barDiaMm, 'footCage', rCLBar);
+          }
+          // 5 snug horizontal perimeter confining ties (F1d) strictly along straight vertical legs
+          const rCnt = 5;
+          const yTieInset = Math.min(0.024, Math.max(0.018, rCLBar * 0.58));
+          const yTieMin = yBotZ + yTieInset;
+          const yTieMax = yTopZ - yTieInset;
+          for (let r = 0; r < rCnt; r++) {
+            const yr = yTieMin + ((yTieMax - yTieMin) * r) / Math.max(1, rCnt - 1);
+            pushClosedRectH(fx, yr, fz, 2 * (halfClearW + hoopGap), 2 * (halfClearL + hoopGap), ringDiaMm, 'footTieF1');
+          }
+          footingMeta.push({
+            tag: fTagCur, size: `${w.toFixed(2)}×${l.toFixed(2)}×${d.toFixed(2)}`, pCount,
+            pileEmbedM,
+            specType: 'แบบ (ค) ตะกร้อเต็มลูก',
+            cx: fx, cy: yFootMid, cz: fz, yTop: yFootTop, yBot: yFootBot, w, l, d,
+            tiers: [
+              { code: `${fTagCur}a+b`, group: 'footCage', color: R3D_COLORS.footCage, spec: `${nVisX}+${nVisZ}-DB${barDiaMm}`, role: 'ตะกร้อเต็มลูก (เหนือหัวเข็ม)' },
+              { code: `${fTagCur}d`, group: 'footTieF1', color: R3D_COLORS.footTieF1, spec: `${rCnt}-DB${ringDiaMm}`, role: 'ปลอกรัดรอบนอกช่วงตะกร้อ' }
+            ]
           });
         } else {
           // Spread or Multi-pile footing (2, 3-tri, 4, 5 piles): color-separated rCL-filleted tiers inside h - 2*cover
@@ -929,10 +987,12 @@
         const matBarDiaM = ((typeof BAR_DIA_MM !== 'undefined' && BAR_DIA_MM[f.botBar]) || 12) / 1000;
         const pMainDiaM = (Number(pMain.mm) || 16) / 1000;
         const isF1FlatMesh = (pCount <= 1);
-        const yMatTopSurface = isF1FlatMesh
+        const yMatTopSurface = (pCount === 0)
           ? (yFootBot + covSide + 2 * matBarDiaM)
-          : (pCount > 0 ? (yFootBot + pileEmbedM + covSide + 0.012 + matBarDiaM * 0.5) : (yFootBot + covSide + 0.012 + matBarDiaM * 0.5));
-        // Column starter 90-deg L-hook centerline rests cleanly ON TOP OF the bottom X/Z mesh (y ≈ cover)
+          : (pCount === 1
+              ? (yFootBot + pileEmbedM + 0.015 + 2 * matBarDiaM + 0.004)
+              : (yFootBot + pileEmbedM + covSide + 0.012 + matBarDiaM * 0.5));
+        // Column starter 90-deg L-hook centerline rests cleanly ON TOP OF the bottom mesh (never piercing cover or pile head)
         const yMatSeat = yMatTopSurface + pMainDiaM * 0.5 + 0.002;
         const hookLenReq = Math.max(0.15, 12 * pMain.mm / 1000);
         const availOutX = (w / 2 - covSide) - pHX;
@@ -2745,15 +2805,8 @@
 
   function _r3dBuildF1SectionSvg(target, light) {
     const w = Number(target.w) || 0.80;
-    const d = Number(target.d) || 0.40;
     const halfWStr = (w * 0.5).toFixed(2);
     const wStr = w.toFixed(2);
-    const dStr = d.toFixed(2);
-    const botTier = (target.tiers || []).find(t => t.group === 'footCage');
-    const topTier = (target.tiers || []).find(t => t.group === 'footTieF1');
-    const botSpec = botTier ? botTier.spec : '6+6-DB12';
-    const topSpec = topTier ? topTier.spec : '6+6-DB12';
-
     const bg = light ? '#ffffff' : '#0f172a';
     const fg = light ? '#0f172a' : '#f1f5f9';
     const muted = light ? '#475569' : '#94a3b8';
@@ -2761,7 +2814,118 @@
     const concFill = light ? '#f8fafc' : '#1e293b';
     const leanFill = light ? '#cbd5e1' : '#334155';
     const sandFill = light ? '#f5e6c4' : '#4a3d24';
+    const pileFill = light ? '#cbd5e1' : '#475569';
     const pedFill = light ? '#f1f5f9' : '#1e293b';
+
+    // Branch A: 1-Pile Footing (pCount === 1) — Approved Option (ค) + B.E. 2566 (>= 15 cm embedment)
+    if (target.pCount === 1) {
+      const d = Number(target.d) || 0.60;
+      const dStr = d.toFixed(2);
+      const embedM = Math.max(0.15, Number(target.pileEmbedM) || 0.15);
+      const embedCm = Math.round(embedM * 100);
+      const cageTier = (target.tiers || []).find(t => t.group === 'footCage');
+      const tieTier = (target.tiers || []).find(t => t.group === 'footTieF1');
+      const cageSpec = cageTier ? cageTier.spec : '6+6-DB12';
+      const tieSpec = tieTier ? tieTier.spec : '5-DB12';
+
+      const fx0 = 78, fy0 = 52, fw = 104, fh = 86;
+      const fx1 = fx0 + fw, fcx = fx0 + fw * 0.5, fBotY = fy0 + fh;
+      const leanH = 10, sandH = 14, pedW = 32, pedH = 20, pileW = 28;
+      const pileL = fcx - pileW * 0.5, pileR = fcx + pileW * 0.5;
+      const embFrac = Math.min(0.46, Math.max(0.28, embedM / Math.max(0.30, d)));
+      const pileTopY = fBotY - Math.round(fh * embFrac);
+      const pileBotY = fBotY + leanH + sandH + 18;
+
+      const cx0 = fx0 + 10, cx1 = fx1 - 10;
+      const cy0 = fy0 + 9;
+      const matY = pileTopY - 5; // Raised bottom mat strictly above pile cut-off
+      const startHookY = matY - 5;
+      const dowelTopY = Math.max(cy0 + 11, Math.min(startHookY - 12, cy0 + 13));
+
+      const rCnt = 5;
+      let tieLines = '';
+      let tieLeaderY = Math.round((cy0 + matY) * 0.5);
+      for (let i = 0; i < rCnt; i++) {
+        const ty = cy0 + 4 + ((matY - cy0 - 8) * i) / Math.max(1, rCnt - 1);
+        if (i === rCnt - 2) tieLeaderY = Math.round(ty);
+        tieLines += `<line x1="${cx0 - 4}" y1="${ty.toFixed(1)}" x2="${cx1 + 4}" y2="${ty.toFixed(1)}" stroke="#EA580C" stroke-width="1.4" stroke-dasharray="4 2"/>`;
+        tieLines += `<circle cx="${cx0 - 4}" cy="${ty.toFixed(1)}" r="2.0" fill="#EA580C"/>`;
+        tieLines += `<circle cx="${cx1 + 4}" cy="${ty.toFixed(1)}" r="2.0" fill="#EA580C"/>`;
+      }
+      let botDots = '';
+      for (let i = 0; i < 6; i++) {
+        const dx = cx0 + 6 + ((cx1 - cx0 - 12) * i) / 5;
+        botDots += `<circle cx="${dx.toFixed(1)}" cy="${(matY - 2).toFixed(1)}" r="1.8" fill="#1D4ED8"/>`;
+      }
+      const callX = 210;
+      const mkLeader = (x1, y1, y2, col, line1, line2) =>
+        `<polyline points="${x1},${y1} ${callX - 8},${y2} ${callX},${y2}" fill="none" stroke="${col}" stroke-width="1.15"/>` +
+        `<circle cx="${x1}" cy="${y1}" r="2" fill="${col}"/>` +
+        `<text x="${callX + 4}" y="${y2 - 2}" fill="${col}" font-size="8.5" font-weight="700" font-family="sans-serif">${line1}</text>` +
+        `<text x="${callX + 4}" y="${y2 + 8}" fill="${muted}" font-size="7.4" font-family="monospace">${line2}</text>`;
+
+      return (
+        `<svg viewBox="0 0 346 214" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block;height:auto;background:${bg};border-radius:6px;">` +
+          `<line x1="${fx0}" y1="13" x2="${fx1}" y2="13" stroke="${dimCol}" stroke-width="0.9"/>` +
+          `<line x1="${fx0}" y1="9" x2="${fx0}" y2="17" stroke="${dimCol}" stroke-width="0.9"/>` +
+          `<line x1="${fx1}" y1="9" x2="${fx1}" y2="17" stroke="${dimCol}" stroke-width="0.9"/>` +
+          `<text x="${fcx}" y="10" text-anchor="middle" fill="${fg}" font-size="8.4" font-weight="700" font-family="monospace">${wStr} m</text>` +
+          `<line x1="${fx0}" y1="24" x2="${fx1}" y2="24" stroke="${dimCol}" stroke-width="0.8"/>` +
+          `<line x1="${fx0}" y1="21" x2="${fx0}" y2="27" stroke="${dimCol}" stroke-width="0.8"/>` +
+          `<line x1="${fcx}" y1="21" x2="${fcx}" y2="27" stroke="${dimCol}" stroke-width="0.8"/>` +
+          `<line x1="${fx1}" y1="21" x2="${fx1}" y2="27" stroke="${dimCol}" stroke-width="0.8"/>` +
+          `<text x="${fx0 + fw * 0.25}" y="21" text-anchor="middle" fill="${muted}" font-size="7.3" font-family="monospace">${halfWStr}</text>` +
+          `<text x="${fx0 + fw * 0.75}" y="21" text-anchor="middle" fill="${muted}" font-size="7.3" font-family="monospace">${halfWStr}</text>` +
+          `<rect x="${fcx - pedW * 0.5}" y="${fy0 - pedH}" width="${pedW}" height="${pedH}" fill="${pedFill}" stroke="${fg}" stroke-width="1.2"/>` +
+          `<rect x="${fx0}" y="${fy0}" width="${fw}" height="${fh}" fill="${concFill}" stroke="${fg}" stroke-width="1.5"/>` +
+          `<rect x="${fx0 - 8}" y="${fBotY}" width="${fw + 16}" height="${leanH}" fill="${leanFill}" stroke="${fg}" stroke-width="0.9"/>` +
+          `<rect x="${fx0 - 8}" y="${fBotY + leanH}" width="${fw + 16}" height="${sandH}" fill="${sandFill}" stroke="${fg}" stroke-width="0.9"/>` +
+          `<rect x="${pileL}" y="${pileTopY}" width="${pileW}" height="${pileBotY - pileTopY}" fill="${pileFill}" fill-opacity="0.82" stroke="${fg}" stroke-width="1.2"/>` +
+          `<line x1="${fcx - 5}" y1="${pileTopY}" x2="${fcx - 5}" y2="${pileBotY}" stroke="${muted}" stroke-width="0.7"/>` +
+          `<line x1="${fcx + 5}" y1="${pileTopY}" x2="${fcx + 5}" y2="${pileBotY}" stroke="${muted}" stroke-width="0.7"/>` +
+          `<line x1="${pileL}" y1="${pileTopY}" x2="${pileR}" y2="${pileTopY}" stroke="${fg}" stroke-width="1.4"/>` +
+          `<path d="M ${cx0 + 16} ${cy0} L ${cx0} ${cy0} L ${cx0} ${matY} L ${cx1} ${matY} L ${cx1} ${cy0} L ${cx1 - 16} ${cy0}" fill="none" stroke="#1D4ED8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>` +
+          botDots + tieLines +
+          `<path d="M ${fcx - 25} ${startHookY} L ${fcx - 11} ${startHookY} L ${fcx - 11} ${fy0 - pedH + 2}" fill="none" stroke="#16A34A" stroke-width="2.0" stroke-linejoin="round"/>` +
+          `<path d="M ${fcx + 25} ${startHookY} L ${fcx + 11} ${startHookY} L ${fcx + 11} ${fy0 - pedH + 2}" fill="none" stroke="#16A34A" stroke-width="2.0" stroke-linejoin="round"/>` +
+          `<path d="M ${fcx - 5} ${pileTopY + 18} L ${fcx - 5} ${dowelTopY} L ${fcx - 22} ${dowelTopY}" fill="none" stroke="#9333EA" stroke-width="1.7" stroke-dasharray="3 1.5" stroke-linejoin="round"/>` +
+          `<path d="M ${fcx + 5} ${pileTopY + 18} L ${fcx + 5} ${dowelTopY} L ${fcx + 22} ${dowelTopY}" fill="none" stroke="#9333EA" stroke-width="1.7" stroke-dasharray="3 1.5" stroke-linejoin="round"/>` +
+          `<line x1="30" y1="${fy0}" x2="30" y2="${fBotY}" stroke="${dimCol}" stroke-width="0.9"/>` +
+          `<line x1="27" y1="${fy0}" x2="33" y2="${fy0}" stroke="${dimCol}" stroke-width="0.9"/>` +
+          `<line x1="27" y1="${fBotY}" x2="33" y2="${fBotY}" stroke="${dimCol}" stroke-width="0.9"/>` +
+          `<text x="25" y="${fy0 + 4}" text-anchor="end" fill="${muted}" font-size="7.1" font-family="monospace">T</text>` +
+          `<text x="25" y="${fy0 + fh * 0.5 + 3}" text-anchor="end" fill="${fg}" font-size="8.0" font-weight="700" font-family="monospace">${dStr}</text>` +
+          `<text x="25" y="${fBotY - 2}" text-anchor="end" fill="${muted}" font-size="7.1" font-family="monospace">B</text>` +
+          `<line x1="30" y1="${fBotY}" x2="30" y2="${fBotY + leanH}" stroke="${dimCol}" stroke-width="0.8"/>` +
+          `<text x="25" y="${fBotY + leanH - 1}" text-anchor="end" fill="${muted}" font-size="6.9" font-family="monospace">0.05</text>` +
+          `<line x1="30" y1="${fBotY + leanH}" x2="30" y2="${fBotY + leanH + sandH}" stroke="${dimCol}" stroke-width="0.8"/>` +
+          `<text x="25" y="${fBotY + leanH + sandH - 2}" text-anchor="end" fill="${muted}" font-size="6.9" font-family="monospace">0.10</text>` +
+          `<line x1="70" y1="${pileTopY}" x2="70" y2="${fBotY}" stroke="#059669" stroke-width="1.0"/>` +
+          `<line x1="67" y1="${pileTopY}" x2="73" y2="${pileTopY}" stroke="#059669" stroke-width="1.0"/>` +
+          `<line x1="67" y1="${fBotY}" x2="73" y2="${fBotY}" stroke="#059669" stroke-width="1.0"/>` +
+          `<line x1="73" y1="${pileTopY}" x2="${pileL - 2}" y2="${pileTopY}" stroke="#10b981" stroke-width="0.85" stroke-dasharray="3 2"/>` +
+          `<text x="66" y="${Math.round((pileTopY + fBotY) * 0.5 + 3)}" text-anchor="end" fill="#059669" font-size="7.1" font-weight="700" font-family="monospace">≥${embedCm}cm</text>` +
+          `<text x="${fcx}" y="${pileBotY + 11}" text-anchor="middle" fill="${muted}" font-size="7.4" font-family="monospace">${String(target.pileSize || 'I-0.22')} • ฝัง ${embedCm} ซม.</text>` +
+          mkLeader(fcx + 11, fy0 - 11, 34, '#16A34A', 'เหล็กตอม่อ', 'Starter Bars') +
+          mkLeader(cx1, cy0 + 2, 63, '#1D4ED8', 'ตะกร้อเต็มลูก', cageSpec) +
+          mkLeader(fcx + 22, dowelTopY, 91, '#9333EA', 'Dowel เข็ม', 'Visual-only 12D') +
+          mkLeader(cx1 + 4, tieLeaderY, 120, '#EA580C', 'ปลอกรัด F1d', tieSpec) +
+          `<line x1="${fx1 + 8}" y1="${fBotY + 5}" x2="${callX}" y2="${fBotY + 10}" stroke="${muted}" stroke-width="0.8"/>` +
+          `<text x="${callX + 4}" y="${fBotY + 12}" fill="${muted}" font-size="7.3" font-family="sans-serif">คอนกรีตหยาบ 0.05 ม.</text>` +
+          `<line x1="${fx1 + 8}" y1="${fBotY + leanH + 7}" x2="${callX}" y2="${fBotY + leanH + 15}" stroke="${muted}" stroke-width="0.8"/>` +
+          `<text x="${callX + 4}" y="${fBotY + leanH + 17}" fill="${muted}" font-size="7.3" font-family="sans-serif">ทรายหยาบอัดแน่น 0.10 ม.</text>` +
+          `<text x="173" y="206" text-anchor="middle" fill="${fg}" font-size="9.0" font-weight="800" font-family="sans-serif">รูปตัด A-A ฐาน ${target.tag} (${wStr}×${dStr} ม.) — แบบ (ค)</text>` +
+        `</svg>`
+      );
+    }
+
+    // Branch B: Spread Footing (pCount === 0) — Clean 2D X/Z Bottom+Top Mesh & Column-Only Ties
+    const d = Number(target.d) || 0.40;
+    const dStr = d.toFixed(2);
+    const botTier = (target.tiers || []).find(t => t.group === 'footCage');
+    const topTier = (target.tiers || []).find(t => t.group === 'footTieF1');
+    const botSpec = botTier ? botTier.spec : '6+6-DB12';
+    const topSpec = topTier ? topTier.spec : '6+6-DB12';
 
     // Geometry in SVG units (viewBox 0 0 346 206)
     const fx0 = 62, fy0 = 68, fw = 114, fh = 68;

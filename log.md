@@ -730,3 +730,13 @@
   - `node --check sw.js render/rebar-3d.js render/svg-sheet.js`, `cmp -s index.html RC_Plan_Pro_v11.21.html` → passed, `0` ES modules.
   - Playwright Desktop `1280×800` (`Iso`, `Front`) + Mobile `390×844` (`Iso`) (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), overflow `1280/1280` & `390/390`, `footHoops: 0`, `allColTiesAboveFooting: true`.
   - Screenshots `v1121_desktop_f1_iso.png`, `v1121_desktop_f1_front.png`, and `v1121_mobile_f1_iso.png` visually confirmed.
+
+## 2027-01-02 — Dual F1 3D & Section A-A Modes by Pile Count: Spread 2D Mesh (`pCount=0`) vs 1-Pile Option ค (`pCount=1`) (`v11.22`, `schemaVersion: 214`)
+- **Status:** Completed on `v11.22` (bumped forward from `v11.21` `b3567b7`; `schemaVersion` bumped monotonically `213 → 214`; `calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered (`render/rebar-3d.js`, `index.html`, `RC_Plan_Pro_v11.22.html`, `sw.js`, `manifest.json`, `render/svg-sheet.js`):**
+  1. **1-Pile Footing (`pCount === 1`, Option ค):** Raised Blue Full Cage (`6+6-DB12`) cleanly above 25 cm embedded pile head (`cageMinY = -1.529 m`), 5 snug Orange `F1d` perimeter ties along straight vertical cage legs with zero corner flare, radial green column starters, purple visual-only `12D` pile dowels, and synced Option (ค) `Section A-A` SVG (also aligned 2D blue cage + 5 orange ties strictly above pile cut-off).
+  2. **Spread Footing (`pCount === 0`, 2D Flat X/Z Mesh):** Straight `pushSeg` 2D X/Z Bottom Mesh (`12` blue bars) + Top Mesh (`12` orange bars), `0` footing-sized hoops, green column starters down to Bottom Mesh with `≥ 15 cm` 90° L-hooks, column-only ties strictly above footing (`allColTiesAboveFooting: true`), and synced Spread `Section A-A` SVG.
+- **Verified By:**
+  - `node --check sw.js render/rebar-3d.js render/svg-sheet.js`, `cmp -s index.html RC_Plan_Pro_v11.22.html` → passed, `0` ES modules.
+  - Playwright Desktop `1280×800` (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), both `onePile` (`cageCnt: 12`, `f1dTiesCnt: 5`, `allColTiesAboveFooting: true`) and `spread` (`footHoops: 0`, `botMeshCnt: 12`, `topMeshCnt: 12`, `allColTiesAboveFooting: true`) verified.
+  - Screenshots `v1122_f1_1pile_option_c.png` & `v1122_f1_spread_2dmesh.png` visually confirmed.
