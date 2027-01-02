@@ -673,3 +673,15 @@
   - `node --check sw.js core/*.js render/*.js`, `cmp -s index.html RC_Plan_Pro_v11.16.html` → passed, `0` ES modules.
   - Playwright Desktop `1280×800` + Mobile `390×844` (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), isolated `F1` (`footCage: 12`, `pileDowel: 4`, `column: 4`, `piles: 1`, `pileEmbedM: 0.25`), overflow `1280/1280` & `390/390`.
   - Close-up screenshots `v1116_desktop_f1_option_c.png` & `v1116_mobile_f1_option_c.png` visually confirmed.
+
+## 2027-01-02 — Isolated F1 2D Section A-A Callout Panel (`v11.17`, `schemaVersion: 209`)
+- **Status:** Completed on `v11.17` (bumped forward from `v11.16` `06fb19d`; `calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered (`render/rebar-3d.js`, `index.html`, `RC_Plan_Pro_v11.17.html`, `sw.js`, `manifest.json`, `render/svg-sheet.js`):**
+  1. **Paired 2D Section A-A SVG Panel (`#r3d-foot-section-panel`):** Auto-opens on desktop (`>= 768px`) when isolating 1-pile footing `F1`, collapsed by default on mobile with `📐 A-A` toggle button (`#r3d-btn-foot-sec`) inside `#r3d-foot-tag-table`.
+  2. **Crisp Dimensions & Sub-base Layers:** Pure inline SVG (`viewBox="0 0 326 232"`, no invalid `height="auto"` attr) showing footing width (`W` + `W/2`/`W/2`), depth (`d`), `T`/`B` levels, pile embedment (`≥ 15 cm`, B.E. 2566), lean concrete (`0.05 m`), compacted sand bed (`0.10 m`), and pile size/embedment label.
+  3. **Option (ค) Color-Coded Leader Callouts:** Blue `#1D4ED8` full cage (`footCage`), orange `#EA580C` outside perimeter ties (`F1d`), green `#16A34A` column starters, and purple `#9333EA` visual-only dowels (`12D`) cleanly separated above the sub-base notes with zero text overlap.
+  4. **Mobile Non-Overlap Guard:** Opening `#r3d-foot-section-panel` on viewports `< 768px` temporarily hides `#r3d-foot-tag-table` so neither panel overlaps the other or `#r3d-cam-bar`.
+- **Verified By:**
+  - `node --check render/rebar-3d.js`, `cmp -s index.html RC_Plan_Pro_v11.17.html` → passed, `0` ES modules.
+  - Playwright Desktop `1280×800` + Mobile `390×844` (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), overflow `1280/1280` & `390/390`, `overlapSecTbl/overlapSecCam/overlapTblCam` all `false`.
+  - Screenshots `v1117_desktop_f1_section_aa.png` & `v1117_mobile_f1_section_aa.png` visually confirmed.

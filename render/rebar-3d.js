@@ -69,6 +69,7 @@
     showHookInspect: false,
     isolateFootingTag: '', // '' = show all, or 'F1'..'F5' to isolate one footing
     showFootingTags: false,
+    showFootingSection: null, // null = auto (open on desktop >=768px when F1 isolated), true/false = user override
     slabDefaultApplied: false,
     camPreset: 'iso',
     // Three.js handles (Main 3D Studio)
@@ -2720,24 +2721,203 @@
     const specNote = (target.specType && Number.isFinite(target.pileEmbedM))
       ? `<div class="mt-1 pt-1 border-t border-slate-700/60 text-[8.5px] font-mono text-emerald-300">✅ ${target.specType} • ฝังหัวเข็ม ${Math.round(target.pileEmbedM * 100)} ซม. (กฎกระทรวง 2566 ≥ 15 ซม.)</div>`
       : '';
+    const secToggleBtn = target.pCount === 1
+      ? `<button id="r3d-btn-foot-sec" type="button" onclick="r3dToggleFootingSection()" class="text-[8.5px] font-bold px-1.5 py-0.5 rounded bg-blue-600/90 hover:bg-blue-500 text-white border border-blue-400/60 transition cursor-pointer" title="เปิด/ปิดรูปตัด A-A">📐 A-A</button>`
+      : '';
     tbl.innerHTML =
-      `<div class="flex items-center justify-between gap-2 mb-1">` +
-        `<span class="font-black text-[10px]">🧱 ${target.tag} <span class="font-normal opacity-75">(${target.size} ม.)</span></span>` +
-        `<span class="text-[8.5px] font-mono px-1 rounded bg-slate-800 text-sky-300 border border-slate-700">${target.pCount > 0 ? `${target.pCount} เข็ม` : 'ฐานแผ่'}</span>` +
+      `<div class="flex items-center justify-between gap-1.5 mb-1">` +
+        `<span class="font-black text-[10px] truncate">🧱 ${target.tag} <span class="font-normal opacity-75">(${target.size} ม.)</span></span>` +
+        `<div class="flex items-center gap-1 shrink-0">${secToggleBtn}<span class="text-[8.5px] font-mono px-1 rounded bg-slate-800 text-sky-300 border border-slate-700">${target.pCount > 0 ? `${target.pCount} เข็ม` : 'ฐานแผ่'}</span></div>` +
       `</div>` +
       `<table class="w-full text-[9.5px] leading-tight"><tbody>${rows}${dowelRow}</tbody></table>${specNote}`;
     tbl.classList.remove('hidden');
+
+    // 4) Render paired 2D Section A-A SVG Callout Panel (#r3d-foot-section-panel) for 1-pile footing (v11.17)
+    _r3dRefreshFootingSectionPanel(target);
+  }
+
+  function _r3dBuildF1SectionSvg(target, light) {
+    const w = Number(target.w) || 0.80;
+    const d = Number(target.d) || 0.60;
+    const embedM = Math.max(0.15, Number(target.pileEmbedM) || 0.15);
+    const halfWStr = (w * 0.5).toFixed(2);
+    const wStr = w.toFixed(2);
+    const dStr = d.toFixed(2);
+    const embedCm = Math.round(embedM * 100);
+    const cageTier = (target.tiers || []).find(t => t.group === 'footCage');
+    const tieTier = (target.tiers || []).find(t => t.group === 'footTieF1');
+    const cageSpec = cageTier ? cageTier.spec : '6+6-DB12';
+    const tieSpec = tieTier ? tieTier.spec : '5-DB12';
+
+    const bg = light ? '#ffffff' : '#0f172a';
+    const fg = light ? '#0f172a' : '#f1f5f9';
+    const muted = light ? '#475569' : '#94a3b8';
+    const dimCol = light ? '#334155' : '#cbd5e1';
+    const concFill = light ? '#f8fafc' : '#1e293b';
+    const leanFill = light ? '#cbd5e1' : '#334155';
+    const sandFill = light ? '#f5e6c4' : '#4a3d24';
+    const pileFill = light ? '#cbd5e1' : '#475569';
+    const pedFill = light ? '#f1f5f9' : '#1e293b';
+
+    // Geometry in SVG units (viewBox 0 0 318 228)
+    const fx0 = 62, fy0 = 56, fw = 110, fh = 84;
+    const fcx = fx0 + fw * 0.5;
+    const fBotY = fy0 + fh;
+    const leanH = 10, sandH = 16;
+    const pedW = 34, pedH = 26;
+    const pileW = 28;
+    const embFrac = Math.min(0.62, Math.max(0.28, embedM / Math.max(0.30, d)));
+    const pileTopY = fBotY - Math.round(fh * embFrac);
+    const pileBotY = fBotY + leanH + sandH + 22;
+
+    // Rebar cage bounds (inside cover)
+    const cx0 = fx0 + 11, cx1 = fx0 + fw - 11;
+    const cy0 = fy0 + 11, cy1 = fBotY - 11;
+    const rCnt = Math.max(3, Math.min(5, parseInt(tieSpec, 10) || 4));
+    let tieLines = '';
+    for (let i = 0; i < rCnt; i++) {
+      const ty = cy0 + 8 + ((cy1 - cy0 - 16) * i) / Math.max(1, rCnt - 1);
+      tieLines += `<line x1="${cx0 - 4}" y1="${ty.toFixed(1)}" x2="${cx1 + 4}" y2="${ty.toFixed(1)}" stroke="#EA580C" stroke-width="1.5" stroke-dasharray="4 2"/>`;
+      tieLines += `<circle cx="${cx0 - 4}" cy="${ty.toFixed(1)}" r="2.2" fill="#EA580C"/>`;
+      tieLines += `<circle cx="${cx1 + 4}" cy="${ty.toFixed(1)}" r="2.2" fill="#EA580C"/>`;
+    }
+
+    // Bottom mat cross-section dots (blue)
+    let botDots = '';
+    for (let i = 0; i < 6; i++) {
+      const dx = cx0 + 6 + ((cx1 - cx0 - 12) * i) / 5;
+      botDots += `<circle cx="${dx.toFixed(1)}" cy="${(cy1 - 2).toFixed(1)}" r="1.9" fill="#1D4ED8"/>`;
+    }
+
+    const callX = 194;
+    const mkLeader = (x1, y1, y2, col, line1, line2) =>
+      `<polyline points="${x1},${y1} ${callX - 8},${y2} ${callX},${y2}" fill="none" stroke="${col}" stroke-width="1.2"/>` +
+      `<circle cx="${x1}" cy="${y1}" r="2" fill="${col}"/>` +
+      `<text x="${callX + 4}" y="${y2 - 2}" fill="${col}" font-size="8.6" font-weight="700" font-family="sans-serif">${line1}</text>` +
+      `<text x="${callX + 4}" y="${y2 + 8}" fill="${muted}" font-size="7.6" font-family="monospace">${line2}</text>`;
+
+    return (
+      `<svg viewBox="0 0 326 232" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block;height:auto;background:${bg};border-radius:6px;">` +
+        // Top width dimensions (W/2 + W/2, total W)
+        `<line x1="${fx0}" y1="15" x2="${fx0 + fw}" y2="15" stroke="${dimCol}" stroke-width="0.9"/>` +
+        `<line x1="${fx0}" y1="11" x2="${fx0}" y2="19" stroke="${dimCol}" stroke-width="0.9"/>` +
+        `<line x1="${fx0 + fw}" y1="11" x2="${fx0 + fw}" y2="19" stroke="${dimCol}" stroke-width="0.9"/>` +
+        `<text x="${fcx}" y="11" text-anchor="middle" fill="${fg}" font-size="8.5" font-weight="700" font-family="monospace">${wStr} m</text>` +
+        `<line x1="${fx0}" y1="26" x2="${fx0 + fw}" y2="26" stroke="${dimCol}" stroke-width="0.8"/>` +
+        `<line x1="${fx0}" y1="23" x2="${fx0}" y2="29" stroke="${dimCol}" stroke-width="0.8"/>` +
+        `<line x1="${fcx}" y1="23" x2="${fcx}" y2="29" stroke="${dimCol}" stroke-width="0.8"/>` +
+        `<line x1="${fx0 + fw}" y1="23" x2="${fx0 + fw}" y2="29" stroke="${dimCol}" stroke-width="0.8"/>` +
+        `<text x="${fx0 + fw * 0.25}" y="23" text-anchor="middle" fill="${muted}" font-size="7.5" font-family="monospace">${halfWStr}</text>` +
+        `<text x="${fx0 + fw * 0.75}" y="23" text-anchor="middle" fill="${muted}" font-size="7.5" font-family="monospace">${halfWStr}</text>` +
+
+        // Pedestal stub
+        `<rect x="${fcx - pedW * 0.5}" y="${fy0 - pedH}" width="${pedW}" height="${pedH}" fill="${pedFill}" stroke="${fg}" stroke-width="1.2"/>` +
+        // Footing concrete box
+        `<rect x="${fx0}" y="${fy0}" width="${fw}" height="${fh}" fill="${concFill}" stroke="${fg}" stroke-width="1.5"/>` +
+        // Lean concrete (0.05 m) & Compacted Sand Bed (0.10 m)
+        `<rect x="${fx0 - 8}" y="${fBotY}" width="${fw + 16}" height="${leanH}" fill="${leanFill}" stroke="${fg}" stroke-width="0.9"/>` +
+        `<rect x="${fx0 - 8}" y="${fBotY + leanH}" width="${fw + 16}" height="${sandH}" fill="${sandFill}" stroke="${fg}" stroke-width="0.9"/>` +
+        // Pile stub embedded >= 15 cm inside footing
+        `<rect x="${fcx - pileW * 0.5}" y="${pileTopY}" width="${pileW}" height="${pileBotY - pileTopY}" fill="${pileFill}" fill-opacity="0.72" stroke="${fg}" stroke-width="1.2"/>` +
+        `<line x1="${fcx - 5}" y1="${pileTopY}" x2="${fcx - 5}" y2="${pileBotY}" stroke="${muted}" stroke-width="0.7"/>` +
+        `<line x1="${fcx + 5}" y1="${pileTopY}" x2="${fcx + 5}" y2="${pileBotY}" stroke="${muted}" stroke-width="0.7"/>` +
+        // Cut-off line marker
+        `<line x1="${fx0 - 4}" y1="${pileTopY}" x2="${fcx - pileW * 0.5 - 2}" y2="${pileTopY}" stroke="#10b981" stroke-width="0.9" stroke-dasharray="3 2"/>` +
+
+        // 1) Blue Full Cage (#1D4ED8)
+        `<path d="M ${cx0 + 18} ${cy0} L ${cx0} ${cy0} L ${cx0} ${cy1} L ${cx1} ${cy1} L ${cx1} ${cy0} L ${cx1 - 18} ${cy0}" fill="none" stroke="#1D4ED8" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>` +
+        botDots +
+        // 2) Orange outside perimeter ties F1d (#EA580C)
+        tieLines +
+        // 3) Green column starter bars (#16A34A)
+        `<path d="M ${fcx - 21} ${cy1 - 5} L ${fcx - 10} ${cy1 - 5} L ${fcx - 10} ${fy0 - pedH + 2}" fill="none" stroke="#16A34A" stroke-width="2.1" stroke-linejoin="round"/>` +
+        `<path d="M ${fcx + 21} ${cy1 - 5} L ${fcx + 10} ${cy1 - 5} L ${fcx + 10} ${fy0 - pedH + 2}" fill="none" stroke="#16A34A" stroke-width="2.1" stroke-linejoin="round"/>` +
+        // 4) Purple visual-only pile dowel bars (#9333EA)
+        `<path d="M ${fcx - 7} ${pileTopY + 18} L ${fcx - 7} ${cy0 + 14} L ${fcx - 23} ${cy0 + 14}" fill="none" stroke="#9333EA" stroke-width="1.8" stroke-dasharray="3 1.5" stroke-linejoin="round"/>` +
+        `<path d="M ${fcx + 7} ${pileTopY + 18} L ${fcx + 7} ${cy0 + 14} L ${fcx + 23} ${cy0 + 14}" fill="none" stroke="#9333EA" stroke-width="1.8" stroke-dasharray="3 1.5" stroke-linejoin="round"/>` +
+
+        // Left vertical dimensions: d, embed >= 15cm, lean 0.05, sand 0.10
+        `<line x1="46" y1="${fy0}" x2="46" y2="${fBotY}" stroke="${dimCol}" stroke-width="0.9"/>` +
+        `<line x1="43" y1="${fy0}" x2="49" y2="${fy0}" stroke="${dimCol}" stroke-width="0.9"/>` +
+        `<line x1="43" y1="${fBotY}" x2="49" y2="${fBotY}" stroke="${dimCol}" stroke-width="0.9"/>` +
+        `<text x="41" y="${fy0 + fh * 0.5 + 3}" text-anchor="end" fill="${fg}" font-size="8.2" font-weight="700" font-family="monospace">${dStr}</text>` +
+        `<text x="41" y="${fy0 + 4}" text-anchor="end" fill="${muted}" font-size="7.2" font-family="monospace">T</text>` +
+        `<text x="41" y="${fBotY - 2}" text-anchor="end" fill="${muted}" font-size="7.2" font-family="monospace">B</text>` +
+        // Embedment callout
+        `<text x="41" y="${pileTopY + 3}" text-anchor="end" fill="#059669" font-size="7.1" font-weight="700" font-family="monospace">≥${embedCm}cm</text>` +
+        // Lean / Sand labels
+        `<line x1="46" y1="${fBotY}" x2="46" y2="${fBotY + leanH}" stroke="${dimCol}" stroke-width="0.8"/>` +
+        `<text x="41" y="${fBotY + leanH - 1}" text-anchor="end" fill="${muted}" font-size="7.0" font-family="monospace">0.05</text>` +
+        `<line x1="46" y1="${fBotY + leanH}" x2="46" y2="${fBotY + leanH + sandH}" stroke="${dimCol}" stroke-width="0.8"/>` +
+        `<text x="41" y="${fBotY + leanH + sandH - 3}" text-anchor="end" fill="${muted}" font-size="7.0" font-family="monospace">0.10</text>` +
+        `<text x="${fcx}" y="${pileBotY + 12}" text-anchor="middle" fill="${muted}" font-size="7.6" font-family="monospace">${String(target.pileSize || 'I-0.22')} • ฝัง ${embedCm} ซม.</text>` +
+
+        // Right-side clean leader callouts for the 4 main rebar sets (non-overlapping with sub-base notes)
+        mkLeader(fcx + 10, fy0 - 12, 36, '#16A34A', 'เหล็กตอม่อ', 'Starter Bars') +
+        mkLeader(cx1, cy0 + 4, 66, '#1D4ED8', 'ตะกร้อเต็มลูก', cageSpec) +
+        mkLeader(cx1 + 4, cy0 + 26, 96, '#EA580C', 'ปลอกรัด F1d', tieSpec) +
+        mkLeader(fcx + 16, cy0 + 14, 126, '#9333EA', 'Dowel เข็ม', 'Visual-only 12D') +
+        // Sub-base material callouts with short ticks (clear gap below Dowel note)
+        `<line x1="${fx0 + fw + 8}" y1="${fBotY + 5}" x2="${callX}" y2="${fBotY + 12}" stroke="${muted}" stroke-width="0.8"/>` +
+        `<text x="${callX + 4}" y="${fBotY + 14}" fill="${muted}" font-size="7.4" font-family="sans-serif">คอนกรีตหยาบ 0.05 ม.</text>` +
+        `<line x1="${fx0 + fw + 8}" y1="${fBotY + leanH + 8}" x2="${callX}" y2="${fBotY + leanH + 17}" stroke="${muted}" stroke-width="0.8"/>` +
+        `<text x="${callX + 4}" y="${fBotY + leanH + 20}" fill="${muted}" font-size="7.4" font-family="sans-serif">ทรายหยาบอัดแน่น 0.10 ม.</text>` +
+        // Bottom caption
+        `<text x="163" y="222" text-anchor="middle" fill="${fg}" font-size="9.2" font-weight="800" font-family="sans-serif">รูปตัด A-A ฐาน ${target.tag} (${wStr}×${dStr} ม.) — แบบ (ค)</text>` +
+      `</svg>`
+    );
+  }
+
+  function _r3dRefreshFootingSectionPanel(target) {
+    const panel = document.getElementById('r3d-foot-section-panel');
+    if (!panel) return;
+    const isF1 = !!(target && target.pCount === 1);
+    const shouldShow = r3dState.mainActive && isF1 && (
+      r3dState.showFootingSection !== null
+        ? !!r3dState.showFootingSection
+        : (window.innerWidth >= 768 && !!r3dState.isolateFootingTag)
+    );
+    if (!shouldShow) {
+      panel.classList.add('hidden');
+      panel.innerHTML = '';
+      return;
+    }
+    if (window.innerWidth < 768) {
+      const tbl = document.getElementById('r3d-foot-tag-table');
+      if (tbl) tbl.classList.add('hidden');
+    }
+    const light = _r3dIsLightTheme();
+    panel.innerHTML =
+      `<div class="flex items-center justify-between gap-2 mb-1">` +
+        `<span class="font-black text-[10px]">📐 Section A-A (${target.tag})</span>` +
+        `<button type="button" onclick="r3dToggleFootingSection(false)" class="text-[9px] px-1 rounded bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white border border-slate-700 transition">✕</button>` +
+      `</div>` +
+      _r3dBuildF1SectionSvg(target, light);
+    panel.classList.remove('hidden');
+  }
+
+  function r3dToggleFootingSection(forceState = null) {
+    const cur = (r3dState.showFootingSection !== null)
+      ? !!r3dState.showFootingSection
+      : (window.innerWidth >= 768 && !!r3dState.isolateFootingTag);
+    r3dState.showFootingSection = (forceState !== null) ? !!forceState : !cur;
+    _r3dRefreshFootingTagUI();
   }
 
   function r3dSetIsolateFooting(tag) {
     r3dState.isolateFootingTag = String(tag || '').trim();
     if (r3dState.isolateFootingTag) r3dState.showFootingTags = true;
+    else r3dState.showFootingSection = null;
     _r3dRebuildMainModel();
   }
 
   function r3dToggleFootingTags(forceState = null) {
     r3dState.showFootingTags = (forceState !== null) ? !!forceState : !r3dState.showFootingTags;
     _r3dRefreshFootingTagUI();
+    if (!r3dState.showFootingTags && !r3dState.isolateFootingTag) {
+      const panel = document.getElementById('r3d-foot-section-panel');
+      if (panel) panel.classList.add('hidden');
+    }
   }
 
   function _r3dRefreshHookInspectOverlay() {
@@ -2934,6 +3114,10 @@
       _r3dTeardownMainStage();
       const bimLeg = document.getElementById('bim-3d-legend');
       if (bimLeg) bimLeg.classList.add('hidden');
+      const ftTbl = document.getElementById('r3d-foot-tag-table');
+      if (ftTbl) ftTbl.classList.add('hidden');
+      const ftSec = document.getElementById('r3d-foot-section-panel');
+      if (ftSec) ftSec.classList.add('hidden');
       if (dcOverlay && typeof viewMode !== 'undefined' && viewMode === '3d') {
         dcOverlay.classList.remove('hidden');
       }
@@ -3615,6 +3799,7 @@
   window.r3dToggleHookInspect = r3dToggleHookInspect;
   window.r3dSetIsolateFooting = r3dSetIsolateFooting;
   window.r3dToggleFootingTags = r3dToggleFootingTags;
+  window.r3dToggleFootingSection = r3dToggleFootingSection;
   window.r3dSetScope = r3dSetScope;
   window.r3dRefreshRoofSteel = r3dRefreshRoofSteel;
   window.collectRoofBasePlates3D = collectRoofBasePlates3D;
