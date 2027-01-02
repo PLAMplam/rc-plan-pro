@@ -415,29 +415,66 @@
       const yMatX = Math.min(yTop - 0.14, Math.max(yBotFull + 0.04, pTopY + 0.015 + dBarM * 0.5));
       const yMatZ = yMatX + dBarM;
       const yTopZ = yTop - dBarM;
-      const tipX = Math.min(Math.max(0.10, 10 * dBarM), cw * 0.45);
-      const tipZ = Math.min(Math.max(0.10, 10 * dBarM), cl * 0.45);
+      const rInBar = (dBarM <= 0.016 ? 3.0 : 4.0) * dBarM;
+      const rCLBar = rInBar + dBarM * 0.5; // Standard ACI/EIT centerline bend radius (rIn + d/2)
+      const straightExt12d = 12 * dBarM;   // >= 12d straight extension AFTER the 90-deg bend radius
+      const hookReach12d = rCLBar + straightExt12d;
       const pileClearHalf = spec.pDia * 0.5 + 0.025; // bottom inward hook stops cleanly OUTSIDE solid pile face
+      // Clamped strictly inside concrete cover (no opposite-hook overlap) & clear of embedded pile head
+      const tipX = Math.min(hookReach12d, Math.max(rCLBar + 0.06, cw - 0.015));
+      const tipZ = Math.min(hookReach12d, Math.max(rCLBar + 0.06, cl - 0.015));
+      const botInX = Math.min(hookReach12d, Math.max(rCLBar + 0.03, cw - pileClearHalf));
+      const botInZ = Math.min(hookReach12d, Math.max(rCLBar + 0.03, cl - pileClearHalf));
+
+      // Pure straight-chord 90-deg arc fillet (uses createBarSegment + shared CylinderGeometry, zero TubeGeometry)
+      const filletBlueCage = (pts, rCL) => {
+        if (!Array.isArray(pts) || pts.length < 3 || rCL <= 0.002) return pts;
+        const out = [pts[0]];
+        const arcSegs = 4;
+        for (let i = 1; i < pts.length - 1; i++) {
+          const p0 = new THREE.Vector3(pts[i - 1][0], pts[i - 1][1], pts[i - 1][2]);
+          const p1 = new THREE.Vector3(pts[i][0], pts[i][1], pts[i][2]);
+          const p2 = new THREE.Vector3(pts[i + 1][0], pts[i + 1][1], pts[i + 1][2]);
+          const v1 = new THREE.Vector3().subVectors(p0, p1);
+          const v2 = new THREE.Vector3().subVectors(p2, p1);
+          const l1 = v1.length(), l2 = v2.length();
+          if (l1 < 0.004 || l2 < 0.004) { out.push(pts[i]); continue; }
+          const rEff = Math.min(rCL, l1 * 0.48, l2 * 0.48);
+          v1.multiplyScalar(1 / l1);
+          v2.multiplyScalar(1 / l2);
+          const t1 = p1.clone().addScaledVector(v1, rEff);
+          const t2 = p1.clone().addScaledVector(v2, rEff);
+          const center = t1.clone().addScaledVector(v2, rEff);
+          const u1 = new THREE.Vector3().subVectors(t1, center);
+          const u2 = new THREE.Vector3().subVectors(t2, center);
+          for (let s = 0; s <= arcSegs; s++) {
+            const ang = (Math.PI * 0.5) * (s / arcSegs);
+            const pt = center.clone().addScaledVector(u1, Math.cos(ang)).addScaledVector(u2, Math.sin(ang));
+            out.push([pt.x, pt.y, pt.z]);
+          }
+        }
+        out.push(pts[pts.length - 1]);
+        return out;
+      };
 
       if (showMainBars) {
         // A) Full-height Blue outer side legs (X-faces at ±cw, distributed along Z)
         for (let k = 0; k < spec.botNX; k++) {
           const zOff = spec.botNX > 1 ? (-cl + (2 * cl * k) / (spec.botNX - 1)) : 0;
-          const botInX = Math.min(tipX, Math.max(0.05, cw - pileClearHalf));
-          // Left full-height leg: top inward hook -> down to B+cover -> bottom inward hook stopping outside pile
-          addBent([
+          // Left full-height leg: >=12d top inward hook + rCL bend -> down to B+cover -> rCL bend + bottom inward hook clear of pile
+          addBent(filletBlueCage([
             [fx - cw + tipX, yTop, fz + zOff],
             [fx - cw, yTop, fz + zOff],
             [fx - cw, yBotFull, fz + zOff],
             [fx - cw + botInX, yBotFull, fz + zOff]
-          ], spec.botDiaMm, COLORS.botMesh);
-          // Right full-height leg: top inward hook -> down to B+cover -> bottom inward hook stopping outside pile
-          addBent([
+          ], rCLBar), spec.botDiaMm, COLORS.botMesh);
+          // Right full-height leg
+          addBent(filletBlueCage([
             [fx + cw - tipX, yTop, fz + zOff],
             [fx + cw, yTop, fz + zOff],
             [fx + cw, yBotFull, fz + zOff],
             [fx + cw - botInX, yBotFull, fz + zOff]
-          ], spec.botDiaMm, COLORS.botMesh);
+          ], rCLBar), spec.botDiaMm, COLORS.botMesh);
           // Raised horizontal X-mat bar cleanly ABOVE pile cut-off
           addBar([fx - cw, yMatX, fz + zOff], [fx + cw, yMatX, fz + zOff], spec.botDiaMm, COLORS.botMesh);
         }
@@ -445,21 +482,20 @@
         // B) Full-height Blue outer side legs (Z-faces at ±cl, distributed along X)
         for (let k = 0; k < spec.botNZ; k++) {
           const xOff = spec.botNZ > 1 ? (-cw + (2 * cw * k) / (spec.botNZ - 1)) : 0;
-          const botInZ = Math.min(tipZ, Math.max(0.05, cl - pileClearHalf));
           // Front full-height leg (-cl)
-          addBent([
+          addBent(filletBlueCage([
             [fx + xOff, yTopZ, fz - cl + tipZ],
             [fx + xOff, yTopZ, fz - cl],
             [fx + xOff, yBotFull + dBarM, fz - cl],
             [fx + xOff, yBotFull + dBarM, fz - cl + botInZ]
-          ], spec.botDiaMm, COLORS.botMesh);
+          ], rCLBar), spec.botDiaMm, COLORS.botMesh);
           // Back full-height leg (+cl)
-          addBent([
+          addBent(filletBlueCage([
             [fx + xOff, yTopZ, fz + cl - tipZ],
             [fx + xOff, yTopZ, fz + cl],
             [fx + xOff, yBotFull + dBarM, fz + cl],
             [fx + xOff, yBotFull + dBarM, fz + cl - botInZ]
-          ], spec.botDiaMm, COLORS.botMesh);
+          ], rCLBar), spec.botDiaMm, COLORS.botMesh);
           // Raised horizontal Z-mat bar cleanly ABOVE pile cut-off
           addBar([fx + xOff, yMatZ, fz - cl], [fx + xOff, yMatZ, fz + cl], spec.botDiaMm, COLORS.botMesh);
         }

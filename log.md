@@ -763,3 +763,13 @@
   - `node --check sw.js render/footing-rebar.js render/rebar-3d.js render/svg-sheet.js`, `cmp -s index.html RC_Plan_Pro_v11.24.html` → passed, `0` ES modules.
   - Playwright Desktop `1280×800` (`Iso`, `Front`) + Mobile `390×844` (`Iso`) (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), overflow `1280/1280` & `390/390`.
   - Screenshots `v1124_desktop_f1_iso.png`, `v1124_desktop_f1_front.png`, and `v1124_mobile_f1_iso.png` visually confirmed 1:1 against the reference Section A-A photo.
+
+## 2027-01-02 — Standard `rCL` + `>= 12d` Bend/Hook Proportions on Blue F1a+b Cage Only (`v11.25`, `schemaVersion: 217`)
+- **Status:** Completed on `v11.25` (bumped forward from `v11.24` `2a99ebb`; `schemaVersion: 217`; `calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered (`render/footing-rebar.js`, `index.html`, `RC_Plan_Pro_v11.25.html`, `sw.js`, `manifest.json`, `render/svg-sheet.js`):**
+  1. **Blue `F1a+b` Cage Bend/Hook Geometry ONLY (`render/footing-rebar.js`):** Added pure straight-chord 90° arc fillet (`rCL = rIn + d/2`, where `rIn = 3d` for `<= DB16` / `4d` for `>= DB20`) and `>= 12d` straight extension after the bend tangent (`hookReach12d = rCL + 12d`), clamped strictly inside concrete cover and stopping cleanly clear of the `>= 15 cm` embedded pile head, using `createBarSegment` + shared `CylinderGeometry` cache (`tubeCount: 0`, `cacheAfterExit: 0`).
+  2. **Zero Unrequested Changes:** Orange `F1d` 5-layer perimeter ties, green column starters, purple visual-only dowels, concrete box, pile, `Section A-A` layout, and `calculateBOQ()` remain untouched.
+- **Verified By:**
+  - `node --check sw.js render/footing-rebar.js render/rebar-3d.js render/svg-sheet.js`, `cmp -s index.html RC_Plan_Pro_v11.25.html` → passed, `0` ES modules.
+  - Playwright Desktop `1280×800` (`Iso`, `Front`) + Mobile `390×844` (`Iso`, `Front`) (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), overflow `1280/1280` & `390/390`, `tubeCount: 0`, `cacheAfterExit: 0`.
+  - Screenshots `v1125_desktop_f1_iso.png`, `v1125_desktop_f1_front.png`, `v1125_mobile_f1_iso.png`, and `v1125_mobile_f1_front.png` visually confirmed.
