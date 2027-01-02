@@ -51,6 +51,7 @@
     showMainBars: true,
     showStirrups: true,
     showSlabMesh: true,
+    showHookInspect: false,
     slabDefaultApplied: false,
     camPreset: 'iso',
     // Three.js handles (Main 3D Studio)
@@ -367,10 +368,14 @@
     const hw = Math.max(0.02, wM * 0.5);
     const hh = Math.max(0.02, hM * 0.5);
     const dM = Math.max(0.006, dStirM);
-    const rBend = Math.min(Math.max(0.015, 2.5 * dM), Math.min(hw, hh) * 0.65);
-    const tail = Math.min(Math.max(6 * dM, 0.075), Math.min(hw, hh) * 0.85);
+    // Standard ACI/EIT RB/SR24 tie/stirrup inside bend radius rIn = 2d -> centerline rCL = rIn + d/2
+    const rIn = 2.0 * dM;
+    const rCL = Math.min(rIn + dM * 0.5, Math.min(hw, hh) * 0.65);
+    // Straight tail extension >= max(6d, 75 mm), compensating for 135-deg arc corner setback
+    const hookLen = Math.max(6 * dM, 0.075);
+    const tail = Math.min(hookLen + rCL * 0.65, Math.min(hw, hh) * 0.92);
     const s45 = Math.SQRT1_2;
-    const dz = dM * 0.65; // longitudinal offset so 135-deg hook legs pass cleanly with ZERO Z-fighting
+    const dz = Math.max(dM * 0.85, 0.006); // clear longitudinal offset so 135-deg legs never Z-fight
 
     // Closed rectangular stirrup in local XY plane, 135-deg seismic hook at top-right (+hw, +hh)
     const rawPts = [
@@ -382,9 +387,16 @@
       new THREE.Vector3(hw, hh, dz),
       new THREE.Vector3(hw - tail * s45, hh - tail * s45, dz)
     ];
-    const path = buildFilletedPath(rawPts, rBend);
+    const path = buildFilletedPath(rawPts, rCL);
     const stRadSegs = Math.min(radialSegs, 6);
-    return _r3dBuildAdaptiveTubeGeo(path, dM * 0.5, stRadSegs, 4);
+    const geo = _r3dBuildAdaptiveTubeGeo(path, dM * 0.5, stRadSegs, 4);
+    if (geo && geo.userData) {
+      geo.userData.rInM = rIn;
+      geo.userData.rCL = rCL;
+      geo.userData.hookLen = hookLen;
+      geo.userData.angleDeg = 135;
+    }
+    return geo;
   }
 
   function _r3dBuildBentBarTubeGeo(relPts, dM, bendR, radialSegs) {
@@ -417,6 +429,8 @@
     const bentBars = [];
     const stirrups = [];
     const concreteBoxes = [];
+    const hookInspect = { hooks: [], coreBoxes: [] };
+    const hookCoreSeen = new Set();
 
     const inCropPt = (x, y, z, pad = 0) => {
       if (!cropBox) return true;
@@ -1055,8 +1069,28 @@
         const bx2 = isTerm2 ? (tx2 - ux * botStagger) : x2;
         const bz2 = isTerm2 ? (tz2 - uz * botStagger) : z2;
 
+        // Helper to register confined column core box once per terminating beam-column node
+        const recordJointCore = (ci, cj, cx, cz, cInfo) => {
+          const key = `${fl}_${ci}_${cj}`;
+          if (hookCoreSeen.has(key)) return;
+          hookCoreSeen.add(key);
+          const cw = Math.max(0.05, cInfo.innerAlong * 2);
+          const cl = Math.max(0.05, cInfo.innerPerp * 2);
+          const coreH = Math.max(0.20, bh - 2 * (cov + dStirM));
+          hookInspect.coreBoxes.push({
+            cx,
+            cy: (yTop + yBot) * 0.5,
+            cz,
+            sx: isX ? cw : cl,
+            sy: coreH,
+            sz: isX ? cl : cw
+          });
+        };
+        if (isTerm1) recordJointCore(b.start.i, b.start.j, x1, z1, col1);
+        if (isTerm2) recordJointCore(b.end.i, b.end.j, x2, z2, col2);
+
         // Top main bars (+ smoothly filleted 90-deg DOWN hooks with explicit rCL & full 12d extension)
-        spread(top.n).forEach(off => {
+        spread(top.n).forEach((off, oi) => {
           const sx = tx1 + nx * off, sz = tz1 + nz * off;
           const exP = tx2 + nx * off, ezP = tz2 + nz * off;
           if (isTerm1 || isTerm2) {
@@ -1065,6 +1099,10 @@
             pts.push([sx, yTopBar, sz], [exP, yTopBar, ezP]);
             if (isTerm2) pts.push([exP, yTopBar - hkTop, ezP]);
             pushBentBar(pts, top.mm, group, topP.rCL);
+            if (oi === 0) {
+              if (isTerm1) hookInspect.hooks.push({ pts: [[sx, yTopBar - hkTop, sz], [sx, yTopBar, sz], [sx + ux * Math.min(0.18, topP.rCL + 0.08), yTopBar, sz + uz * Math.min(0.18, topP.rCL + 0.08)]], rCL: topP.rCL, hookLen: topP.hookLen, kind: 'top' });
+              if (isTerm2) hookInspect.hooks.push({ pts: [[exP - ux * Math.min(0.18, topP.rCL + 0.08), yTopBar, ezP - uz * Math.min(0.18, topP.rCL + 0.08)], [exP, yTopBar, ezP], [exP, yTopBar - hkTop, ezP]], rCL: topP.rCL, hookLen: topP.hookLen, kind: 'top' });
+            }
           } else {
             pushSeg(sx, yTopBar, sz, exP, yTopBar, ezP, top.mm, group);
           }
@@ -1073,7 +1111,7 @@
         // Special / Extra top bars near supports (~L/4):
         // - Uses computeSpecialRebar3DParams (rCL, hookLen, stackedOffset)
         // - Offset cleanly below both X & Y main top layers and laterally inside main bars
-        // - Full 12d filleted 90-deg DOWN hook staggered cleanly inside main bar hook plane
+        // - Full 12d filleted 90-deg DOWN hook staggered in a DISTINCT 3rd plane beyond botStagger (+0.004m clear)
         if (ex) {
           const dExM = ex.mm / 1000;
           const exP = computeSpecialRebar3DParams({
@@ -1083,14 +1121,15 @@
           const exLen = Math.min(len * 0.30, Math.max(0.60, len * 0.25));
           const yExTop = yTop - exP.stackedOffset - (isX ? (maxBarD + 0.014) : (layerDropY + 0.004));
           const exHalfW = Math.max(0.012, halfCoreW - dExM - 0.004);
-          const exStagger = dTopM + 0.006;
+          // Fix v11.10: stagger beyond botStagger so Top Main, Bottom Main & Special Top NEVER share one hook plane
+          const exStagger = botStagger + Math.max(dTopM, dExM) + 0.004;
           const exTx1 = isTerm1 ? (tx1 + ux * exStagger) : x1;
           const exTz1 = isTerm1 ? (tz1 + uz * exStagger) : z1;
           const exTx2 = isTerm2 ? (tx2 - ux * exStagger) : x2;
           const exTz2 = isTerm2 ? (tz2 - uz * exStagger) : z2;
           const hkEx = Math.min(exP.hookLen + exP.rCL, Math.max(0.09, yExTop - (yBot + cov + dStirM + dBotM + 0.006)));
 
-          spread(ex.n, exHalfW).forEach(off => {
+          spread(ex.n, exHalfW).forEach((off, oi) => {
             const p1x = exTx1 + nx * off, p1z = exTz1 + nz * off;
             const p2x = x1 + nx * off + ux * exLen, p2z = z1 + nz * off + uz * exLen;
             if (isTerm1) {
@@ -1099,6 +1138,7 @@
                 [p1x, yExTop, p1z],
                 [p2x, yExTop, p2z]
               ], ex.mm, group, exP.rCL);
+              if (oi === 0) hookInspect.hooks.push({ pts: [[p1x, yExTop - hkEx, p1z], [p1x, yExTop, p1z], [p1x + ux * Math.min(0.18, exP.rCL + 0.08), yExTop, p1z + uz * Math.min(0.18, exP.rCL + 0.08)]], rCL: exP.rCL, hookLen: exP.hookLen, kind: 'special' });
             } else {
               pushSeg(p1x, yExTop, p1z, p2x, yExTop, p2z, ex.mm, group);
             }
@@ -1110,6 +1150,7 @@
                 [q1x, yExTop, q1z],
                 [q2x, yExTop, q2z]
               ], ex.mm, group, exP.rCL);
+              if (oi === 0) hookInspect.hooks.push({ pts: [[q1x - ux * Math.min(0.18, exP.rCL + 0.08), yExTop, q1z - uz * Math.min(0.18, exP.rCL + 0.08)], [q1x, yExTop, q1z], [q1x, yExTop - hkEx, q1z]], rCL: exP.rCL, hookLen: exP.hookLen, kind: 'special' });
             } else {
               pushSeg(q1x, yExTop, q1z, q2x, yExTop, q2z, ex.mm, group);
             }
@@ -1117,7 +1158,7 @@
         }
 
         // Bottom main bars (+ smoothly filleted 90-deg UP hooks staggered cleanly beside top DOWN-hooks)
-        spread(bot.n).forEach(off => {
+        spread(bot.n).forEach((off, oi) => {
           const sx = bx1 + nx * off, sz = bz1 + nz * off;
           const exP = bx2 + nx * off, ezP = bz2 + nz * off;
           if (isTerm1 || isTerm2) {
@@ -1126,6 +1167,10 @@
             pts.push([sx, yBotBar, sz], [exP, yBotBar, ezP]);
             if (isTerm2) pts.push([exP, yBotBar + hkBot, ezP]);
             pushBentBar(pts, bot.mm, group, botP.rCL);
+            if (oi === 0) {
+              if (isTerm1) hookInspect.hooks.push({ pts: [[sx, yBotBar + hkBot, sz], [sx, yBotBar, sz], [sx + ux * Math.min(0.18, botP.rCL + 0.08), yBotBar, sz + uz * Math.min(0.18, botP.rCL + 0.08)]], rCL: botP.rCL, hookLen: botP.hookLen, kind: 'bot' });
+              if (isTerm2) hookInspect.hooks.push({ pts: [[exP - ux * Math.min(0.18, botP.rCL + 0.08), yBotBar, ezP - uz * Math.min(0.18, botP.rCL + 0.08)], [exP, yBotBar, ezP], [exP, yBotBar + hkBot, ezP]], rCL: botP.rCL, hookLen: botP.hookLen, kind: 'bot' });
+            }
           } else {
             pushSeg(sx, yBotBar, sz, exP, yBotBar, ezP, bot.mm, group);
           }
@@ -1252,12 +1297,14 @@
         const dTopM = top.mm / 1000;
         const dBotM = bot.mm / 1000;
         const dStirM = stir.mm / 1000;
-        const bendRTop = (dTopM <= 0.016 ? 3.5 : 4.5) * dTopM;
-        const bendRBot = (dBotM <= 0.016 ? 3.5 : 4.5) * dBotM;
+        const rInTop = (dTopM <= 0.016 ? 3.0 : 4.0) * dTopM;
+        const rInBot = (dBotM <= 0.016 ? 3.0 : 4.0) * dBotM;
+        const bendRTop = rInTop + dTopM * 0.5; // rCL = rIn + d/2
+        const bendRBot = rInBot + dBotM * 0.5;
         const innerH = Math.max(0.14, yTopBar - yBotBar);
         const maxHkGap = Math.max(0.06, innerH * 0.5 - 0.015);
-        const hkTop = Math.min(12 * dTopM + bendRTop, maxHkGap, Math.max(0.06, yTopBar - (yBot + cov + dStirM)));
-        const hkBot = Math.min(12 * dBotM + bendRBot, maxHkGap, Math.max(0.06, (yTop - cov - dStirM) - yBotBar));
+        const hkTop = Math.min(Math.max(12 * dTopM, 0.12) + bendRTop, maxHkGap, Math.max(0.06, yTopBar - (yBot + cov + dStirM)));
+        const hkBot = Math.min(Math.max(12 * dBotM, 0.12) + bendRBot, maxHkGap, Math.max(0.06, (yTop - cov - dStirM) - yBotBar));
 
         // Top bars + smoothly filleted 90-deg DOWN hooks
         spreadSB(top.n).forEach(off => {
@@ -1674,7 +1721,8 @@
       psDowelCount,
       stairRebarSegments,
       stairScissorPairs,
-      stairStarterCount
+      stairStarterCount,
+      hookInspect
     };
   }
 
@@ -2386,16 +2434,76 @@
       concreteBoxes: built.concreteCount,
       pedestalBoxes: data.concreteBoxes.filter(b => b.kind === 'pedestal').length,
       roofMembers: (typeof roofSteelState !== 'undefined' && roofSteelState.lastModel) ? roofSteelState.lastModel.members.length : 0,
+      hookInspectCount: (data.hookInspect && data.hookInspect.hooks) ? data.hookInspect.hooks.length : 0,
+      coreBoxCount: (data.hookInspect && data.hookInspect.coreBoxes) ? data.hookInspect.coreBoxes.length : 0,
       bounds: built.bounds
     };
+    r3dState.mainLastHookInspect = data.hookInspect || null;
 
     const statsEl = document.getElementById('r3d-stats-badge');
     if (statsEl) {
       statsEl.textContent = `${built.totalInstances} ท่อนเหล็ก • ${built.instancedRebarMeshes} InstancedMesh`;
     }
     _r3dFitCameraToBounds(r3dState.mainCamera, r3dState.mainControls, built.bounds, r3dState.camPreset === 'fit' ? 'iso' : r3dState.camPreset);
+    _r3dRefreshHookInspectOverlay();
     if (typeof bimRefresh3DAnalysisOverlay === 'function') bimRefresh3DAnalysisOverlay();
     if (r3dState.mainRenderer) r3dState.mainRenderer.render(r3dState.mainScene, r3dState.mainCamera);
+  }
+
+  function _r3dRefreshHookInspectOverlay() {
+    const btn = document.getElementById('r3d-btn-hook-inspect');
+    if (btn) {
+      btn.className = r3dState.showHookInspect
+        ? 'px-1.5 py-0.5 rounded bg-cyan-600 text-white border border-cyan-400 font-black text-[9.5px] shadow transition'
+        : 'px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 font-bold text-[9.5px] transition';
+    }
+    if (typeof THREE === 'undefined' || !r3dState.mainScene) return;
+    const old = r3dState.mainScene.getObjectByName('hook_inspect_overlay');
+    if (old) _r3dDisposeGroup(old);
+
+    if (!r3dState.showHookInspect || !r3dState.mainLastHookInspect) return;
+    const hi = r3dState.mainLastHookInspect;
+    const grp = new THREE.Group();
+    grp.name = 'hook_inspect_overlay';
+
+    // 1) Confined column core wireframe boxes (emerald)
+    const coreMat = new THREE.LineBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.72, depthTest: false });
+    (hi.coreBoxes || []).forEach(cb => {
+      const boxGeo = new THREE.BoxGeometry(cb.sx, cb.sy, cb.sz);
+      const edges = new THREE.EdgesGeometry(boxGeo);
+      boxGeo.dispose();
+      const wire = new THREE.LineSegments(edges, coreMat);
+      wire.position.set(cb.cx, cb.cy, cb.cz);
+      wire.renderOrder = 40;
+      grp.add(wire);
+    });
+
+    // 2) Hook centerline rCL curves (top=cyan, special=rose/amber, bot=sky)
+    const matByKind = {
+      top: new THREE.LineBasicMaterial({ color: 0x06b6d4, depthTest: false }),
+      special: new THREE.LineBasicMaterial({ color: 0xf43f5e, depthTest: false }),
+      bot: new THREE.LineBasicMaterial({ color: 0xf59e0b, depthTest: false })
+    };
+    (hi.hooks || []).forEach(hk => {
+      if (!hk.pts || hk.pts.length < 3) return;
+      const vecs = hk.pts.map(p => new THREE.Vector3(p[0], p[1], p[2]));
+      const path = buildFilletedPath(vecs, hk.rCL);
+      const sampled = path.getPoints ? path.getPoints(16) : vecs;
+      const lg = new THREE.BufferGeometry().setFromPoints(sampled);
+      const ln = new THREE.Line(lg, matByKind[hk.kind] || matByKind.top);
+      ln.renderOrder = 50;
+      grp.add(ln);
+    });
+
+    r3dState.mainScene.add(grp);
+  }
+
+  function r3dToggleHookInspect(forceState = null) {
+    r3dState.showHookInspect = (forceState !== null) ? !!forceState : !r3dState.showHookInspect;
+    _r3dRefreshHookInspectOverlay();
+    if (r3dState.mainRenderer && r3dState.mainScene && r3dState.mainCamera) {
+      r3dState.mainRenderer.render(r3dState.mainScene, r3dState.mainCamera);
+    }
   }
 
   function _r3dMountMainStage() {
@@ -3212,6 +3320,7 @@
   window.toggleMain3DRebarStudio = toggleMain3DRebarStudio;
   window.r3dSetCameraPreset = r3dSetCameraPreset;
   window.r3dApplyLayerFilter = r3dApplyLayerFilter;
+  window.r3dToggleHookInspect = r3dToggleHookInspect;
   window.r3dSetScope = r3dSetScope;
   window.r3dRefreshRoofSteel = r3dRefreshRoofSteel;
   window.collectRoofBasePlates3D = collectRoofBasePlates3D;

@@ -592,3 +592,16 @@
     - Live solver data: `M3` (`Min: -3.48 B7 | Max: +2.49 B7 t-m`), `D/C` (`Min: 0.11 B47 | Max: 0.48 B31 –`).
     - Mode toggle: `Solid` (`72 meshes, 0 lines, 36 sprites`) vs `Diagram` (`72 meshes, 72 lines, 36 sprites`).
     - Zero overlay collision (`overlapLegCam/LegLayers/CamLayers: false` on both viewports), all 5 camera presets passed, clean hide & disposal on toggle OFF.
+
+## 2027-01-01 — 3D Hook/Bend rCL Geometry, Special Bar Clearance & rCL Inspection Toggle (`v11.10`, `schemaVersion: 202`)
+- **Status:** Completed on `v11.10` (`calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered:**
+  1. **135° Stirrup Hook Geometry (`_r3dBuildStirrupTubeGeo` in `render/rebar-3d.js`):** Computed explicit `rIn = 2.0 * dM` → `rCL = rIn + dM * 0.5`, straight tail extension `hookLen = Math.max(6 * dM, 0.075)` compensating for the 135° arc corner setback (`tail = Math.min(hookLen + rCL * 0.65, Math.min(hw, hh) * 0.92)`), and longitudinal Z-fighting offset `dz = Math.max(dM * 0.85, 0.006)`. Attached `{ rInM, rCL, hookLen, angleDeg: 135 }` on `geo.userData`.
+  2. **3-Plane Hook Separation at Beam-Column Joints (`render/rebar-3d.js`):** Fixed `exStagger` on special extra top bars (`botStagger + Math.max(dTopM, dExM) + 0.004`) so Top Main, Bottom Main, and Special Extra Top hooks never share a plane and maintain `≥ 0.004 m` clearance inside the confined column core (clamped after cover + stirrup + opposing bar). Upgraded secondary beam (`secBeam`) hooks to explicit `rIn + d/2` (`rCL`) and `>= 12d` extension.
+  3. **Non-Destructive `🔍 rCL` Inspection Toggle (`#r3d-btn-hook-inspect`):** Added `r3dToggleHookInspect()` and `hook_inspect_overlay` rendering cyan (`top`), rose (`special`), and amber (`bot`) `rCL` centerline curves alongside emerald confined column core wireframes (zero mutation to `calculateBOQ()`).
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js`, `0` ES modules, `672` unique DOM IDs, `cmp -s index.html RC_Plan_Pro_v11.10.html` → passed.
+  - Playwright Desktop `1280×800` + Mobile `390×844` (`0` console/page errors):
+    - `runInternalSelfAudit()` → `4/4 passed`, `calculateBOQ()` → `6,684.578 kg` / `65.499 m³` before & after `rCL` toggle (`0.00` diff).
+    - `hook_inspect_overlay`: `128` hook centerlines (`48` top, `48` bot, `32` special) + `36` confined core boxes, cleanly disposed on toggle OFF.
+    - Oblique close-up screenshots (`v1110_joint_oblique_closeup.png`, `v1110_joint_oblique_rcl.png`, `v1110_mobile_3d_rcl.png`) confirmed 3 distinct staggered hook planes, crisp 135° stirrup tails, and zero collision/overflow.
