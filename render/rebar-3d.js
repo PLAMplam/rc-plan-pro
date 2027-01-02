@@ -31,11 +31,13 @@
     column: '#16a34a',   // เขียว — เหล็กยืนเสา/ตอม่อ
     stirrup: '#64748b',  // เทา — เหล็กปลอก & ปลอกแขวน
     footing: '#0d9488',   // เขียวอมฟ้า — เหล็กฐานราก (ทั่วไป/สำรอง)
+    footCage: '#1d4ed8',  // น้ำเงิน — โครงตะกร้อเต็มลูก F1 แบบ (ค)
+    footTieF1: '#ea580c', // ส้ม — ปลอกรัดรอบแนวนอน F1d แบบ (ค)
     footMatA: '#ea580c',  // ส้มเข้ม — ตะแกรงฐานชั้นล่าง (a)
     footMatB: '#2563eb',  // น้ำเงิน — ตะแกรงฐานชั้นกลาง (b)
     footMatC: '#9333ea',  // ม่วง — ตะแกรงฐานชั้นบน / แนวที่ 3 (c)
     footHoop: '#e11d48',  // ชมพูแดง — ปลอกรัดรอบฐาน (d)
-    pileDowel: '#0284c7', // ฟ้า — Dowel เข็ม (visual overlay only)
+    pileDowel: '#9333ea', // ม่วง — Dowel เข็ม (visual overlay only)
     slab: '#475569'       // เทาเข้ม — ตะแกรงเหล็กพื้น
   };
 
@@ -46,6 +48,8 @@
     ['column', 'เสา/ตอม่อ'],
     ['stirrup', 'เหล็กปลอก'],
     ['footing', 'ฐานราก'],
+    ['footCage', 'ตะกร้อเต็มลูก F1 (ค)'],
+    ['footTieF1', 'ปลอกรัด F1d'],
     ['footMatA', 'ฐาน ชั้น a (ล่าง)'],
     ['footMatB', 'ฐาน ชั้น b (กลาง)'],
     ['footMatC', 'ฐาน ชั้น c (บน)'],
@@ -722,53 +726,49 @@
           const dBarM = barDiaMm / 1000;
           const dRingM = ringDiaMm / 1000;
           const rCLBar = ((dBarM <= 0.016 ? 3.0 : 4.0) * dBarM) + dBarM * 0.5;
-          const halfClearW = Math.max(0.10, (w - 2 * covSide) / 2 - dBarM * 0.5);
-          const halfClearL = Math.max(0.10, (l - 2 * covSide) / 2 - dBarM * 0.5);
+          const hoopGap = dBarM * 0.5 + dRingM * 0.5 + 0.003;
+          const halfClearW = Math.max(0.10, (w - 2 * covSide) / 2 - dBarM * 0.5 - hoopGap);
+          const halfClearL = Math.max(0.10, (l - 2 * covSide) / 2 - dBarM * 0.5 - hoopGap);
           const yBotClamp = yFootBot + covSide + dBarM * 0.5;
           const yTopClamp = yFootTop - covSide - dBarM * 0.5;
-          const yMat = Math.max(yBotClamp + dBarM, Math.min(yTopClamp - dBarM, yFootBot + bk.pileEmbedM));
-          const yUpTop = yTopClamp;
-          const yDownBot = yBotClamp;
-          const tip = Math.min(bk.tipHook || Math.max(0.08, 6 * dBarM), halfClearW * 0.50, halfClearL * 0.50);
+          // Realistic visual bar count for 0.80x0.80m F1 (5-6 bars/dir ~13cm spacing, never overcrowded 11 bars!)
+          const nVisX = Math.max(4, Math.min(6, Math.round((2 * halfClearL) / 0.13) + 1));
+          const nVisZ = Math.max(4, Math.min(6, Math.round((2 * halfClearW) / 0.13) + 1));
+          const tipX = Math.min(Math.max(0.10, 10 * dBarM), halfClearW * 0.45);
+          const tipZ = Math.min(Math.max(0.10, 10 * dBarM), halfClearL * 0.45);
 
-          // X-direction alternating U-bars (tier a, orange)
-          const nTotX = bk.nUp + bk.nDown;
-          for (let k = 0; k < nTotX; k++) {
-            const zOff = nTotX > 1 ? (-halfClearL + (2 * halfClearL * k) / (nTotX - 1)) : 0;
-            const isUp = (k % 2 === 0);
-            const yTip = isUp ? yUpTop : yDownBot;
-            const yRun = isUp ? yMat : Math.max(yBotClamp, yMat - dBarM);
+          // Full Cage (Option ค) — unified BLUE #1D4ED8 (bottom mat + vertical legs + 90° inward top hooks)
+          // X-direction U-cages (outer bottom/top plane)
+          for (let k = 0; k < nVisX; k++) {
+            const zOff = nVisX > 1 ? (-halfClearL + (2 * halfClearL * k) / (nVisX - 1)) : 0;
             pushBentBar([
-              [fx - halfClearW + tip, yTip, fz + zOff],
-              [fx - halfClearW, yTip, fz + zOff],
-              [fx - halfClearW, yRun, fz + zOff],
-              [fx + halfClearW, yRun, fz + zOff],
-              [fx + halfClearW, yTip, fz + zOff],
-              [fx + halfClearW - tip, yTip, fz + zOff]
-            ], barDiaMm, 'footMatA', rCLBar);
+              [fx - halfClearW + tipX, yTopClamp, fz + zOff],
+              [fx - halfClearW, yTopClamp, fz + zOff],
+              [fx - halfClearW, yBotClamp, fz + zOff],
+              [fx + halfClearW, yBotClamp, fz + zOff],
+              [fx + halfClearW, yTopClamp, fz + zOff],
+              [fx + halfClearW - tipX, yTopClamp, fz + zOff]
+            ], barDiaMm, 'footCage', rCLBar);
           }
-          // Z-direction alternating U-bars (tier b, blue) offset by exact dBarM
-          const nTotZ = bk.nUp + bk.nDown;
-          for (let k = 0; k < nTotZ; k++) {
-            const xOff = nTotZ > 1 ? (-halfClearW + (2 * halfClearW * k) / (nTotZ - 1)) : 0;
-            const isUp = (k % 2 === 0);
-            const yTip = isUp ? (yUpTop - dBarM) : (yDownBot + dBarM);
-            const yRun = isUp ? Math.min(yTopClamp, yMat + dBarM) : Math.max(yBotClamp, yMat - 2 * dBarM);
+          // Z-direction U-cages (inner bottom/top plane offset by exact dBarM so zero collision/Z-fighting)
+          const yBotZ = yBotClamp + dBarM;
+          const yTopZ = yTopClamp - dBarM;
+          for (let k = 0; k < nVisZ; k++) {
+            const xOff = nVisZ > 1 ? (-halfClearW + (2 * halfClearW * k) / (nVisZ - 1)) : 0;
             pushBentBar([
-              [fx + xOff, yTip, fz - halfClearL + tip],
-              [fx + xOff, yTip, fz - halfClearL],
-              [fx + xOff, yRun, fz - halfClearL],
-              [fx + xOff, yRun, fz + halfClearL],
-              [fx + xOff, yTip, fz + halfClearL],
-              [fx + xOff, yTip, fz + halfClearL - tip]
-            ], barDiaMm, 'footMatB', rCLBar);
+              [fx + xOff, yTopZ, fz - halfClearL + tipZ],
+              [fx + xOff, yTopZ, fz - halfClearL],
+              [fx + xOff, yBotZ, fz - halfClearL],
+              [fx + xOff, yBotZ, fz + halfClearL],
+              [fx + xOff, yTopZ, fz + halfClearL],
+              [fx + xOff, yTopZ, fz + halfClearL - tipZ]
+            ], barDiaMm, 'footCage', rCLBar);
           }
-          // Perimeter confining hoops (tier d, rose)
-          const hoopGap = dBarM * 0.5 + dRingM * 0.5 + 0.002;
-          const rCnt = Math.max(2, bk.ringCount || 5);
+          // Horizontal perimeter confining ties (F1d) — ORANGE #EA580C wrapping cleanly OUTSIDE the blue cage
+          const rCnt = Math.max(3, Math.min(5, bk.ringCount || 4));
           for (let r = 0; r < rCnt; r++) {
-            const yr = yDownBot + ((yUpTop - yDownBot) * r) / Math.max(1, rCnt - 1);
-            pushClosedRectH(fx, yr, fz, 2 * (halfClearW + hoopGap), 2 * (halfClearL + hoopGap), ringDiaMm, 'footHoop');
+            const yr = yBotClamp + 0.03 + ((yTopClamp - yBotClamp - 0.06) * r) / Math.max(1, rCnt - 1);
+            pushClosedRectH(fx, yr, fz, 2 * (halfClearW + hoopGap), 2 * (halfClearL + hoopGap), ringDiaMm, 'footTieF1');
           }
           footingMeta.push({
             tag: fTagCur, size: `${w.toFixed(2)}×${l.toFixed(2)}×${d.toFixed(2)}`, pCount,
@@ -776,9 +776,8 @@
             specType: 'แบบ (ค) ตะกร้อเต็มลูก',
             cx: fx, cy: yFootMid, cz: fz, yTop: yFootTop, yBot: yFootBot, w, l, d,
             tiers: [
-              { code: `${fTagCur}a`, group: 'footMatA', color: R3D_COLORS.footMatA, spec: `${nTotX}-DB${barDiaMm}`, role: 'ตะแกรงแกน X (งอขึ้น/ลง)' },
-              { code: `${fTagCur}b`, group: 'footMatB', color: R3D_COLORS.footMatB, spec: `${nTotZ}-DB${barDiaMm}`, role: 'ตะแกรงแกน Z (งอขึ้น/ลง)' },
-              { code: `${fTagCur}d`, group: 'footHoop', color: R3D_COLORS.footHoop, spec: `${rCnt}-DB${ringDiaMm}`, role: 'ปลอกรัดรอบกรงฐาน' }
+              { code: `${fTagCur}a+b`, group: 'footCage', color: R3D_COLORS.footCage, spec: `${nVisX}+${nVisZ}-DB${barDiaMm}`, role: 'ตะกร้อเต็มลูก (ล่าง–ตั้ง–บน)' },
+              { code: `${fTagCur}d`, group: 'footTieF1', color: R3D_COLORS.footTieF1, spec: `${rCnt}-DB${ringDiaMm}`, role: 'ปลอกรัดรอบนอกแนวนอน' }
             ]
           });
         } else {
@@ -1971,12 +1970,12 @@
       const matCache = new Map();
       const getConcMat = (kind) => {
         if (matCache.has(kind)) return matCache.get(kind);
-        const op = kind === 'pile' ? 0.34
+        const op = kind === 'pile' ? 0.48
           : (kind === 'lean' ? 0.30
           : (kind === 'sand' ? 0.28
           : (kind === 'slab' ? 0.12
           : (kind === 'pedestal' ? 0.24 : 0.18))));
-        const col = kind === 'pile' ? 0x94a3b8
+        const col = kind === 'pile' ? (light ? 0x475569 : 0x94a3b8)
           : (kind === 'lean' ? (light ? 0x94a3b8 : 0x64748b)
           : (kind === 'sand' ? (light ? 0xd6b77b : 0xb4975a)
           : concCol));

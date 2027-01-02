@@ -662,3 +662,14 @@
 - **Verified By:**
   - `node --check sw.js core/*.js render/*.js`, `cmp -s index.html RC_Plan_Pro_v11.15.html` → passed, `0` ES modules.
   - Playwright (`1280×800`, `0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), isolated `F1` (`footMatA: 11`, `footMatB: 11`, `footHoop: 5`, `pileDowel: 4`, `column: 4`, `pileEmbedM: 0.25`), screenshot `v1115_desktop_f1_type_c.png` visually confirmed.
+
+## 2027-01-02 — Fix F1 Option (ค) Full Cage Count, Color Palette & Pile Head Visibility (`v11.16`, `schemaVersion: 208`)
+- **Status:** Completed on `v11.16` (bumped forward from `v11.15` `b25fde5`; `calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered (`render/rebar-3d.js`):**
+  1. **Realistic `6+6-DB12` Full Cage (No Overcrowding):** Replaced overcrowded `11-DB12` alternating U-bars on `0.80×0.80×0.60 m` `F1` with a clean closed full cage (`nVisX/nVisZ = 4..6` bars/dir ~13 cm spacing): bottom mat + vertical legs + 90° inward top hooks, X vs Z separated by `dBarM`.
+  2. **Option (ค) Color Palette & Synced Legend (`#r3d-foot-tag-table`):** Unified full cage (`footCage`) `#1D4ED8` blue, outside horizontal perimeter ties (`footTieF1` / `F1d`, 5 closed rings) `#EA580C` orange, column starter bars (`column`) `#16A34A` green, visual-only dowel bars (`pileDowel`) `#9333EA` purple.
+  3. **Distinct Pile Head Embedment (`≥ 15 cm`):** Boosted `pile` concrete contrast (`opacity: 0.48`, slate `0x475569` light / `0x94a3b8` dark) so the embedded pile head (`25 cm` on `F1`) is unmistakably legible.
+- **Verified By:**
+  - `node --check sw.js core/*.js render/*.js`, `cmp -s index.html RC_Plan_Pro_v11.16.html` → passed, `0` ES modules.
+  - Playwright Desktop `1280×800` + Mobile `390×844` (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), isolated `F1` (`footCage: 12`, `pileDowel: 4`, `column: 4`, `piles: 1`, `pileEmbedM: 0.25`), overflow `1280/1280` & `390/390`.
+  - Close-up screenshots `v1116_desktop_f1_option_c.png` & `v1116_mobile_f1_option_c.png` visually confirmed.
