@@ -126,13 +126,14 @@
     const botLabel = `${botNX}+${botNZ}-${botPrefix}${botDiaMm}`;
     const botTotalLabel = `${botNX + botNZ}-${botPrefix}${botDiaMm}`;
 
-    // Resolve top mesh spec (mirrors bottom mesh if not specified on spread footing with sufficient depth)
+    // Resolve top mesh spec (respects explicit topBar: 'none'; otherwise mirrors bottom mesh when footing depth allows)
     const dBarM = botDiaMm / 1000;
+    const rawTop = String(src.topSpec || src.topBar || '').trim();
+    const topExplicitNone = /^(none|0|false|-)$/i.test(rawTop);
     const hasTopMesh = (src.hasTopMesh !== undefined)
       ? !!src.hasTopMesh
-      : (pCount === 0 && (d - 2 * covSide - 4 * dBarM >= 0.06));
-    const rawTop = src.topSpec || src.topBar || '';
-    const topParsed = rawTop ? _parseBarSpecStr(rawTop, botDiaMm) : null;
+      : (!topExplicitNone && pCount === 0 && (d - 2 * covSide - 4 * dBarM >= 0.06));
+    const topParsed = (rawTop && !topExplicitNone) ? _parseBarSpecStr(rawTop, botDiaMm) : null;
     let topNX = botNX, topNZ = botNZ, topDiaMm = botDiaMm, topPrefix = botPrefix;
     if (topParsed) {
       topDiaMm = topParsed.diaMm || botDiaMm;
@@ -153,10 +154,10 @@
     const rCnt = Math.max(3, Math.min(6, Number(src.ringCount) || 5));
     const f1dLabel = `${rCnt}-DB${tieDiaMm}`;
 
-    // Resolve column / pedestal geometry & starter spec
+    // Resolve column / pedestal geometry & starter spec (compact proportion matching 2D Section A-A)
     const colW = Number(src.colW) || 0.20;
     const colL = Number(src.colL) || 0.20;
-    const colH = Number(src.colH) || 0.60;
+    const colH = Number(src.colH) || Math.max(0.35, Math.min(0.45, Number((d * 0.95).toFixed(2))));
     const colMainN = Math.max(4, Number(src.colMainN) || 4);
     const colMainDiaMm = Math.max(12, Number(src.colMainDiaMm) || 16);
     const colTieDiaMm = Math.max(6, Number(src.colTieDiaMm) || 6);
@@ -398,49 +399,77 @@
         tiers.push({ code: `${spec.tag} Top`, group: 'footTieF1', color: COLORS.topMesh, spec: spec.topLabel, role: 'ตะแกรงบน 2 มิติ (X/Z)' });
       }
     } else {
-      // 1-Pile Footing (Option ค): Raised Blue Full Cage above 25 cm pile head + 5 snug Orange F1d ties
+      // 1-Pile Footing (Option ค) — EXACT 1:1 3D extrusion of user's Section A-A (F1) photo:
+      // 1) Full-height Blue outer perimeter vertical legs from T-cover down to B+cover (stopping cleanly outside pile faces)
+      // 2) Raised Blue horizontal bottom mat (X + Z straight grid) cleanly ABOVE the 25 cm embedded pile head
+      // 3) 5 snug Orange F1d perimeter rings distributed evenly from T-cover to B+cover (wrapping outside full-height blue legs)
+      // 4) Green column starters descending to rest cleanly ABOVE the raised blue mat with 90-deg outward L-hooks
+      // 5) Purple visual-only 12D pile dowels emerging from inside pile core into upper-mid cage
       const hoopGap = dBarM * 0.5 + dRingM * 0.5 + 0.001;
       const cw = Math.max(0.10, halfClearW - dBarM * 0.5 - hoopGap);
       const cl = Math.max(0.10, halfClearL - dBarM * 0.5 - hoopGap);
-      const yTopClamp = yFootTop - spec.covSide - dBarM * 0.5;
-      const yBotClamp = Math.min(
-        yTopClamp - 0.14,
-        Math.max(yFootBot + spec.covSide + dBarM * 0.5, yFootBot + spec.pileEmbedM + 0.015 + dBarM * 0.5)
-      );
-      const yBotZ = yBotClamp + dBarM;
-      const yTopZ = yTopClamp - dBarM;
+      const yTop = yFootTop - spec.covSide - dBarM * 0.5;
+      const yBotFull = yFootBot + spec.covSide + dBarM * 0.5;
+      const pTopY = yFootBot + spec.pileEmbedM;
+      // Raised bottom mat strictly above the 25 cm embedded pile head
+      const yMatX = Math.min(yTop - 0.14, Math.max(yBotFull + 0.04, pTopY + 0.015 + dBarM * 0.5));
+      const yMatZ = yMatX + dBarM;
+      const yTopZ = yTop - dBarM;
       const tipX = Math.min(Math.max(0.10, 10 * dBarM), cw * 0.45);
       const tipZ = Math.min(Math.max(0.10, 10 * dBarM), cl * 0.45);
+      const pileClearHalf = spec.pDia * 0.5 + 0.025; // bottom inward hook stops cleanly OUTSIDE solid pile face
 
       if (showMainBars) {
+        // A) Full-height Blue outer side legs (X-faces at ±cw, distributed along Z)
         for (let k = 0; k < spec.botNX; k++) {
           const zOff = spec.botNX > 1 ? (-cl + (2 * cl * k) / (spec.botNX - 1)) : 0;
+          const botInX = Math.min(tipX, Math.max(0.05, cw - pileClearHalf));
+          // Left full-height leg: top inward hook -> down to B+cover -> bottom inward hook stopping outside pile
           addBent([
-            [fx - cw + tipX, yTopClamp, fz + zOff],
-            [fx - cw, yTopClamp, fz + zOff],
-            [fx - cw, yBotClamp, fz + zOff],
-            [fx + cw, yBotClamp, fz + zOff],
-            [fx + cw, yTopClamp, fz + zOff],
-            [fx + cw - tipX, yTopClamp, fz + zOff]
+            [fx - cw + tipX, yTop, fz + zOff],
+            [fx - cw, yTop, fz + zOff],
+            [fx - cw, yBotFull, fz + zOff],
+            [fx - cw + botInX, yBotFull, fz + zOff]
           ], spec.botDiaMm, COLORS.botMesh);
+          // Right full-height leg: top inward hook -> down to B+cover -> bottom inward hook stopping outside pile
+          addBent([
+            [fx + cw - tipX, yTop, fz + zOff],
+            [fx + cw, yTop, fz + zOff],
+            [fx + cw, yBotFull, fz + zOff],
+            [fx + cw - botInX, yBotFull, fz + zOff]
+          ], spec.botDiaMm, COLORS.botMesh);
+          // Raised horizontal X-mat bar cleanly ABOVE pile cut-off
+          addBar([fx - cw, yMatX, fz + zOff], [fx + cw, yMatX, fz + zOff], spec.botDiaMm, COLORS.botMesh);
         }
+
+        // B) Full-height Blue outer side legs (Z-faces at ±cl, distributed along X)
         for (let k = 0; k < spec.botNZ; k++) {
           const xOff = spec.botNZ > 1 ? (-cw + (2 * cw * k) / (spec.botNZ - 1)) : 0;
+          const botInZ = Math.min(tipZ, Math.max(0.05, cl - pileClearHalf));
+          // Front full-height leg (-cl)
           addBent([
             [fx + xOff, yTopZ, fz - cl + tipZ],
             [fx + xOff, yTopZ, fz - cl],
-            [fx + xOff, yBotZ, fz - cl],
-            [fx + xOff, yBotZ, fz + cl],
-            [fx + xOff, yTopZ, fz + cl],
-            [fx + xOff, yTopZ, fz + cl - tipZ]
+            [fx + xOff, yBotFull + dBarM, fz - cl],
+            [fx + xOff, yBotFull + dBarM, fz - cl + botInZ]
           ], spec.botDiaMm, COLORS.botMesh);
+          // Back full-height leg (+cl)
+          addBent([
+            [fx + xOff, yTopZ, fz + cl - tipZ],
+            [fx + xOff, yTopZ, fz + cl],
+            [fx + xOff, yBotFull + dBarM, fz + cl],
+            [fx + xOff, yBotFull + dBarM, fz + cl - botInZ]
+          ], spec.botDiaMm, COLORS.botMesh);
+          // Raised horizontal Z-mat bar cleanly ABOVE pile cut-off
+          addBar([fx + xOff, yMatZ, fz - cl], [fx + xOff, yMatZ, fz + cl], spec.botDiaMm, COLORS.botMesh);
         }
       }
 
+      // C) 5 snug Orange F1d perimeter confining ties distributed evenly along FULL footing height (B+cover -> T-cover)
       if (showStirrups) {
         const hw = cw + hoopGap, hl = cl + hoopGap;
-        const yTieMin = yBotZ + 0.018;
-        const yTieMax = yTopZ - 0.018;
+        const yTieMin = yBotFull + 0.025;
+        const yTieMax = yTop - 0.025;
         for (let r = 0; r < spec.rCnt; r++) {
           const yr = yTieMin + ((yTieMax - yTieMin) * r) / Math.max(1, spec.rCnt - 1);
           addBent([
@@ -453,13 +482,12 @@
         }
       }
 
-      // Visual-only Pile Dowels (12D) emerging from pile core into upper-mid cage
+      // D) Visual-only Pile Dowels (12D) emerging from inside grey pile core into upper-mid cage
       if (showPileDowels) {
         const dowelMm = 12;
         const dowelOff = Math.max(0.024, spec.pDia * 0.165);
-        const pTopY = yFootBot + spec.pileEmbedM;
         const dowelBotY = pTopY - 0.30;
-        const dowelTopY = Math.max(pTopY + 0.12, Math.min(yTopClamp - 0.068, yBotZ + (yTopZ - yBotZ) * 0.66));
+        const dowelTopY = Math.max(yMatZ + 0.08, Math.min(yTop - 0.065, yMatZ + (yTop - yMatZ) * 0.65));
         const hookOut = Math.min(Math.max(0.12, 12 * dowelMm / 1000), Math.min(cw, cl) * 0.55);
         [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => {
           const bx = fx + sx * dowelOff, bz = fz + sz * dowelOff;
@@ -472,37 +500,38 @@
         });
       }
 
-      yStarterSeat = yBotZ + dBarM * 0.5 + (spec.colMainDiaMm / 2000) + 0.004;
+      yStarterSeat = yMatZ + dBarM * 0.5 + (spec.colMainDiaMm / 2000) + 0.004;
       specType = 'แบบ (ค) ตะกร้อเต็มลูก';
-      tiers.push({ code: `${spec.tag}a+b`, group: 'footCage', color: COLORS.botMesh, spec: spec.botLabel, role: 'ตะกร้อเต็มลูก (เหนือหัวเข็ม)' });
-      tiers.push({ code: `${spec.tag}d`, group: 'footTieF1', color: COLORS.topMesh, spec: spec.f1dLabel, role: 'ปลอกรัดรอบนอกช่วงตะกร้อ' });
+      tiers.push({ code: `${spec.tag}a+b`, group: 'footCage', color: COLORS.botMesh, spec: spec.botLabel, role: 'ตะกร้อเต็มลูก (ล่าง–ตั้ง–บน)' });
+      tiers.push({ code: `${spec.tag}d`, group: 'footTieF1', color: COLORS.topMesh, spec: spec.f1dLabel, role: 'ปลอกรัดรอบนอก 5 ชั้น' });
     }
 
-    // Green Column Starter Bars (down to bottom mesh + >= 15 cm 90-deg L-hook)
+    // Green Column Starter Bars (terminate cleanly inside column stub, rest on bottom mat + 90-deg outward L-hook)
     const pCov = 0.035;
     const pHX = Math.max(0.04, spec.colW * 0.5 - pCov - spec.colTieDiaMm / 1000 - spec.colMainDiaMm / 2000);
     const pHZ = Math.max(0.04, spec.colL * 0.5 - pCov - spec.colTieDiaMm / 1000 - spec.colMainDiaMm / 2000);
-    const colTopY = yFootTop + spec.colH + 0.25;
+    const colTopY = yFootTop + spec.colH - 0.02;
     if (showMainBars) {
-      const availOut = Math.max(0.10, Math.min(halfClearW - pHX, halfClearL - pHZ) - 0.01);
+      const availOut = Math.max(0.10, Math.min(halfClearW - pHX, halfClearL - pHZ) - 0.015);
       const hookLen = Math.min(Math.max(0.15, 12 * spec.colMainDiaMm / 1000), availOut);
-      const radLen = hookLen * Math.SQRT1_2;
       [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => {
         const ox = sx * pHX, oz = sz * pHZ;
         addBent([
-          [fx + ox + sx * radLen, yStarterSeat, fz + oz + sz * radLen],
+          [fx + ox + sx * hookLen, yStarterSeat, fz + oz],
           [fx + ox, yStarterSeat, fz + oz],
           [fx + ox, colTopY, fz + oz]
         ], spec.colMainDiaMm, COLORS.starter);
       });
     }
 
-    // Column Ties — STRICTLY inside column shaft above footing (yFootTop -> yFootTop + colH)
+    // Column Ties — STRICTLY inside column shaft above footing (3 clean ties matching Section A-A)
     if (showStirrups) {
       const thw = pHX + 0.006, thl = pHZ + 0.006;
       const yStart = yFootTop + 0.06;
-      const yEnd = yFootTop + spec.colH - 0.04;
-      for (let yt = yStart; yt <= yEnd + 1e-6; yt += spec.colTieSpace) {
+      const yEnd = yFootTop + spec.colH - 0.06;
+      const nColTies = Math.max(2, Math.min(4, Math.floor((yEnd - yStart) / spec.colTieSpace) + 1));
+      for (let ci = 0; ci < nColTies; ci++) {
+        const yt = nColTies > 1 ? (yStart + ((yEnd - yStart) * ci) / (nColTies - 1)) : ((yStart + yEnd) * 0.5);
         addBent([
           [fx - thw, yt, fz - thl],
           [fx + thw, yt, fz - thl],

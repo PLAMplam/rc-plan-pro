@@ -752,3 +752,14 @@
   - `node --check sw.js render/footing-rebar.js render/rebar-3d.js render/svg-sheet.js`, `cmp -s index.html RC_Plan_Pro_v11.23.html` → passed, `0` ES modules.
   - Playwright Desktop `1280×800` + Mobile `390×844` (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), overflow `1280/1280` & `390/390`, `usedEngine: true`, `tubeCount: 0`, `resolvedBot: 8+8-DB16`, `svgHas8plus8: true`, `cacheAfterExit: 0`.
   - Screenshots `v1123_desktop_f1_16db16.png` & `v1123_mobile_f1_16db16.png` visually confirmed.
+
+## 2027-01-02 — Exact 1:1 3D Extrusion of Reference `Section A-A (F1)` Photo (`v11.24`, `schemaVersion: 216`)
+- **Status:** Completed on `v11.24` (bumped forward from `v11.23` `c2c170f`; `schemaVersion: 216`; `calculateBOQ()` untouched, `0.00` diff: `6,684.578 kg` / `65.499 m³`).
+- **Delivered (`render/footing-rebar.js`, `render/rebar-3d.js`, `index.html`, `RC_Plan_Pro_v11.24.html`, `sw.js`, `manifest.json`, `render/svg-sheet.js`):**
+  1. **1:1 3D Match to Reference `Section A-A (F1)` (`render/footing-rebar.js`):** Full-height blue outer vertical legs from `T - cover` down to `B + cover` with 90° inward top hooks and 90° inward bottom hooks stopping cleanly outside the 25 cm embedded pile faces + raised blue horizontal X/Z bottom mat strictly above the pile cut-off + 5 snug orange `F1d` perimeter rings distributed evenly from `B + cover` to `T - cover` (3 above pile, 2 confining pile zone) + green column starters resting cleanly above the raised blue mat with 90° outward L-hooks + purple visual-only `12D` pile dowels emerging from inside the pile core + compact proportional pedestal stub with column-only ties.
+  2. **Zero `TubeGeometry` / `CatmullRomCurve3` & Clean Cache Disposal:** 100% built via `createBarSegment` + shared `CylinderGeometry` cache (`tubeCount: 0`, `cylCount: 132`, `cacheAfterExit: { cylGeos: 0, elbowGeos: 0, mats: 0 }`).
+  3. **Respect `topBar: 'none'` in `resolveF1RebarSpec`** so spread footings without top steel do not render an extra top mesh.
+- **Verified By:**
+  - `node --check sw.js render/footing-rebar.js render/rebar-3d.js render/svg-sheet.js`, `cmp -s index.html RC_Plan_Pro_v11.24.html` → passed, `0` ES modules.
+  - Playwright Desktop `1280×800` (`Iso`, `Front`) + Mobile `390×844` (`Iso`) (`0` console/page errors): `runInternalSelfAudit()` `4/4`, `calculateBOQ()` `6,684.578 kg / 65.499 m³` (`0.00` diff), overflow `1280/1280` & `390/390`.
+  - Screenshots `v1124_desktop_f1_iso.png`, `v1124_desktop_f1_front.png`, and `v1124_mobile_f1_iso.png` visually confirmed 1:1 against the reference Section A-A photo.

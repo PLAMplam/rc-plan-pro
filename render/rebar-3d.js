@@ -2710,7 +2710,6 @@
       const pTie = ped ? _r3dParseTie(ped.tieBar || 'RB6@0.15', 'RB6', 0.15) : { mm: 6, spaceM: 0.15 };
       const calcInput = Object.assign({}, f, {
         colW: pDims.w, colL: pDims.l,
-        colH: 0.60,
         colMainN: pMain.n, colMainDiaMm: pMain.mm,
         colTieDiaMm: pTie.mm, colTieSpace: pTie.spaceM
       });
@@ -2927,18 +2926,23 @@
       const pileBotY = fBotY + leanH + sandH + 18;
 
       const cx0 = fx0 + 10, cx1 = fx1 - 10;
-      const cy0 = fy0 + 9;
+      const cy0 = fy0 + 9, cy1 = fBotY - 9;
       const matY = pileTopY - 5; // Raised bottom mat strictly above pile cut-off
       const startHookY = matY - 5;
       const dowelTopY = Math.max(cy0 + 11, Math.min(startHookY - 12, cy0 + 13));
 
       const rCnt = (sp && sp.rCnt) || 5;
       let tieLines = '';
-      let tieLeaderY = Math.round((cy0 + matY) * 0.5);
+      let tieLeaderY = Math.round((cy0 + cy1) * 0.5);
       for (let i = 0; i < rCnt; i++) {
-        const ty = cy0 + 4 + ((matY - cy0 - 8) * i) / Math.max(1, rCnt - 1);
+        const ty = cy0 + 6 + ((cy1 - cy0 - 12) * i) / Math.max(1, rCnt - 1);
         if (i === rCnt - 2) tieLeaderY = Math.round(ty);
-        tieLines += `<line x1="${cx0 - 4}" y1="${ty.toFixed(1)}" x2="${cx1 + 4}" y2="${ty.toFixed(1)}" stroke="#EA580C" stroke-width="1.4" stroke-dasharray="4 2"/>`;
+        if (ty < pileTopY - 1) {
+          tieLines += `<line x1="${cx0 - 4}" y1="${ty.toFixed(1)}" x2="${cx1 + 4}" y2="${ty.toFixed(1)}" stroke="#EA580C" stroke-width="1.4" stroke-dasharray="4 2"/>`;
+        } else {
+          tieLines += `<line x1="${cx0 - 4}" y1="${ty.toFixed(1)}" x2="${pileL - 2}" y2="${ty.toFixed(1)}" stroke="#EA580C" stroke-width="1.4" stroke-dasharray="3.5 2"/>`;
+          tieLines += `<line x1="${pileR + 2}" y1="${ty.toFixed(1)}" x2="${cx1 + 4}" y2="${ty.toFixed(1)}" stroke="#EA580C" stroke-width="1.4" stroke-dasharray="3.5 2"/>`;
+        }
         tieLines += `<circle cx="${cx0 - 4}" cy="${ty.toFixed(1)}" r="2.0" fill="#EA580C"/>`;
         tieLines += `<circle cx="${cx1 + 4}" cy="${ty.toFixed(1)}" r="2.0" fill="#EA580C"/>`;
       }
@@ -2974,7 +2978,9 @@
           `<line x1="${fcx - 5}" y1="${pileTopY}" x2="${fcx - 5}" y2="${pileBotY}" stroke="${muted}" stroke-width="0.7"/>` +
           `<line x1="${fcx + 5}" y1="${pileTopY}" x2="${fcx + 5}" y2="${pileBotY}" stroke="${muted}" stroke-width="0.7"/>` +
           `<line x1="${pileL}" y1="${pileTopY}" x2="${pileR}" y2="${pileTopY}" stroke="${fg}" stroke-width="1.4"/>` +
-          `<path d="M ${cx0 + 16} ${cy0} L ${cx0} ${cy0} L ${cx0} ${matY} L ${cx1} ${matY} L ${cx1} ${cy0} L ${cx1 - 16} ${cy0}" fill="none" stroke="#1D4ED8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>` +
+          `<path d="M ${cx0 + 16} ${cy0} L ${cx0} ${cy0} L ${cx0} ${cy1} L ${pileL - 4} ${cy1}" fill="none" stroke="#1D4ED8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>` +
+          `<path d="M ${cx1 - 16} ${cy0} L ${cx1} ${cy0} L ${cx1} ${cy1} L ${pileR + 4} ${cy1}" fill="none" stroke="#1D4ED8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>` +
+          `<line x1="${cx0}" y1="${matY}" x2="${cx1}" y2="${matY}" stroke="#1D4ED8" stroke-width="2.4" stroke-linecap="round"/>` +
           botDots + tieLines +
           `<path d="M ${fcx - 25} ${startHookY} L ${fcx - 11} ${startHookY} L ${fcx - 11} ${fy0 - pedH + 2}" fill="none" stroke="#16A34A" stroke-width="2.0" stroke-linejoin="round"/>` +
           `<path d="M ${fcx + 25} ${startHookY} L ${fcx + 11} ${startHookY} L ${fcx + 11} ${fy0 - pedH + 2}" fill="none" stroke="#16A34A" stroke-width="2.0" stroke-linejoin="round"/>` +
